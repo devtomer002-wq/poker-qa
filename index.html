@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>טריקים בפוקר במצבים — סדנת דמה</title>
+  <meta name="description" content="סדנת דמה חינוכית: שישה שיעורים על מצבי פוקר, עם רקע, קריינות, סימולטור מצבים, סיכום ובוחן. בלי כסף אמיתי.">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">♠</span>
+      <div>
+        <strong>טריקים בפוקר במצבים</strong>
+        <small>סדנת דמה · גרסה v0.1.0 · בלי כסף אמיתי</small>
+      </div>
+    </div>
+    <nav class="tabs" aria-label="ניווט ראשי">
+      <button type="button" data-view="roadmap" class="tab is-active">מפת מסלול</button>
+      <button type="button" data-view="lesson" class="tab">שיעור וסימולטור</button>
+      <button type="button" data-view="glossary" class="tab">מונחון</button>
+      <button type="button" data-view="checklist" class="tab">צ׳קליסט</button>
+      <button type="button" data-view="summary" class="tab">סיכום ובוחן</button>
+    </nav>
+  </header>
+
+  <main id="app" tabindex="-1"></main>
+
+  <footer>
+    <p>דמה חינוכי בלבד. “טריק” כאן הוא החלטה חכמה במצב נתון — לא רמאות, לא סימון קלפים ולא שיתוף פעולה בין שחקנים. משחקים רק בכסף דמה ובתקציב בידור קבוע מראש.</p>
+  </footer>
+
+  <div id="live" class="sr-only" aria-live="polite"></div>
+  <script src="app.js"></script>
+</body>
+</html>
