@@ -115,6 +115,10 @@ body.age-locked .topbar,body.age-locked main,body.age-locked footer{display:none
   .table-actions button{flex:1 1 42%}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+.session-strip{display:flex;gap:.5rem;flex-wrap:wrap;margin:1rem 0}
+.session-strip span{background:var(--soft);border:1px solid var(--line);border-radius:999px;padding:.3rem .75rem}
+.rotation-note{background:#fffbeb;border:1px solid #fde68a;border-radius:.8rem;padding:.7rem .9rem}
+.dealer-seat>span:first-child{background:#fef3c7;color:#78350f;border-color:#f59e0b}
 
 </style>
 </head>
@@ -124,7 +128,7 @@ body.age-locked .topbar,body.age-locked main,body.age-locked footer{display:none
       <span class="brand-mark" aria-hidden="true">♠</span>
       <div>
         <strong>טריקים בפוקר במצבים עם חבובה</strong>
-        <small>סדנת דמה · גרסה v0.4.0 · <span class="age-badge">18+</span> · בלי כסף אמיתי</small>
+        <small>סדנת דמה · גרסה v0.5.0 · <span class="age-badge">18+</span> · בלי כסף אמיתי</small>
       </div>
     </div>
     <nav class="tabs" aria-label="ניווט ראשי">
@@ -392,8 +396,114 @@ const POSITION_LABELS = {
   early: 'מיקום מוקדם', middle: 'מיקום אמצעי', cutoff: 'קאטאוף',
   button: 'כפתור', smallBlind: 'בליינד קטן', bigBlind: 'בליינד גדול'
 };
-let tableSettings = { position: 'button', opponents: 2, pot: 15, bet: 6, showAdvice: true };
+let tableSettings = { position: 'button', opponents: 2, pot: 6, bet: 2, showAdvice: true };
 let table = null;
+/* משחק רציף: אתה יושב תמיד באותו כיסא, אבל כפתור הדילר עובר כיסא אחד
+   בכל יד חדשה, ולכן הפוזיציה שלך משתנה מיד ליד כמו במשחק אמיתי.
+   הצ׳יפים והבליינדים ממשיכים מיד ליד עד שמאפסים את המשחק. */
+const SMALL_BLIND = 2;
+const BIG_BLIND = 4;
+const STARTING_STACK = 200;
+let tableSession = null;
+function newTableSession() {
+  return {
+    handNumber: 0,
+    dealerSeat: 0,
+    heroStack: STARTING_STACK,
+    opponentStacks: Array.from({ length: 5 }, () => STARTING_STACK),
+    completedHands: 0,
+    sequence: []
+  };
+}
+function playerCount() { return tableSettings.opponents + 1; }
+function seatName(seat) { return seat === 0 ? 'אתה' : `יריב ${seat}`; }
+function positionForSeat(seat, dealerSeat = tableSession.dealerSeat, players = playerCount()) {
+  const offset = (seat - dealerSeat + players) % players;
+  if (players === 2) return offset === 0 ? 'button' : 'bigBlind';
+  if (offset === 0) return 'button';
+  if (offset === 1) return 'smallBlind';
+  if (offset === 2) return 'bigBlind';
+  if (players === 4) return 'cutoff';
+  if (players === 5) return offset === 3 ? 'early' : 'cutoff';
+  return offset === 3 ? 'early' : offset === 4 ? 'middle' : 'cutoff';
+}
+function seatBadges(seat) {
+  const badges = [];
+  if (seat === tableSession.dealerSeat) badges.push('D דילר');
+  const pos = positionForSeat(seat);
+  if (playerCount() === 2 && pos === 'button') badges.push('בליינד קטן');
+  else if (pos === 'smallBlind') badges.push('בליינד קטן');
+  else if (pos === 'bigBlind') badges.push('בליינד גדול');
+  return badges;
+}
+function stackForSeat(seat) { return seat === 0 ? tableSession.heroStack : tableSession.opponentStacks[seat - 1]; }
+function addToStack(seat, amount) {
+  if (seat === 0) tableSession.heroStack += amount;
+  else tableSession.opponentStacks[seat - 1] += amount;
+}
+function takeFromStack(seat, amount) {
+  const paid = Math.max(0, Math.min(amount, stackForSeat(seat)));
+  addToStack(seat, -paid);
+  return paid;
+}
+function nextHeroPosition() {
+  const players = playerCount();
+  return positionForSeat(0, (tableSession.dealerSeat + 1) % players, players);
+}
+function settleCurrentHand(reason = 'showdown') {
+  if (!table || table.settled) return;
+  const players = playerCount();
+  let winners;
+  let resultText;
+  if (reason === 'abandoned') {
+    winners = Array.from({ length: players - 1 }, (_, i) => i + 1);
+    resultText = 'היד ננטשה לפני הסוף; הקופה חולקה בין היריבים';
+  } else {
+    const scores = [bestHand([...table.hero, ...table.board]),
+      ...table.opponents.slice(0, tableSettings.opponents).map((hand) => bestHand([...hand, ...table.board]))];
+    const eligible = table.folded ? scores.map((_, i) => i).filter((i) => i !== 0) : scores.map((_, i) => i);
+    const best = eligible.reduce((a, b) => compareScores(scores[b], scores[a]) > 0 ? b : a, eligible[0]);
+    winners = eligible.filter((i) => compareScores(scores[i], scores[best]) === 0);
+    resultText = winners.includes(0)
+      ? (winners.length > 1 ? 'חלוקת קופה בהצגת הקלפים' : 'זכית בקופה בהצגת הקלפים')
+      : `${winners.map(seatName).join(' ו')} ${winners.length > 1 ? 'חלקו' : 'זכה'} בקופה`;
+  }
+  const share = Math.floor(tableSettings.pot / winners.length);
+  let remainder = tableSettings.pot - share * winners.length;
+  winners.forEach((seat) => { addToStack(seat, share + (remainder > 0 ? 1 : 0)); if (remainder > 0) remainder -= 1; });
+  table.settled = true;
+  table.settlementText = `${resultText}: ${tableSettings.pot} צ׳יפים.`;
+  tableSession.completedHands += 1;
+  tableSession.sequence.unshift({
+    handNumber: tableSession.handNumber,
+    dealerSeat: tableSession.dealerSeat,
+    heroPosition: tableSettings.position,
+    result: table.settlementText
+  });
+  tableSession.sequence = tableSession.sequence.slice(0, 8);
+}
+function postBlindsAndSetDecision() {
+  const players = playerCount();
+  const smallBlindSeat = players === 2 ? tableSession.dealerSeat : (tableSession.dealerSeat + 1) % players;
+  const bigBlindSeat = players === 2 ? (tableSession.dealerSeat + 1) % players : (tableSession.dealerSeat + 2) % players;
+  const sbPaid = takeFromStack(smallBlindSeat, SMALL_BLIND);
+  const bbPaid = takeFromStack(bigBlindSeat, BIG_BLIND);
+  tableSettings.pot = sbPaid + bbPaid;
+  tableSettings.position = positionForSeat(0);
+  tableSettings.bet = tableSettings.position === 'bigBlind' ? 0
+    : tableSettings.position === 'smallBlind' || (players === 2 && tableSettings.position === 'button') ? BIG_BLIND - SMALL_BLIND
+    : BIG_BLIND;
+  table.smallBlindSeat = smallBlindSeat;
+  table.bigBlindSeat = bigBlindSeat;
+}
+function placeOpponentBet(amount) {
+  /* הימור היריב נכנס לקופה מהערימה שלו, כדי שהקופה והערימות יישארו עקביות לאורך הרצף. */
+  const bettorSeat = tableSettings.opponents > 0 ? 1 + ((tableSession.handNumber + table.street) % tableSettings.opponents) : 0;
+  const paid = takeFromStack(bettorSeat, amount);
+  tableSettings.pot += paid;
+  tableSettings.bet = paid;
+  table.bettorSeat = bettorSeat;
+}
 
 function makeDeck() {
   const deck = [];
@@ -423,6 +533,14 @@ function emptyCardHtml(label) {
 function visibleBoard() { return table.board.slice(0, BOARD_COUNTS[table.street]); }
 
 function dealTableHand() {
+  if (!tableSession) tableSession = newTableSession();
+  if (table) {
+    settleCurrentHand(table.showdown ? 'showdown' : 'abandoned');
+    tableSession.dealerSeat = (tableSession.dealerSeat + 1) % playerCount();
+  }
+  tableSession.handNumber += 1;
+  if (tableSession.heroStack < BIG_BLIND) tableSession.heroStack = STARTING_STACK;
+  tableSession.opponentStacks = tableSession.opponentStacks.map((stack) => stack < BIG_BLIND ? STARTING_STACK : stack);
   const deck = shuffled(makeDeck());
   table = {
     hero: deck.slice(0, 2),
@@ -435,19 +553,24 @@ function dealTableHand() {
     spectatorLoggedStreets: [],
     showdown: false,
     revealedAll: false,
+    settled: false,
+    settlementText: '',
     history: [],
     feedback: '',
     feedbackKind: '',
     analysis: null
   };
-  tableSettings.pot = 15;
-  tableSettings.bet = 6;
+  postBlindsAndSetDecision();
   table.analysis = analyzeTable();
-  announce(tableSettings.showAdvice
-    ? 'חולקה יד חדשה. ההמלצה לשלב שלפני הפלופ מוכנה.'
-    : 'חולקה יד חדשה. ההמלצה מוסתרת; בחר פעולה לפני החשיפה.');
+  const dealerText = tableSession.dealerSeat === 0 ? 'הדילר אצלך' : `הדילר אצל יריב ${tableSession.dealerSeat}`;
+  announce(`יד ${tableSession.handNumber}. ${dealerText}. הפוזיציה שלך: ${POSITION_LABELS[tableSettings.position]}. ${tableSettings.showAdvice ? 'ההמלצה מוכנה.' : 'ההמלצה מוסתרת; בחר פעולה לפני החשיפה.'}`);
 }
-
+function resetTableGame() {
+  tableSession = newTableSession();
+  table = null;
+  dealTableHand();
+  announce('המשחק אופס. יד 1, הדילר אצלך, וכל הערימות חזרו ל־200 צ׳יפים.');
+}
 function evaluate5(cards) {
   const ranks = cards.map((c) => c.rank).sort((a, b) => b - a);
   const flush = cards.every((c) => c.suit === cards[0].suit);
@@ -777,22 +900,25 @@ function advanceTable(chosenAction) {
     announce('קיפלת. אפשר להמשיך כצופה עד סוף היד ולקבל המלצה והסבר בכל רחוב.');
     render(); return;
   }
-  if (chosenAction === 'call') tableSettings.pot += tableSettings.bet;
+  if (chosenAction === 'call') { takeFromStack(0, tableSettings.bet); tableSettings.pot += tableSettings.bet; }
   if (chosenAction === 'raise') {
     const raiseTo = tableSettings.showAdvice && rec.action === 'raise'
       ? rec.sizing
       : roundChips(tableSettings.bet > 0 ? tableSettings.bet * 3 : tableSettings.pot * 0.5);
     /* לצורך התרגול מניחים שיריב אחד קורא להעלאה, גם כשאין הימור לפניך:
        אתה מוסיף raiseTo, והקורא מוסיף את ההפרש מעל ההימור שהיה. */
-    tableSettings.pot += raiseTo + Math.max(0, raiseTo - tableSettings.bet);
+    takeFromStack(0, raiseTo);
+    const callerPaid = takeFromStack(1, Math.max(0, raiseTo - tableSettings.bet));
+    tableSettings.pot += raiseTo + callerPaid;
   }
   if (table.street === 3) {
     table.showdown = true;
     tableSettings.bet = 0;
+    settleCurrentHand('showdown');
     render(); return;
   }
   table.street += 1;
-  tableSettings.bet = nextStreetBet();
+  placeOpponentBet(nextStreetBet());
   table.analysis = analyzeTable();
   announce(`נפתח ${STREET_NAMES[table.street]}. ההמלצה התעדכנה לפי הקלפים שנפתחו.`);
   render();
@@ -824,12 +950,13 @@ function spectatorStep() {
     table.showdown = true;
     table.spectating = false;
     tableSettings.bet = 0;
+    settleCurrentHand('showdown');
     table.feedbackKind = '';
     table.feedback = 'הגעת כצופה להצגת הקלפים. קלפי היריבים נחשפו, והיומן מראה את ההמלצה וההסבר בכל רחוב.';
     return;
   }
   table.street += 1;
-  tableSettings.bet = nextStreetBet();
+  placeOpponentBet(nextStreetBet());
   table.analysis = analyzeTable();
   const rec = tableRecommendation();
   table.feedbackKind = '';
@@ -862,9 +989,9 @@ function revealNextStreet() {
     matched: null,
     explanation: rec.reasons.join(' ')
   });
-  if (table.street >= 3) { table.showdown = true; tableSettings.bet = 0; render(); return; }
+  if (table.street >= 3) { table.showdown = true; tableSettings.bet = 0; settleCurrentHand('showdown'); render(); return; }
   table.street += 1;
-  tableSettings.bet = nextStreetBet();
+  placeOpponentBet(nextStreetBet());
   table.analysis = analyzeTable();
   table.feedbackKind = '';
   table.feedback = tableSettings.showAdvice
@@ -891,13 +1018,21 @@ function renderTable() {
 
   return `<section class="panel table-panel">
     <h1>שולחן תרגול: חלוקה והמלצה בכל יד</h1>
-    <p class="muted"><span class="age-badge">18+</span> רקע קצר: חבובה מחלקת לך יד, פותחת פלופ, טרן וריבר, ובכל שלב מסבירה מה היד שלך שווה מול מה שנפתח על השולחן. בכל מצב אתה מחליט: לקפל, להשוות או לעלות. גם אחרי קיפול אפשר להמשיך כצופה עד סוף היד ולקבל בכל רחוב המלצה היפותטית והסבר. זו המלצת לימוד, לא הבטחת ניצחון ולא ייעוץ להימור בכסף אמיתי.</p>
-    ${narrateBtn('שולחן תרגול. בכל יד מקבלים שני קלפים, אחר כך נפתחים פלופ, טרן וריבר. בכל שלב מחליטים לקפל, להשוות או לעלות, ויש המלצה לפי היד, הלוח, המיקום, הקופה והמחיר. גם אחרי קיפול אפשר להמשיך כצופה עד הסוף ולקבל המלצה והסבר בכל רחוב.', 'שולחן תרגול')}
+    <p class="muted"><span class="age-badge">18+</span> רקע קצר: זה משחק רציף. בכל יד כפתור הדילר עובר כיסא אחד, הפוזיציה שלך משתנה, הבליינדים זזים איתו, והערימות ממשיכות ליד הבאה. חבובה מחלקת לך יד, פותחת פלופ, טרן וריבר, ובכל שלב מסבירה מה היד שלך שווה מול מה שנפתח על השולחן. בכל מצב אתה מחליט: לקפל, להשוות או לעלות. גם אחרי קיפול אפשר להמשיך כצופה עד סוף היד ולקבל בכל רחוב המלצה היפותטית והסבר. זו המלצת לימוד, לא הבטחת ניצחון ולא ייעוץ להימור בכסף אמיתי.</p>
+    ${narrateBtn('שולחן תרגול ומשחק רציף. בכל יד כפתור הדילר עובר כיסא אחד, הפוזיציה שלך משתנה, והבליינדים והערימות ממשיכים ליד הבאה. מקבלים שני קלפים, אחר כך נפתחים פלופ, טרן וריבר. בכל שלב מחליטים לקפל, להשוות או לעלות, ויש המלצה לפי היד, הלוח, המיקום, הקופה והמחיר. גם אחרי קיפול אפשר להמשיך כצופה עד הסוף.', 'שולחן תרגול')}
+    <div class="session-strip" aria-label="מצב המשחק הרציף">
+      <span><strong>יד ${tableSession.handNumber}</strong></span>
+      <span>דילר: <strong>${tableSession.dealerSeat === 0 ? 'אתה' : `יריב ${tableSession.dealerSeat}`}</strong></span>
+      <span>הפוזיציה שלך: <strong>${POSITION_LABELS[tableSettings.position]}</strong></span>
+      <span>ביד הבאה: <strong>${POSITION_LABELS[nextHeroPosition()]}</strong></span>
+      <span>הערימה שלך: <strong>${tableSession.heroStack}</strong> צ׳יפים</span>
+      <span>בליינדים: ${SMALL_BLIND}/${BIG_BLIND}</span>
+    </div>
 
     <div class="poker-table" aria-label="שולחן פוקר">
       <div class="opponent-row">
-        ${table.opponents.slice(0, tableSettings.opponents).map((hand, i) => `<div class="seat">
-          <span>יריב ${i + 1}</span>
+        ${table.opponents.slice(0, tableSettings.opponents).map((hand, i) => `<div class="seat${tableSession.dealerSeat === i + 1 ? ' dealer-seat' : ''}">
+          <span>יריב ${i + 1} · ${POSITION_LABELS[positionForSeat(i + 1)]} · ${tableSession.opponentStacks[i]} צ׳יפים${seatBadges(i + 1).length ? ` · ${seatBadges(i + 1).join(' · ')}` : ''}</span>
           <div class="card-row">${hand.map((card) => cardHtml(card, !(table.showdown || table.revealedAll))).join('')}</div>
         </div>`).join('')}
       </div>
@@ -908,30 +1043,23 @@ function renderTable() {
         </div>
         <div class="board-caption">${board.length ? `על השולחן: ${board.map(cardLabel).join(' ')}` : 'הפלופ עדיין סגור'}</div>
       </div>
-      <div class="hero-seat${table.folded ? ' folded-hero' : ''}">
-        <span>היד שלך · ${POSITION_LABELS[tableSettings.position]}${table.folded ? ' · קיפלת, צופה' : ''}</span>
+      <div class="hero-seat${table.folded ? ' folded-hero' : ''}${tableSession.dealerSeat === 0 ? ' dealer-seat' : ''}">
+        <span>היד שלך · ${POSITION_LABELS[tableSettings.position]} · ${tableSession.heroStack} צ׳יפים${seatBadges(0).length ? ` · ${seatBadges(0).join(' · ')}` : ''}${table.folded ? ' · קיפלת, צופה' : ''}</span>
         <div class="card-row">${table.hero.map((card) => cardHtml(card)).join('')}</div>
         <strong>${esc(table.analysis.handLabel)}${table.folded ? ' (מחוץ ליד)' : ''}</strong>
       </div>
     </div>
 
-    <div class="table-controls" aria-label="הגדרות המצב">
-      <label>מיקום
-        <select id="table-position">${Object.entries(POSITION_LABELS).map(([value, label]) =>
-          `<option value="${value}" ${tableSettings.position === value ? 'selected' : ''}>${label}</option>`).join('')}</select>
-      </label>
-      <label>יריבים ביד
+    <div class="table-controls" aria-label="הגדרות המשחק">
+      <label>שחקנים בשולחן (כולל אותך)
         <select id="table-opponents">${[1, 2, 3, 4, 5].map((n) =>
-          `<option value="${n}" ${tableSettings.opponents === n ? 'selected' : ''}>${n}</option>`).join('')}</select>
+          `<option value="${n}" ${tableSettings.opponents === n ? 'selected' : ''}>${n + 1} שחקנים</option>`).join('')}</select>
       </label>
-      <label>קופה לפני ההחלטה
-        <input id="table-pot" type="number" min="2" step="2" value="${tableSettings.pot}">
-      </label>
-      <label>הימור שצריך לשלם
-        <input id="table-bet" type="number" min="0" step="2" value="${tableSettings.bet}">
-      </label>
+      <div class="rotation-note">
+        <strong>סדר הפוזיציות:</strong> הדילר עובר כיסא אחד בכל יד. אתה נשאר באותו כיסא, אבל התפקיד שלך מתחלף: כפתור, בליינדים ומיקומים מוקדמים ומאוחרים לפי מספר השחקנים.
+      </div>
     </div>
-    <p class="muted">הקופה כוללת את הימור היריב. אם אין הימור לפניך, השאר את שדה התשלום על 0. שינוי מספר היריבים מחשב מחדש את הסיכוי.</p>
+    <p class="muted">הקופה והמחיר לתשלום נגזרים מהבליינדים ומהמהלכים ביד, לא מוקלדים ידנית. שינוי מספר השחקנים מתחיל משחק חדש וסבב דילר חדש.</p>
 
     ${!tableSettings.showAdvice && !table.showdown ? `<div class="advice-hidden" aria-live="polite">
       <h2>ההמלצה מוסתרת</h2>
@@ -954,11 +1082,12 @@ function renderTable() {
     </div>` : ''}
 
     ${table.feedback ? `<div class="feedback ${esc(table.feedbackKind || '')}">${esc(table.feedback)}</div>` : ''}
-    ${result ? `<div class="feedback ${table.folded ? 'info' : 'good'}"><strong>${esc(result.text)}</strong> היד שלך: ${esc(result.heroCategory)}. היד החזקה ביותר מולך: ${esc(result.opponentCategory)}.</div>` : ''}
+    ${result ? `<div class="feedback ${table.folded ? 'info' : 'good'}"><strong>${esc(result.text)}</strong> היד שלך: ${esc(result.heroCategory)}. היד החזקה ביותר מולך: ${esc(result.opponentCategory)}.${table.settlementText ? ` ${esc(table.settlementText)} הערימה שלך עכשיו ${tableSession.heroStack}. ביד הבאה הדילר יזוז והפוזיציה שלך תהיה ${POSITION_LABELS[nextHeroPosition()]}.` : ''}</div>` : ''}
     ${spectating ? `<div class="feedback info">קיפלת ב${STREET_NAMES[table.foldedStreet]} ואתה מחוץ ליד, אבל היד ממשיכה כצופה. אפשר לפתוח את הרחוב הבא, להמשיך עד הסוף בלחיצה אחת, או לחלק יד חדשה. בכל רחוב תקבל המלצה היפותטית והסבר.</div>` : ''}
 
     <div class="table-actions">
-      <button type="button" id="deal-btn" class="primary-action">חלק יד חדשה</button>
+      <button type="button" id="deal-btn" class="primary-action">${table.showdown ? 'היד הבאה: הדילר זז' : 'סיים יד וחלק את הבאה: הדילר זז'}</button>
+      <button type="button" id="reset-game-btn">אפס משחק וערימות</button>
       ${!decisionOver ? `<button type="button" data-table-action="fold">${table.street === 0 && tableSettings.bet === 0 && tableSettings.position !== 'bigBlind' ? 'קיפול / לא לפתוח' : 'קיפול'}</button>
       ${tableSettings.bet > 0 || canCheck ? `<button type="button" data-table-action="${tableSettings.bet > 0 ? 'call' : 'check'}">${passiveLabel}</button>` : ''}
       <button type="button" data-table-action="raise">${aggressiveLabel}${tableSettings.showAdvice && rec.action === 'raise' ? ` לכ־${rec.sizing}` : ''}</button>
@@ -968,6 +1097,7 @@ function renderTable() {
       <button type="button" id="toggle-advice-btn">${tableSettings.showAdvice ? 'הסתר המלצה, חלק יד חדשה ובחן את עצמך' : 'הצג המלצה'}</button>
     </div>
 
+    ${tableSession.sequence.length ? `<h2>רצף המשחק</h2><ol class="hand-history">${tableSession.sequence.map((h) => `<li>יד ${h.handNumber}: דילר ${h.dealerSeat === 0 ? 'אצלך' : `אצל יריב ${h.dealerSeat}`}, הפוזיציה שלך ${POSITION_LABELS[h.heroPosition]}. ${esc(h.result)}</li>`).join('')}</ol>` : ''}
     ${table.history.length ? `<h2>יומן היד</h2><ol class="hand-history">${table.history.map((h) => {
       const actionLabel = { fold: 'קיפול', check: 'צ׳ק', call: 'קריאה', raise: 'הימור או העלאה', spectator: 'צפייה אחרי קיפול', skip: 'פתיחה בלי החלטה' }[h.chosenAction] || h.chosenAction;
       const verdict = h.matched === null || h.matched === undefined ? '' : h.matched ? ' ✓' : ' — שונה מההמלצה';
@@ -978,27 +1108,16 @@ function renderTable() {
 }
 
 function bindTable() {
-  const position = document.getElementById('table-position');
-  if (position) position.addEventListener('change', () => { tableSettings.position = position.value; render(); });
   const opponents = document.getElementById('table-opponents');
   if (opponents) opponents.addEventListener('change', () => {
     tableSettings.opponents = Number(opponents.value);
-    table.analysis = analyzeTable();
-    render();
-  });
-  const pot = document.getElementById('table-pot');
-  if (pot) pot.addEventListener('change', () => {
-    tableSettings.pot = Math.max(2, Number(pot.value) || 2);
-    tableSettings.bet = Math.min(tableSettings.bet, tableSettings.pot);
-    render();
-  });
-  const bet = document.getElementById('table-bet');
-  if (bet) bet.addEventListener('change', () => {
-    tableSettings.bet = Math.max(0, Math.min(Number(bet.value) || 0, tableSettings.pot));
+    resetTableGame();
     render();
   });
   const deal = document.getElementById('deal-btn');
   if (deal) deal.addEventListener('click', () => { dealTableHand(); render(); });
+  const reset = document.getElementById('reset-game-btn');
+  if (reset) reset.addEventListener('click', () => { resetTableGame(); render(); });
   const reveal = document.getElementById('reveal-btn');
   if (reveal) reveal.addEventListener('click', revealNextStreet);
   const spectatorNext = document.getElementById('spectator-next-btn');
@@ -1009,7 +1128,7 @@ function bindTable() {
   if (toggle) toggle.addEventListener('click', () => {
     if (tableSettings.showAdvice) {
       /* הסתרה של יד שכבר ראית את ההמלצה שלה היא לא בחינה עצמית,
-         לכן מחלקים יד חדשה שההמלצה שלה מעולם לא הוצגה. */
+         לכן מחלקים יד חדשה שההמלצה שלה מעולם לא הוצגה. גם אז הדילר זז. */
       tableSettings.showAdvice = false;
       dealTableHand();
     } else {
