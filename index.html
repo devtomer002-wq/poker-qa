@@ -4,8 +4,105 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>טריקים בפוקר במצבים — סדנת דמה</title>
-  <meta name="description" content="סדנת דמה חינוכית: שישה שיעורים על מצבי פוקר, עם רקע, קריינות, סימולטור מצבים, סיכום ובוחן. בלי כסף אמיתי.">
-  <link rel="stylesheet" href="style.css">
+  <meta name="description" content="סדנת דמה חינוכית: שישה שיעורים על מצבי פוקר, שולחן תרגול עם חלוקת קלפים והמלצה בכל שלב, קריינות, סיכום ובוחן. בלי כסף אמיתי.">
+  <style>
+:root{
+  --ink:#1d2a24; --muted:#52645b; --felt:#14532d; --felt2:#166534;
+  --paper:#fffdf7; --card:#ffffff; --line:#d8e2d5; --accent:#b45309;
+  --good:#166534; --bad:#b91c1c; --soft:#eef6ee; --gold:#fef3c7;
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Arial,sans-serif;background:var(--paper);color:var(--ink);line-height:1.65}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.topbar{position:sticky;top:0;z-index:10;background:#fff;border-bottom:1px solid var(--line);padding:.6rem 1rem}
+.brand{display:flex;gap:.7rem;align-items:center}
+.brand-mark{font-size:1.8rem;color:var(--felt)}
+.brand small{display:block;color:var(--muted)}
+.tabs{display:flex;gap:.4rem;flex-wrap:wrap;margin-top:.6rem}
+button{font:inherit;cursor:pointer;min-height:44px;border-radius:.7rem;border:1px solid var(--line);background:#fff;color:var(--ink);padding:.5rem .9rem}
+button:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+button:disabled{opacity:.45;cursor:not-allowed}
+.tab.is-active{background:var(--felt);color:#fff;border-color:var(--felt)}
+main{max-width:980px;margin:0 auto;padding:1rem}
+.hero,.panel{background:var(--card);border:1px solid var(--line);border-radius:1rem;padding:1.2rem;margin:1rem 0}
+.hero{background:linear-gradient(160deg,#14532d,#166534);color:#fff}
+.hero .muted{color:#d1fae5}
+.muted{color:var(--muted)}
+h1{line-height:1.25;margin:.2rem 0 .6rem}
+h2{line-height:1.3}
+.process{display:flex;flex-wrap:wrap;gap:.4rem;align-items:center;font-weight:600}
+.process span{background:var(--soft);border:1px solid var(--line);border-radius:999px;padding:.25rem .7rem}
+.process .last{background:var(--gold);border-color:#f59e0b}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:.8rem}
+.stage-card{text-align:right;width:100%;height:100%}
+.stage-card .num{font-weight:800;color:var(--felt)}
+.stage-card.done{border-color:var(--good);background:var(--soft)}
+.stage-card.summary-cell{border:2px solid #f59e0b;background:var(--gold)}
+.background{background:var(--soft);border:1px solid #b7d3b7;border-radius:1rem;padding:1rem}
+.segment{border-top:1px solid var(--line);padding:1rem 0}
+.narrate{background:#fff7ed;border-color:#fed7aa}
+.scene{background:#052e16;color:#ecfdf5;border-radius:1rem;padding:1.2rem;min-height:190px;display:flex;flex-direction:column;justify-content:center;gap:.6rem}
+.scene .cards{font-size:2rem;letter-spacing:.3rem;direction:ltr;text-align:center}
+.scene .caption{font-size:1.1rem;text-align:center}
+.scene-controls{display:flex;gap:.5rem;flex-wrap:wrap;margin-top:.6rem}
+.options{display:grid;gap:.6rem;margin:.8rem 0}
+.option{text-align:right;width:100%}
+.option.correct{border-color:var(--good);background:var(--soft)}
+.option.wrong{border-color:var(--bad);background:#fef2f2}
+.feedback{border-radius:.8rem;padding:.8rem 1rem;margin:.8rem 0}
+.feedback.good{background:var(--soft);border:1px solid var(--good)}
+.feedback.bad{background:#fef2f2;border:1px solid var(--bad)}
+table{width:100%;border-collapse:collapse;background:#fff}
+th,td{border:1px solid var(--line);padding:.6rem;text-align:right;vertical-align:top}
+th{background:var(--soft)}
+.term{border-top:1px solid var(--line);padding:.8rem 0}
+label.check{display:flex;gap:.6rem;align-items:flex-start;padding:.7rem 0;border-top:1px solid var(--line)}
+label.check input{width:24px;height:24px;flex:none}
+.progress{height:12px;background:#e5e7eb;border-radius:999px;overflow:hidden}
+.progress>div{height:100%;background:var(--felt2)}
+footer{max-width:980px;margin:0 auto;padding:1rem;color:var(--muted);font-size:.95rem}
+.table-panel{overflow:hidden}
+.poker-table{background:radial-gradient(ellipse at center,#1d7a43 0,#14532d 58%,#052e16 100%);border:10px solid #6b3f22;border-radius:48% / 42%;color:#fff;padding:1.4rem 1rem 1.1rem;margin:1rem 0;box-shadow:inset 0 0 0 3px #d6b25e,0 12px 28px rgba(0,0,0,.18);text-align:center}
+.opponent-row{display:flex;justify-content:center;gap:.8rem;flex-wrap:wrap;min-height:92px}
+.seat,.hero-seat{display:flex;flex-direction:column;align-items:center;gap:.3rem}
+.seat span:first-child,.hero-seat>span{background:rgba(0,0,0,.38);border:1px solid rgba(255,255,255,.35);border-radius:999px;padding:.15rem .65rem;font-weight:700}
+.card-row{display:flex;gap:.35rem;justify-content:center;direction:ltr}
+.playing-card{width:52px;height:74px;background:#fff;border:1px solid #cbd5e1;border-radius:.55rem;box-shadow:0 3px 8px rgba(0,0,0,.28);display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:1.25rem;font-weight:800;line-height:1.05}
+.playing-card.red{color:#b91c1c}
+.playing-card.black{color:#111827}
+.playing-card.back{background:repeating-linear-gradient(45deg,#7f1d1d,#7f1d1d 6px,#991b1b 6px,#991b1b 12px);color:#fff;font-size:1.7rem}
+.playing-card.empty{background:rgba(255,255,255,.14);border:2px dashed rgba(255,255,255,.55);color:rgba(255,255,255,.75);box-shadow:none}
+.board-area{margin:1rem auto}
+.street-badge{display:inline-block;background:#fef3c7;color:#78350f;border-radius:999px;padding:.3rem .85rem;font-weight:800;margin-bottom:.65rem}
+.board-cards .playing-card{width:58px;height:82px}
+.board-caption{margin-top:.55rem;color:#d1fae5;font-weight:700}
+.hero-seat strong{background:rgba(0,0,0,.35);border-radius:999px;padding:.2rem .75rem}
+.table-controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:.8rem;margin:1rem 0 .4rem}
+.table-controls label{display:flex;flex-direction:column;gap:.3rem;font-weight:700}
+.table-controls select,.table-controls input{font:inherit;min-height:44px;border:1px solid var(--line);border-radius:.7rem;padding:.45rem .65rem;background:#fff;color:var(--ink)}
+.recommendation{background:#fffbeb;border:2px solid #f59e0b;border-radius:1rem;padding:1rem;margin:1rem 0}
+.recommendation-head{display:flex;justify-content:space-between;gap:1rem;align-items:flex-start;flex-wrap:wrap}
+.recommendation-head h2{margin:0}
+.recommendation-head span{background:var(--gold);border-radius:999px;padding:.2rem .7rem;font-weight:800}
+.equity-line{display:flex;gap:.6rem;flex-wrap:wrap;margin:.7rem 0}
+.equity-line span{background:#fff;border:1px solid #fde68a;border-radius:999px;padding:.25rem .7rem}
+.table-actions{display:flex;gap:.6rem;flex-wrap:wrap;margin:1rem 0}
+.primary-action{background:var(--felt);border-color:var(--felt);color:#fff;font-weight:800}
+.hand-history li{margin:.35rem 0}
+@media (max-width:560px){
+  main{padding:.7rem}
+  .tabs button{flex:1 1 30%}
+  table{font-size:.92rem}
+  .scene .cards{font-size:1.5rem}
+  .poker-table{border-width:6px;border-radius:2rem;padding:1rem .45rem}
+  .opponent-row{gap:.45rem}
+  .playing-card{width:40px;height:58px;font-size:1rem}
+  .board-cards .playing-card{width:44px;height:64px}
+  .table-actions button{flex:1 1 42%}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+</style>
 </head>
 <body>
   <header class="topbar">
@@ -13,12 +110,13 @@
       <span class="brand-mark" aria-hidden="true">♠</span>
       <div>
         <strong>טריקים בפוקר במצבים</strong>
-        <small>סדנת דמה · גרסה v0.1.0 · בלי כסף אמיתי</small>
+        <small>סדנת דמה · גרסה v0.2.0 · בלי כסף אמיתי</small>
       </div>
     </div>
     <nav class="tabs" aria-label="ניווט ראשי">
       <button type="button" data-view="roadmap" class="tab is-active">מפת מסלול</button>
       <button type="button" data-view="lesson" class="tab">שיעור וסימולטור</button>
+      <button type="button" data-view="table" class="tab">שולחן תרגול</button>
       <button type="button" data-view="glossary" class="tab">מונחון</button>
       <button type="button" data-view="checklist" class="tab">צ׳קליסט</button>
       <button type="button" data-view="summary" class="tab">סיכום ובוחן</button>
@@ -32,6 +130,915 @@
   </footer>
 
   <div id="live" class="sr-only" aria-live="polite"></div>
-  <script src="app.js"></script>
+  <script>
+'use strict';
+/* סדנת דמה: טריקים בפוקר במצבים — נבנתה לפי עקרונות הסדנה שלנו:
+   רקע בתחילת כל שיעור וסרטון, קריינות לכל מקטע, שלבים רצופים 1..6,
+   סיכום ובוחן בתא האחרון במפה וגם בטאב למעלה, בלי עלות ובלי כסף אמיתי. */
+
+const STAGES = [
+  {
+    id: 1, title: 'מיקום: לשחק אחרון זה כוח', minutes: 15,
+    background: 'הרקע לשיעור: בפוקר לא רק הקלפים קובעים, אלא גם סדר הדיבור. מי שמדבר אחרון רואה מה כולם עשו לפניו ומחליט עם יותר מידע. לכן אותו יד חלשה יכולה להיות קיפול בתחילת הסיבוב והזדמנות רווחית על הכפתור. בשיעור הזה לומדים לזהות מתי המיקום עצמו הוא הטריק.',
+    segments: [
+      { title: 'העיקרון', text: 'מיקום מאוחר שווה מידע. כשכולם ויתרו עד הכפתור, נשארו רק שני שחקני הבליינדים, והם יצטרכו לדבר ראשונים בכל רחוב אחרי הפלופ. לכן אפשר לפתוח בהעלאה עם ידיים רבות יותר מהכפתור מאשר מהמיקום הראשון.' },
+      { title: 'הטריק במצב', text: 'גניבת בליינדים: פותחים בהעלאה קטנה־בינונית מהכפתור כשהבליינדים נוטים לקפל. לא צריך יד חזקה, צריך יריבים שמקפלים הרבה וגודל הימור שמסכן מעט כדי לזכות בקופה הקיימת.' },
+      { title: 'טעות נפוצה', text: 'לפתוח אותו טווח ידיים מכל מיקום. ממיקום מוקדם מדברים ראשונים אחרי הפלופ ומשחקים בלי מידע, ולכן שם מקפלים ידיים שמהכפתור היו פתיחה קלה.' }
+    ],
+    scenes: [
+      { cards: '🂠 🂠', caption: 'רקע קצר: שישה שחקנים, כולם ויתרו, והתור הגיע לכפתור.' },
+      { cards: '7♣ 5♣', caption: 'היד בינונית, אבל נשארו רק שני בליינדים שמדברים ראשונים אחרי הפלופ.' },
+      { cards: 'BTN → 2.5', caption: 'העלאה קטנה מסכנת מעט ויכולה לזכות בבליינדים מיד.' }
+    ],
+    scenario: {
+      prompt: 'מצב: כולם ויתרו עד אליך על הכפתור. יש לך 7♣5♣. שני שחקני הבליינדים מקפלים הרבה מול העלאות. מה המהלך הטוב ביותר?',
+      options: ['לקפל, כי היד חלשה מדי מכל מיקום', 'להעלות ל־2.5 בליינדים ולנסות לזכות בקופה עכשיו', 'להעלות ל־10 בליינדים כדי להפחיד אותם'],
+      correct: 1,
+      explain: 'מהכפתור, מול בליינדים שמקפלים הרבה, העלאה קטנה מסכנת מעט וזוכה מיד לעיתים קרובות. העלאה ענקית מסכנת הרבה בשביל אותה קופה קטנה.'
+    },
+    quiz: [
+      { q: 'למה מיקום מאוחר חזק?', options: ['כי מקבלים קלפים טובים יותר', 'כי רואים מה היריבים עשו לפני שמחליטים', 'כי מותר להמר פעמיים'], correct: 1, explain: 'היתרון הוא מידע וסדר פעולה, לא הקלפים.' },
+      { q: 'מאיזה מיקום פותחים הכי הרבה ידיים?', options: ['מהמיקום הראשון', 'מהבליינד הקטן', 'מהכפתור'], correct: 2, explain: 'על הכפתור נשארו מעט יריבים ומדברים אחרונים אחרי הפלופ.' }
+    ]
+  },
+  {
+    id: 2, title: 'גודל הימור: לקבל תשלום מיד חלשה יותר', minutes: 15,
+    background: 'הרקע לשיעור: כשיש לכם יד חזקה, המטרה היא לא רק לנצח אלא לקבל תשלום. הימור קטן מדי נותן ליריב מחיר זול להמשיך, והימור גדול מדי מבריח בדיוק את הידיים החלשות שרצינו שיקראו. בשיעור הזה מכוונים את גודל ההימור לידיים שאנחנו מנצחים.',
+    segments: [
+      { title: 'העיקרון', text: 'הימור ערך מכוון לידיים חלשות יותר שעדיין יקראו. שואלים: אילו ידיים היריב יקרא איתן, והאם אנחנו מנצחים את רובן? אם כן, מהמרים בגודל שהידיים האלה מוכנות לשלם.' },
+      { title: 'הטריק במצב', text: 'על לוח יבש, בלי הרבה משיכות, אפשר להמר קטן יותר ולקבל קריאות רבות. על לוח רטוב עם משיכות רבות מהמרים גדול יותר, כדי שמשיכה תשלם מחיר לא משתלם.' },
+      { title: 'טעות נפוצה', text: 'להמר תמיד חצי קופה בלי קשר ללוח. גודל קבוע קל לקריאה וגם מפסיד ערך: לפעמים קטן מדי, לפעמים מבריח את כל הידיים החלשות.' }
+    ],
+    scenes: [
+      { cards: 'A♠ K♦', caption: 'רקע קצר: יש לכם זוג אס על לוח יבש, והיריב כנראה עם זוג חלש יותר.' },
+      { cards: 'A♣ 7♦ 2♠', caption: 'אין משיכות מסוכנות. המטרה: שהזוג החלש ישלם.' },
+      { cards: 'POT 100 → 35', caption: 'הימור קטן־בינוני מקבל קריאות מידיים שאנחנו מנצחים.' }
+    ],
+    scenario: {
+      prompt: 'מצב: קופה 100. יש לך A♠K♦ על לוח A♣7♦2♠. היריב קרא עד כאן וכנראה מחזיק זוג חלש יותר או אס עם קיקר נמוך. מה עדיף?',
+      options: ['להמר 35 כדי לקבל קריאה מידיים חלשות יותר', 'להמר 200 כדי שכולם יקפלו', 'לעשות צ׳ק כדי לא להפחיד אף אחד'],
+      correct: 0,
+      explain: 'על לוח יבש, הימור של כשליש קופה מקבל תשלום מהידיים החלשות. הימור כפול מהקופה מבריח אותן, וצ׳ק מוותר על ערך.'
+    },
+    quiz: [
+      { q: 'הימור ערך מכוון בעיקר ל…', options: ['ידיים חזקות מאיתנו', 'ידיים חלשות יותר שיקראו', 'ידיים שכבר קיפלו'], correct: 1, explain: 'מרוויחים כשיד חלשה יותר משלמת.' },
+      { q: 'על לוח עם משיכות רבות, בדרך כלל…', options: ['מהמרים גדול יותר כדי לגבות מחיר מהמשיכות', 'מהמרים הכי קטן שאפשר', 'תמיד עושים צ׳ק'], correct: 0, explain: 'משיכה צריכה לשלם מחיר שלא משתלם לה.' }
+    ]
+  },
+  {
+    id: 3, title: 'בלוף: רק כשהסיפור הגיוני', minutes: 15,
+    background: 'הרקע לשיעור: בלוף טוב הוא לא שקר אקראי אלא סיפור שהיריב מאמין לו. אם היד החזקה שאתם מייצגים לא מתאימה למה שעשיתם ברחובות הקודמים, יריב טוב יקרא. בשיעור הזה בוחרים מצבים שבהם הבלוף הגיוני, ומוותרים עליו כשהיריב אוהב לקרוא.',
+    segments: [
+      { title: 'העיקרון', text: 'חצי־בלוף עם משיכה הוא הבלוף הבטוח יותר: אם היריב קורא, עדיין אפשר להשתפר. בלוף בלי שום סיכוי לנצח בהצגת קלפים צריך לעבוד כמעט תמיד כדי להשתלם.' },
+      { title: 'הטריק במצב', text: 'קלף מפחיד ברחוב האחרון, שמשלים משיכה אפשרית או מביא אס, מאפשר לייצג יד חזקה. בוחרים בלוף כשיד היריב נראית מוגבלת, למשל אחרי צ׳ק־קריאה פסיבית, ולא מול יד שנראית חזקה.' },
+      { title: 'טעות נפוצה', text: 'לבלף מול שחקן שלא מקפל, או מול כמה יריבים בבת אחת. ככל שיש יותר יריבים, כך גדל הסיכוי שמישהו מחזיק יד שתקרא.' }
+    ],
+    scenes: [
+      { cards: '8♠ 7♠', caption: 'רקע קצר: יש לכם משיכת צבע ורצף, אבל עדיין אין יד מוכנה.' },
+      { cards: '9♠ 6♦ 2♣', caption: 'הימור עכשיו יכול לזכות מיד, וגם אם יקראו יש קלפים שמשפרים אתכם.' },
+      { cards: 'SEMI-BLUFF', caption: 'זה חצי־בלוף: שתי דרכים לנצח, קיפול של היריב או שיפור היד.' }
+    ],
+    scenario: {
+      prompt: 'מצב: יש לך 8♠7♠ על לוח 9♠6♦2♣. יריב אחד עשה צ׳ק אליך. מה המהלך הטוב ביותר בדרך כלל?',
+      options: ['לעשות צ׳ק ולחכות לקלף חינם', 'להמר: אפשר לזכות מיד, ויש משיכות חזקות אם יקראו', 'ללכת אול־אין תמיד, כי בלוף חייב להיות גדול'],
+      correct: 1,
+      explain: 'משיכת צבע ורצף היא חצי־בלוף קלאסי: הימור מרוויח מקיפולים וגם מהשיפור. אול־אין מסכן הכול בלי צורך.'
+    },
+    quiz: [
+      { q: 'מהו חצי־בלוף?', options: ['בלוף עם משיכה שיכולה להשתפר', 'בלוף בחצי מהקופה', 'הימור קטן מאוד'], correct: 0, explain: 'גם אם קוראים, עדיין יש סיכוי לנצח.' },
+      { q: 'מול מי לא מבלפים?', options: ['מול שחקן שמקפל הרבה', 'מול שחקן שקורא כמעט תמיד', 'מול יריב אחד עם יד מוגבלת'], correct: 1, explain: 'בלוף מרוויח רק כשיריב מקפל.' }
+    ]
+  },
+  {
+    id: 4, title: 'סיכויי קופה: מתי קריאה משתלמת', minutes: 15,
+    background: 'הרקע לשיעור: הרבה החלטות בפוקר הן חשבון פשוט. אם צריך לשלם מעט כדי לזכות בקופה גדולה, גם סיכוי נמוך יכול להשתלם. אם המחיר גבוה, אותה משיכה בדיוק הופכת להפסד. בשיעור הזה מחשבים מחיר מול סיכוי בלי נוסחאות מפחידות.',
+    segments: [
+      { title: 'העיקרון', text: 'סיכויי קופה: מחלקים את מחיר הקריאה בסכום הקופה אחרי הקריאה. קריאה של 20 לקופה שתהיה 100 דורשת לנצח לפחות 20 אחוז מהפעמים כדי לא להפסיד.' },
+      { title: 'הטריק במצב', text: 'כלל האצבע למשיכה: כל קלף שמשפר אתכם, אאוט, שווה בערך 2 אחוז לרחוב אחד ו־4 אחוז לשני רחובות. משיכת צבע עם 9 אאוטים היא בערך 19 אחוז לקלף הבא ובערך 35 אחוז עד הסוף.' },
+      { title: 'טעות נפוצה', text: 'לקרוא כי כבר שמתי כסף בקופה. כסף שכבר שולם לא חוזר; ההחלטה היא רק על המחיר הבא מול הסיכוי הבא.' }
+    ],
+    scenes: [
+      { cards: 'K♥ Q♥', caption: 'רקע קצר: ארבעה לבבות, חסר אחד לצבע. בקופה 80 והיריב מהמר 20.' },
+      { cards: '9 OUTS ≈ 19%', caption: 'תשעה קלפים משפרים אתכם, בערך 19 אחוז לקלף הבא.' },
+      { cards: 'CALL 20 / 100 = 20%', caption: 'המחיר דורש 20 אחוז. זה גבולי, ותלוי אם ייתנו לראות גם את הקלף האחרון בזול.' }
+    ],
+    scenario: {
+      prompt: 'מצב: קופה 80, היריב מהמר 20, ולך משיכת צבע עם 9 אאוטים ברחוב שלפני האחרון. מה החשבון הנכון?',
+      options: ['קריאה של 20 לקופה סופית 100 דורשת כ־20% סיכוי, והמשיכה נותנת כ־19% לקלף אחד, אז זה גבולי ותלוי בהמשך', 'תמיד קוראים למשיכת צבע בכל מחיר', 'תמיד מקפלים משיכה, כי היא לא יד מוכנה'],
+      correct: 0,
+      explain: 'החשבון גבולי: 19 אחוז מול מחיר של 20 אחוז. אם צפוי תשלום נוסף כשתפגעו, הקריאה משתפרת; אם היריב יהמר שוב גדול, היא מחמירה.'
+    },
+    quiz: [
+      { q: 'קריאה של 25 לקופה שתהיה 100 דורשת סיכוי של…', options: ['25%', '50%', '5%'], correct: 0, explain: '25 חלקי 100 הם 25 אחוז.' },
+      { q: 'כמה אאוטים יש למשיכת צבע רגילה?', options: ['4', '9', '13'], correct: 1, explain: 'נשארו 9 קלפים מאותה סדרה.' }
+    ]
+  },
+  {
+    id: 5, title: 'קריאת יריב: טווח, לא ניחוש', minutes: 15,
+    background: 'הרקע לשיעור: שחקנים טובים לא מנחשים קלף מדויק. הם בונים טווח: כל הידיים שהיריב היה משחק ככה עד עכשיו. כל פעולה מצמצמת את הטווח, ובסוף מחליטים מול קבוצת ידיים, לא מול ניחוש אחד. בשיעור הזה מתרגלים חשיבה בטווחים.',
+    segments: [
+      { title: 'העיקרון', text: 'כל פעולה מספרת סיפור. מי שהעלה לפני הפלופ, הימר בפלופ ועשה צ׳ק בטורן, כנראה לא מחזיק את היד החזקה ביותר, כי איתה היה ממשיך לגבות ערך. הטווח שלו נעשה מוגבל.' },
+      { title: 'הטריק במצב', text: 'כשיד היריב מוגבלת והלוח מפחיד, הימור גדול יכול לקפל ידיים בינוניות רבות. זה המקום שבו בלוף או הימור ערך דק עובדים, כי היריב כמעט לא מחזיק יד שיכולה לקרוא בנוחות.' },
+      { title: 'טעות נפוצה', text: 'להסתמך על סימן גוף אחד. דפוס חוזר לאורך ידיים רבות, כמו גודל הימור קבוע עם יד חזקה, שווה הרבה יותר ממבט או רעד חד־פעמי.' }
+    ],
+    scenes: [
+      { cards: 'RAISE → BET → CHECK', caption: 'רקע קצר: היריב העלה, הימר, ואז עצר. מה זה אומר על הטווח שלו?' },
+      { cards: 'RANGE', caption: 'לא מנחשים יד אחת. רושמים את כל הידיים שמתאימות לפעולות.' },
+      { cards: 'CAPPED?', caption: 'אם הידיים החזקות ביותר כנראה היו ממשיכות להמר, הטווח מוגבל ואפשר ללחוץ.' }
+    ],
+    scenario: {
+      prompt: 'מצב: יריב העלה לפני הפלופ, הימר בפלופ, ועשה צ׳ק בטורן על קלף מפחיד. לך אין יד מוכנה אבל יש משיכה. מה הקריאה הנכונה?',
+      options: ['הוא בטוח מחזיק את היד החזקה ביותר', 'הטווח שלו כנראה מוגבל, והימור יכול לקפל ידיים בינוניות רבות', 'אי אפשר לדעת כלום, אז תמיד מקפלים'],
+      correct: 1,
+      explain: 'צ׳ק אחרי תוקפנות על קלף מפחיד מצמצם את הטווח. עם משיכה, הימור הוא חצי־בלוף מול טווח שיקפל הרבה.'
+    },
+    quiz: [
+      { q: 'מהו טווח של יריב?', options: ['הקלף המדויק שהוא מחזיק', 'כל הידיים שמתאימות לפעולות שלו', 'כמות הצ׳יפים שלו'], correct: 1, explain: 'מחליטים מול קבוצת ידיים אפשריות.' },
+      { q: 'מה אמין יותר מסימן גוף חד־פעמי?', options: ['דפוס שחוזר לאורך ידיים רבות', 'צבע החולצה', 'מהירות ההימור ביד אחת'], correct: 0, explain: 'דפוס חוזר הוא מידע; אירוע אחד הוא רעש.' }
+    ]
+  },
+  {
+    id: 6, title: 'משמעת: הטריק ששומר על הכסף', minutes: 15,
+    background: 'הרקע לשיעור: השחקן המסוכן ביותר בשולחן הוא לפעמים אתם אחרי הפסד כואב. רצון להחזיר הפסדים מיד גורם להימורים גדולים בלי יתרון, וזה מוחק רווחים של שעות. בשיעור האחרון קובעים גבולות לפני שמתחילים, כי באמצע הרגש קשה לקבוע אותם.',
+    segments: [
+      { title: 'העיקרון', text: 'תקציב בידור קבוע מראש, נפרד מכסף שצריך לחיים. קובעים גם גבול זמן וגבול הפסד, וכשמגיעים לאחד מהם עוצרים, בלי משא ומתן עם עצמכם.' },
+      { title: 'הטריק במצב', text: 'מזהים טילט: הימורים גדולים מהרגיל, רדיפה אחרי הפסד, כעס על יריב. ברגע שמזהים שני סימנים, קמים להפסקה. ההפסקה היא מהלך פוקר, לא חולשה.' },
+      { title: 'טעות נפוצה', text: 'לעלות ברמת ההימורים כדי להחזיר הפסד מהר. זה מגדיל את ההפסד האפשרי בדיוק כשהשיקול הכי חלש.' }
+    ],
+    scenes: [
+      { cards: 'STOP LOSS', caption: 'רקע קצר: לפני המשחק קבעתם גבול הפסד וגבול זמן.' },
+      { cards: 'TILT?', caption: 'הפסדתם יד גדולה ומתחשק להמר גדול מיד. זה סימן אזהרה.' },
+      { cards: 'BREAK', caption: 'קמים, שותים מים, וחוזרים רק אם הראש שקט. או מסיימים להיום.' }
+    ],
+    scenario: {
+      prompt: 'מצב: הפסדת את גבול ההפסד שקבעת מראש, ואתה מרגיש דחף חזק להמשיך כדי להחזיר. מה המהלך הנכון?',
+      options: ['לעלות רמה כדי להחזיר מהר', 'לעצור להיום, כי הגבול נקבע בדיוק לרגע הזה', 'להמשיך רק יד אחת אחרונה'],
+      correct: 1,
+      explain: 'גבול שנקבע בראש שקט מגן עליכם כשהרגש מדבר. יד אחת אחרונה היא בדרך כלל תחילת הרדיפה.'
+    },
+    quiz: [
+      { q: 'מתי קובעים גבול הפסד?', options: ['אחרי ההפסד הראשון', 'לפני שמתחילים לשחק', 'רק כשמרוויחים'], correct: 1, explain: 'בראש שקט, לפני שהרגש נכנס.' },
+      { q: 'מהו סימן לטילט?', options: ['רדיפה אחרי הפסדים בהימורים גדולים מהרגיל', 'קיפול יד חלשה', 'הפסקת מים'], correct: 0, explain: 'רדיפה היא הסימן הקלאסי לאובדן משמעת.' }
+    ]
+  }
+];
+
+const GLOSSARY = [
+  ['כפתור (Button)', 'המיקום שמדבר אחרון אחרי הפלופ. המיקום החזק ביותר.'],
+  ['בליינדים', 'הימורי חובה של שני שחקנים שמתחילים כל יד ויוצרים קופה ראשונית.'],
+  ['טווח (Range)', 'כל הידיים שיריב יכול להחזיק בהתאם לפעולות שלו.'],
+  ['הימור ערך', 'הימור שמטרתו לקבל קריאה מיד חלשה יותר.'],
+  ['חצי־בלוף', 'הימור עם משיכה: מרוויח מקיפול וגם משיפור היד.'],
+  ['אאוטים', 'קלפים שנשארו בחפיסה ומשפרים את היד שלכם.'],
+  ['סיכויי קופה', 'היחס בין מחיר הקריאה לגודל הקופה אחרי הקריאה.'],
+  ['לוח יבש / רטוב', 'יבש: מעט משיכות אפשריות. רטוב: משיכות רבות וידיים אפשריות רבות.'],
+  ['טווח מוגבל (Capped)', 'טווח שכמעט לא מכיל את הידיים החזקות ביותר.'],
+  ['טילט', 'מצב רגשי אחרי הפסד שגורם להחלטות גרועות ורדיפה.'],
+  ['גניבת בליינדים', 'העלאה ממיקום מאוחר כדי לזכות בבליינדים בלי קרב.'],
+  ['קיקר', 'הקלף הגבוה שמלווה זוג וקובע מי מנצח כששניים עם אותו זוג.']
+];
+
+const CHECKLIST = [
+  'קבעתי תקציב בידור נפרד, וזה כסף שאני יכול להפסיד בלי לפגוע בחיים.',
+  'קבעתי גבול הפסד וגבול זמן לפני היד הראשונה.',
+  'אני משחק רק בכסף דמה או ברמה שמתאימה לתקציב.',
+  'אני יודע מאיזה מיקום אני משחק ומה הטווח שלי מהמיקום הזה.',
+  'לפני קריאה חישבתי מחיר מול סיכוי, לא רק תחושה.',
+  'לפני בלוף בדקתי: הסיפור הגיוני? היריב מקפל לפעמים? יש מעט יריבים?',
+  'אני מזהה סימני טילט ומוכן לקום להפסקה.',
+  'אין רמאות בשום צורה: לא סימון קלפים, לא שיתוף מידע, לא משחק מתואם.'
+];
+
+const FINAL_QUIZ = STAGES.flatMap((s) => s.quiz.map((q) => ({ ...q, stage: s.id })));
+
+const KEY = 'poker-tricks-demo-v1';
+let state = load();
+let view = 'roadmap';
+let currentStage = 1;
+let sceneIndex = 0;
+let sceneTimer = null;
+
+function load() {
+  try { return JSON.parse(localStorage.getItem(KEY)) || { done: {}, checks: {}, final: null }; }
+  catch { return { done: {}, checks: {}, final: null }; }
+}
+function save() { localStorage.setItem(KEY, JSON.stringify(state)); }
+function esc(s) { return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+function announce(msg) { document.getElementById('live').textContent = msg; }
+
+/* קריינות לכל מקטע: קול הדפדפן בעברית, חינם ובלי מפתחות.
+   זו לא קריינות AI מוקלטת; הקול משתנה ממכשיר למכשיר (מתועד כחסר ב־README). */
+function narrate(text) {
+  if (!('speechSynthesis' in window)) { announce('הדפדפן לא תומך בקריינות'); return; }
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = 'he-IL'; u.rate = 0.95;
+  const voice = speechSynthesis.getVoices().find((v) => v.lang && v.lang.startsWith('he'));
+  if (voice) u.voice = voice;
+  speechSynthesis.speak(u);
+}
+function narrateBtn(text, label) {
+  return `<button type="button" class="narrate" data-narrate="${esc(text)}">🔊 קריינות: ${esc(label)}</button>`;
+}
+
+/* ---------- שולחן תרגול: חלוקה, פלופ/טרן/ריבר והמלצה בכל שלב ---------- */
+const SUITS = ['♠', '♥', '♦', '♣'];
+const STREET_NAMES = ['לפני הפלופ', 'פלופ', 'טרן', 'ריבר'];
+const BOARD_COUNTS = [0, 3, 4, 5];
+const POSITION_LABELS = {
+  early: 'מיקום מוקדם', middle: 'מיקום אמצעי', cutoff: 'קאטאוף',
+  button: 'כפתור', smallBlind: 'בליינד קטן', bigBlind: 'בליינד גדול'
+};
+let tableSettings = { position: 'button', opponents: 2, pot: 15, bet: 6, showAdvice: true };
+let table = null;
+
+function makeDeck() {
+  const deck = [];
+  for (const suit of SUITS) for (let rank = 2; rank <= 14; rank += 1) deck.push({ rank, suit });
+  return deck;
+}
+function shuffled(cards) {
+  const a = [...cards];
+  for (let i = a.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+function rankLabel(rank) {
+  return rank === 14 ? 'A' : rank === 13 ? 'K' : rank === 12 ? 'Q' : rank === 11 ? 'J' : String(rank);
+}
+function cardLabel(card) { return `${rankLabel(card.rank)}${card.suit}`; }
+function cardHtml(card, hidden = false) {
+  if (hidden) return '<span class="playing-card back" aria-label="קלף סגור">♠</span>';
+  const red = card.suit === '♥' || card.suit === '♦';
+  return `<span class="playing-card ${red ? 'red' : 'black'}" aria-label="${esc(cardLabel(card))}"><span>${rankLabel(card.rank)}</span><span>${card.suit}</span></span>`;
+}
+function emptyCardHtml(label) {
+  return `<span class="playing-card empty" aria-label="${esc(label)}">·</span>`;
+}
+function visibleBoard() { return table.board.slice(0, BOARD_COUNTS[table.street]); }
+
+function dealTableHand() {
+  const deck = shuffled(makeDeck());
+  table = {
+    hero: deck.slice(0, 2),
+    opponents: Array.from({ length: 5 }, (_, i) => deck.slice(2 + i * 2, 4 + i * 2)),
+    board: deck.slice(12, 17),
+    street: 0,
+    folded: false,
+    showdown: false,
+    revealedAll: false,
+    history: [],
+    feedback: '',
+    analysis: null
+  };
+  tableSettings.pot = 15;
+  tableSettings.bet = 6;
+  table.analysis = analyzeTable();
+  announce('חולקה יד חדשה. ההמלצה לשלב שלפני הפלופ מוכנה.');
+}
+
+function evaluate5(cards) {
+  const ranks = cards.map((c) => c.rank).sort((a, b) => b - a);
+  const flush = cards.every((c) => c.suit === cards[0].suit);
+  const unique = [...new Set(ranks)];
+  let straightHigh = 0;
+  if (unique.length === 5 && unique[0] - unique[4] === 4) straightHigh = unique[0];
+  if (unique.join(',') === '14,5,4,3,2') straightHigh = 5;
+  const counts = new Map();
+  ranks.forEach((r) => counts.set(r, (counts.get(r) || 0) + 1));
+  const groups = [...counts.entries()]
+    .map(([rank, count]) => ({ rank, count }))
+    .sort((a, b) => b.count - a.count || b.rank - a.rank);
+  const groupRanks = groups.map((g) => g.rank);
+  if (straightHigh && flush) return [8, straightHigh];
+  if (groups[0].count === 4) return [7, ...groupRanks];
+  if (groups[0].count === 3 && groups[1].count === 2) return [6, ...groupRanks];
+  if (flush) return [5, ...ranks];
+  if (straightHigh) return [4, straightHigh];
+  if (groups[0].count === 3) return [3, ...groupRanks];
+  if (groups[0].count === 2 && groups[1].count === 2) return [2, ...groupRanks];
+  if (groups[0].count === 2) return [1, ...groupRanks];
+  return [0, ...ranks];
+}
+function compareScores(a, b) {
+  for (let i = 0; i < Math.max(a.length, b.length); i += 1) {
+    const diff = (a[i] || 0) - (b[i] || 0);
+    if (diff) return diff;
+  }
+  return 0;
+}
+function bestHand(cards) {
+  let best = null;
+  const chosen = [];
+  function walk(start) {
+    if (chosen.length === 5) {
+      const score = evaluate5(chosen);
+      if (!best || compareScores(score, best) > 0) best = score;
+      return;
+    }
+    for (let i = start; i <= cards.length - (5 - chosen.length); i += 1) {
+      chosen.push(cards[i]); walk(i + 1); chosen.pop();
+    }
+  }
+  walk(0);
+  return best;
+}
+const CATEGORY_NAMES = ['קלף גבוה', 'זוג', 'שני זוגות', 'שלישייה', 'רצף', 'צבע', 'פול האוס', 'רביעייה', 'רצף בצבע'];
+
+function preflopLabel(hero) {
+  const [a, b] = [...hero].sort((x, y) => y.rank - x.rank);
+  if (a.rank === b.rank) return `זוג ${rankLabel(a.rank)} ביד`;
+  const suited = a.suit === b.suit ? 'באותה סדרה' : 'בסדרות שונות';
+  const connector = a.rank - b.rank === 1 ? ', מחוברים' : '';
+  return `${rankLabel(a.rank)}-${rankLabel(b.rank)} ${suited}${connector}`;
+}
+function preflopScore(hero) {
+  const [a, b] = [...hero].sort((x, y) => y.rank - x.rank);
+  if (a.rank === b.rank) return Math.min(100, 42 + a.rank * 4);
+  let score = a.rank * 3 + b.rank * 1.6;
+  if (a.suit === b.suit) score += 6;
+  const gap = a.rank - b.rank - 1;
+  score -= gap * 3;
+  if (gap === 0 && b.rank >= 5) score += 4;
+  if (a.rank === 14 && b.rank >= 10) score += 8;
+  return Math.max(0, Math.min(96, Math.round(score)));
+}
+function madeHandLabel() {
+  const board = visibleBoard();
+  if (!board.length) return preflopLabel(table.hero);
+  const score = bestHand([...table.hero, ...board]);
+  const category = CATEGORY_NAMES[score[0]];
+  const [a, b] = table.hero;
+  const boardRanks = board.map((c) => c.rank);
+  if (score[0] === 3 && a.rank === b.rank && boardRanks.includes(a.rank)) return `סט של ${rankLabel(a.rank)} (שלישייה חזקה ומוסתרת)`;
+  if (score[0] === 1) {
+    if (a.rank === b.rank && a.rank > Math.max(...boardRanks)) return `זוג עליון ביד מעל הלוח (${rankLabel(a.rank)})`;
+    const pairedRank = [a, b].find((c) => boardRanks.includes(c.rank));
+    if (pairedRank && pairedRank.rank === Math.max(...boardRanks)) return `זוג עליון בלוח (${rankLabel(pairedRank.rank)})`;
+    if (pairedRank) return `זוג בינוני או נמוך בלוח (${rankLabel(pairedRank.rank)})`;
+    if (a.rank === b.rank) return `זוג ביד מתחת לחלק מהלוח (${rankLabel(a.rank)})`;
+    return 'זוג על הלוח בלבד, בלי זוג פרטי ביד';
+  }
+  return category;
+}
+function drawInfo() {
+  const board = visibleBoard();
+  if (!board.length || board.length >= 5) return { outs: 0, labels: [] };
+  const known = [...table.hero, ...board];
+  const knownIds = new Set(known.map(cardLabel));
+  const currentCategory = bestHand(known)[0];
+  const improving = [];
+  const flushOuts = [];
+  const straightOuts = [];
+  for (const card of makeDeck()) {
+    if (knownIds.has(cardLabel(card))) continue;
+    const nextCategory = bestHand([...known, card])[0];
+    if (nextCategory > currentCategory && nextCategory >= 3) improving.push(card);
+    if (nextCategory >= 5 && currentCategory < 5) flushOuts.push(card);
+    if (nextCategory === 4 && currentCategory < 4) straightOuts.push(card);
+  }
+  const labels = [];
+  const suitCounts = SUITS.map((suit) => known.filter((c) => c.suit === suit).length);
+  if (Math.max(...suitCounts) === 4) labels.push('משיכת צבע');
+  if (straightOuts.length >= 8) labels.push('משיכת רצף פתוחה');
+  else if (straightOuts.length >= 4) labels.push('משיכת רצף פנימית');
+  else if (straightOuts.length > 0) labels.push('אפשרות רצף מצומצמת');
+  return { outs: improving.length, labels, flushOuts: flushOuts.length, straightOuts: straightOuts.length };
+}
+function boardTexture() {
+  const board = visibleBoard();
+  if (!board.length) return 'עדיין אין קלפים משותפים; ההחלטה תלויה ביד, במיקום ובמחיר.';
+  const suitMax = Math.max(...SUITS.map((suit) => board.filter((c) => c.suit === suit).length));
+  const paired = new Set(board.map((c) => c.rank)).size < board.length;
+  const ranks = board.map((c) => c.rank).sort((a, b) => a - b);
+  const connected = ranks[ranks.length - 1] - ranks[0] <= 4 && new Set(ranks).size >= 3;
+  const parts = [];
+  if (paired) parts.push('הלוח מזווג, ולכן פול האוס ורביעייה אפשריים');
+  if (suitMax >= 3) parts.push('יש שלושה קלפים או יותר מאותה סדרה, וצבע כבר אפשרי');
+  else if (suitMax === 2) parts.push('יש אפשרות למשיכת צבע');
+  if (connected) parts.push('הקלפים מחוברים ויוצרים אפשרויות רצף');
+  if (!parts.length) parts.push('לוח יבש יחסית, עם מעט משיכות ברורות');
+  return `${parts.join('; ')}.`;
+}
+function simulateEquity() {
+  const board = visibleBoard();
+  const knownIds = new Set([...table.hero, ...board].map(cardLabel));
+  const unknown = makeDeck().filter((c) => !knownIds.has(cardLabel(c)));
+  const opponents = tableSettings.opponents;
+  const iterations = opponents >= 4 ? 550 : 900;
+  let points = 0;
+  for (let n = 0; n < iterations; n += 1) {
+    const sample = shuffled(unknown);
+    const fullBoard = [...board, ...sample.slice(opponents * 2, opponents * 2 + (5 - board.length))];
+    const heroScore = bestHand([...table.hero, ...fullBoard]);
+    let bestOpponent = null;
+    for (let i = 0; i < opponents; i += 1) {
+      const score = bestHand([...sample.slice(i * 2, i * 2 + 2), ...fullBoard]);
+      if (!bestOpponent || compareScores(score, bestOpponent) > 0) bestOpponent = score;
+    }
+    const cmp = compareScores(heroScore, bestOpponent);
+    if (cmp > 0) points += 1;
+    else if (cmp === 0) points += 0.5;
+  }
+  return points / iterations;
+}
+function analyzeTable() {
+  return {
+    equity: simulateEquity(),
+    handLabel: madeHandLabel(),
+    draw: drawInfo(),
+    texture: boardTexture(),
+    preflopScore: preflopScore(table.hero)
+  };
+}
+function roundChips(value) { return Math.max(2, Math.round(value / 2) * 2); }
+function tableRecommendation() {
+  const { pot, bet, position, opponents } = tableSettings;
+  const a = table.analysis;
+  const required = bet > 0 ? bet / (pot + bet) : 0;
+  const late = ['button', 'cutoff'].includes(position);
+  const reasons = [];
+  let action;
+  let sizing = 0;
+  let title;
+  let confidence;
+
+  if (table.street === 0) {
+    const score = a.preflopScore;
+    const openThreshold = position === 'early' ? 66 : position === 'middle' ? 58 : late ? 46 : 52;
+    reasons.push(`חוזק היד לפני הפלופ: ${score}/100, מה${POSITION_LABELS[position]}.`);
+    if (bet > 0 && score >= 86) {
+      action = 'raise'; sizing = roundChips(Math.max(bet * 3, pot * 0.9));
+      title = `להעלות לכ־${sizing}`; confidence = 'גבוהה';
+      reasons.push('זו יד פרימיום; העלאה בונה קופה ומצמצמת את מספר היריבים.');
+    } else if (bet > 0 && score >= openThreshold + 8) {
+      action = bet <= pot * 0.45 ? 'raise' : 'call';
+      sizing = action === 'raise' ? roundChips(bet * 3) : bet;
+      title = action === 'raise' ? `להעלות לכ־${sizing}` : `לקרוא ${bet}`;
+      confidence = 'בינונית';
+      reasons.push('היד חזקה מספיק להמשיך, אבל גודל ההימור קובע אם עדיף להעלות או רק לקרוא.');
+    } else if (bet > 0 && score >= openThreshold - 6 && bet <= pot * 0.4) {
+      action = 'call'; sizing = bet; title = `לקרוא ${bet} בזהירות`; confidence = 'נמוכה־בינונית';
+      reasons.push('המחיר סביר והמיקום מאפשר לראות פלופ, אבל לא בונים קופה גדולה עם יד גבולית.');
+    } else if (bet > 0) {
+      action = 'fold'; title = 'לקפל'; confidence = score < openThreshold - 12 ? 'גבוהה' : 'בינונית';
+      reasons.push('היד חלשה מדי למיקום ולמחיר; קיפול חוסך צ׳יפים למצבים טובים יותר.');
+    } else if (score >= openThreshold) {
+      action = 'raise'; sizing = roundChips(Math.max(6, pot * 0.5));
+      title = `להעלות לכ־${sizing}`; confidence = score >= 80 ? 'גבוהה' : 'בינונית';
+      reasons.push('אין הימור לפניך והיד מתאימה לפתיחה מהמיקום הזה.');
+    } else {
+      action = 'check'; title = 'לעשות צ׳ק ולראות פלופ בזול'; confidence = 'בינונית';
+      reasons.push('היד לא חזקה מספיק להעלאה, אבל גם לא צריך לשלם כדי להמשיך.');
+    }
+  } else {
+    const equityPct = Math.round(a.equity * 100);
+    reasons.push(`היד כרגע: ${a.handLabel}.`);
+    reasons.push(a.texture);
+    if (a.draw.labels.length) reasons.push(`${a.draw.labels.join(' + ')}; כ־${a.draw.outs} קלפים יכולים לשפר משמעותית את היד.`);
+    reasons.push(`סיכוי משוער מול ${opponents} ${opponents === 1 ? 'יריב אקראי' : 'יריבים אקראיים'}: כ־${equityPct}%.`);
+    if (bet > 0) reasons.push(`המחיר דורש כ־${Math.round(required * 100)}% סיכוי כדי שהקריאה תשתלם מיד.`);
+    if (opponents >= 3) reasons.push('מול כמה יריבים מבלפים פחות ודורשים יד חזקה יותר להעלאה.');
+
+    if (bet === 0) {
+      if (a.equity >= 0.72) {
+        action = 'raise'; sizing = roundChips(pot * (table.street === 3 ? 0.75 : 0.66));
+        title = `להמר ${sizing} לערך`; confidence = 'גבוהה';
+        reasons.push('היד חזקה מספיק כדי לקבל תשלום מידיים חלשות יותר.');
+      } else if (a.equity >= 0.57) {
+        action = 'raise'; sizing = roundChips(pot * 0.5);
+        title = `להמר ${sizing}`; confidence = 'בינונית';
+        reasons.push('יש יתרון, אבל לא עצום; הימור בינוני גובה ערך בלי לבנות קופה מסוכנת מדי.');
+      } else if (table.street < 3 && a.draw.outs >= 8 && late && opponents <= 2) {
+        action = 'raise'; sizing = roundChips(pot * 0.45);
+        title = `חצי־בלוף של ${sizing}`; confidence = 'בינונית';
+        reasons.push('אפשר לזכות מקיפול עכשיו, וגם להשתפר אם יקראו.');
+      } else {
+        action = 'check'; title = 'לעשות צ׳ק'; confidence = a.equity < 0.38 ? 'גבוהה' : 'בינונית';
+        reasons.push('אין יתרון ברור; צ׳ק שומר על הקופה קטנה ומונע תשלום מיותר.');
+      }
+    } else if (a.equity >= 0.78) {
+      action = 'raise'; sizing = roundChips(Math.max(bet * 3, pot * 0.8));
+      title = `להעלות לכ־${sizing}`; confidence = 'גבוהה';
+      reasons.push('היתרון גדול; העלאה גובה ערך ומגינה מפני משיכות.');
+    } else if (a.equity >= required + 0.16 && a.equity >= 0.58) {
+      action = 'raise'; sizing = roundChips(bet * 2.6);
+      title = `להעלות לכ־${sizing}`; confidence = 'בינונית';
+      reasons.push('הסיכוי גבוה מהמחיר בפער מספיק כדי לא רק לקרוא אלא גם ללחוץ.');
+    } else if (a.equity >= required + 0.03) {
+      action = 'call'; sizing = bet; title = `לקרוא ${bet}`; confidence = a.equity >= required + 0.1 ? 'בינונית' : 'נמוכה־בינונית';
+      reasons.push('הסיכוי המשוער גבוה מהמחיר שצריך לשלם.');
+    } else if (table.street < 3 && a.draw.outs >= 9 && bet <= pot * 0.28) {
+      action = 'call'; sizing = bet; title = `לקרוא ${bet} בגלל המשיכה`; confidence = 'נמוכה';
+      reasons.push('החשבון המיידי גבולי, אבל אם המשיכה תושלם אפשר לזכות בעוד צ׳יפים בהמשך.');
+    } else {
+      action = 'fold'; title = 'לקפל'; confidence = a.equity < required - 0.08 ? 'גבוהה' : 'בינונית';
+      reasons.push('הסיכוי המשוער נמוך מהמחיר; המשך יהיה תשלום יקר מדי.');
+    }
+  }
+  return { action, sizing, title, confidence, reasons, required };
+}
+function actionFamily(action) {
+  return action === 'raise' ? 'aggressive' : action === 'fold' ? 'fold' : 'passive';
+}
+function showdownResult() {
+  const heroScore = bestHand([...table.hero, ...table.board]);
+  const scores = table.opponents.slice(0, tableSettings.opponents)
+    .map((hand) => bestHand([...hand, ...table.board]));
+  const bestOpponent = scores.reduce((best, score) => (!best || compareScores(score, best) > 0 ? score : best), null);
+  const cmp = compareScores(heroScore, bestOpponent);
+  return {
+    heroCategory: CATEGORY_NAMES[heroScore[0]],
+    opponentCategory: CATEGORY_NAMES[bestOpponent[0]],
+    text: cmp > 0 ? 'ניצחת בהצגת הקלפים' : cmp < 0 ? 'היריב החזק ביותר ניצח בהצגת הקלפים' : 'תיקו בהצגת הקלפים'
+  };
+}
+function advanceTable(chosenAction) {
+  const rec = tableRecommendation();
+  const streetName = STREET_NAMES[table.street];
+  const boardText = visibleBoard().map(cardLabel).join(' ') || 'בלי קלפים משותפים';
+  const matched = actionFamily(chosenAction) === actionFamily(rec.action);
+  table.history.push({ streetName, boardText, chosenAction, recommended: rec.title, matched });
+  table.feedback = matched
+    ? `בחרת כמו ההמלצה ב${streetName}: ${rec.title}.`
+    : `בחרת אחרת מההמלצה ב${streetName}. ההמלצה הייתה: ${rec.title}. ${rec.reasons[rec.reasons.length - 1]}`;
+
+  if (chosenAction === 'fold') {
+    table.folded = true;
+    render(); return;
+  }
+  if (chosenAction === 'call') tableSettings.pot += tableSettings.bet;
+  if (chosenAction === 'raise') {
+    const raiseTo = tableSettings.showAdvice && rec.action === 'raise'
+      ? rec.sizing
+      : roundChips(tableSettings.bet > 0 ? tableSettings.bet * 3 : tableSettings.pot * 0.5);
+    tableSettings.pot += tableSettings.bet > 0 ? raiseTo + (raiseTo - tableSettings.bet) : raiseTo;
+  }
+  if (table.street === 3) {
+    table.showdown = true;
+    tableSettings.bet = 0;
+    render(); return;
+  }
+  table.street += 1;
+  tableSettings.bet = roundChips(tableSettings.pot * (table.street === 1 ? 0.33 : table.street === 2 ? 0.4 : 0.5));
+  table.analysis = analyzeTable();
+  announce(`נפתח ${STREET_NAMES[table.street]}. ההמלצה התעדכנה לפי הקלפים שנפתחו.`);
+  render();
+}
+function revealNextStreet() {
+  if (table.street >= 3) { table.showdown = true; tableSettings.bet = 0; render(); return; }
+  table.street += 1;
+  tableSettings.bet = roundChips(tableSettings.pot * (table.street === 1 ? 0.33 : table.street === 2 ? 0.4 : 0.5));
+  table.analysis = analyzeTable();
+  table.feedback = `נפתח ${STREET_NAMES[table.street]} בלי החלטה. קרא את ההמלצה החדשה לפי הלוח.`;
+  announce(table.feedback);
+  render();
+}
+
+function renderTable() {
+  if (!table) dealTableHand();
+  const rec = tableRecommendation();
+  const board = visibleBoard();
+  const handOver = table.folded || table.showdown;
+  const result = table.showdown ? showdownResult() : null;
+  const nextLabel = table.street === 0 ? 'פתח פלופ' : table.street === 1 ? 'פתח טרן' : table.street === 2 ? 'פתח ריבר' : 'הצג קלפים';
+  const passiveLabel = tableSettings.bet > 0 ? `קריאה ${tableSettings.bet}` : 'צ׳ק';
+  const aggressiveLabel = tableSettings.bet > 0 ? 'העלאה' : 'הימור';
+  const adviceText = `המלצה ל${STREET_NAMES[table.street]}: ${rec.title}. ${rec.reasons.join(' ')}`;
+
+  return `<section class="panel table-panel">
+    <h1>שולחן תרגול: חלוקה והמלצה בכל יד</h1>
+    <p class="muted">רקע קצר: חבובה מחלקת לך יד, פותחת פלופ, טרן וריבר, ובכל שלב מסבירה מה היד שלך שווה מול מה שנפתח על השולחן. זו המלצת לימוד, לא הבטחת ניצחון ולא ייעוץ להימור בכסף אמיתי.</p>
+    ${narrateBtn('שולחן תרגול. בכל יד מקבלים שני קלפים, אחר כך נפתחים פלופ, טרן וריבר. בכל שלב יש המלצה לפי היד, הלוח, המיקום, הקופה והמחיר.', 'שולחן תרגול')}
+
+    <div class="poker-table" aria-label="שולחן פוקר">
+      <div class="opponent-row">
+        ${table.opponents.slice(0, tableSettings.opponents).map((hand, i) => `<div class="seat">
+          <span>יריב ${i + 1}</span>
+          <div class="card-row">${hand.map((card) => cardHtml(card, !(table.showdown || table.revealedAll))).join('')}</div>
+        </div>`).join('')}
+      </div>
+      <div class="board-area">
+        <div class="street-badge">${STREET_NAMES[table.street]} · קופה ${tableSettings.pot}${tableSettings.bet ? ` · לתשלום ${tableSettings.bet}` : ' · אין הימור לפניך'}</div>
+        <div class="card-row board-cards" aria-label="קלפים משותפים">
+          ${Array.from({ length: 5 }, (_, i) => board[i] ? cardHtml(board[i]) : emptyCardHtml(i < 3 ? 'פלופ טרם נפתח' : i === 3 ? 'טרן טרם נפתח' : 'ריבר טרם נפתח')).join('')}
+        </div>
+        <div class="board-caption">${board.length ? `על השולחן: ${board.map(cardLabel).join(' ')}` : 'הפלופ עדיין סגור'}</div>
+      </div>
+      <div class="hero-seat">
+        <span>היד שלך · ${POSITION_LABELS[tableSettings.position]}</span>
+        <div class="card-row">${table.hero.map((card) => cardHtml(card)).join('')}</div>
+        <strong>${esc(table.analysis.handLabel)}</strong>
+      </div>
+    </div>
+
+    <div class="table-controls" aria-label="הגדרות המצב">
+      <label>מיקום
+        <select id="table-position">${Object.entries(POSITION_LABELS).map(([value, label]) =>
+          `<option value="${value}" ${tableSettings.position === value ? 'selected' : ''}>${label}</option>`).join('')}</select>
+      </label>
+      <label>יריבים ביד
+        <select id="table-opponents">${[1, 2, 3, 4, 5].map((n) =>
+          `<option value="${n}" ${tableSettings.opponents === n ? 'selected' : ''}>${n}</option>`).join('')}</select>
+      </label>
+      <label>קופה לפני ההחלטה
+        <input id="table-pot" type="number" min="2" step="2" value="${tableSettings.pot}">
+      </label>
+      <label>הימור שצריך לשלם
+        <input id="table-bet" type="number" min="0" step="2" value="${tableSettings.bet}">
+      </label>
+    </div>
+    <p class="muted">הקופה כוללת את הימור היריב. אם אין הימור לפניך, השאר את שדה התשלום על 0. שינוי מספר היריבים מחשב מחדש את הסיכוי.</p>
+
+    ${tableSettings.showAdvice && !handOver ? `<div class="recommendation" aria-live="polite">
+      <div class="recommendation-head"><h2>ההמלצה עכשיו: ${esc(rec.title)}</h2><span>ביטחון ${esc(rec.confidence)}</span></div>
+      <div class="equity-line">
+        <span>סיכוי משוער: <strong>${Math.round(table.analysis.equity * 100)}%</strong></span>
+        ${tableSettings.bet > 0 ? `<span>סיכוי נדרש לקריאה: <strong>${Math.round(rec.required * 100)}%</strong></span>` : '<span>אין מחיר לשלם עכשיו</span>'}
+        ${table.analysis.draw.labels.length ? `<span>${esc(table.analysis.draw.labels.join(' + '))} · כ־${table.analysis.draw.outs} אאוטים משמעותיים</span>` : ''}
+      </div>
+      <ul>${rec.reasons.map((reason) => `<li>${esc(reason)}</li>`).join('')}</ul>
+      ${narrateBtn(adviceText, 'ההמלצה')}
+      <p class="muted">הסיכוי מחושב בהדמיה מול ידיים אקראיות, לא מול טווח מדויק של יריב מסוים. מול שחקן שמהמר רק עם ידיים חזקות, צריך להיות זהירים יותר.</p>
+    </div>` : ''}
+
+    ${table.feedback ? `<div class="feedback ${table.history.length && table.history[table.history.length - 1].matched ? 'good' : 'bad'}">${esc(table.feedback)}</div>` : ''}
+    ${result ? `<div class="feedback good"><strong>${esc(result.text)}.</strong> היד שלך: ${esc(result.heroCategory)}. היד החזקה ביותר מולך: ${esc(result.opponentCategory)}.</div>` : ''}
+    ${table.folded ? '<div class="feedback bad">קיפלת את היד. אפשר לחשוף את כל הקלפים לצורך לימוד או לחלק יד חדשה.</div>' : ''}
+
+    <div class="table-actions">
+      <button type="button" id="deal-btn" class="primary-action">חלק יד חדשה</button>
+      ${!handOver ? `<button type="button" data-table-action="fold">קיפול</button>
+      <button type="button" data-table-action="${tableSettings.bet > 0 ? 'call' : 'check'}">${passiveLabel}</button>
+      <button type="button" data-table-action="raise">${aggressiveLabel}${tableSettings.showAdvice && rec.action === 'raise' ? ` לכ־${rec.sizing}` : ''}</button>
+      <button type="button" id="reveal-btn">${nextLabel} בלי החלטה</button>` : ''}
+      ${table.folded && !table.revealedAll ? '<button type="button" id="reveal-all-btn">חשוף את כל הקלפים</button>' : ''}
+      <button type="button" id="toggle-advice-btn">${tableSettings.showAdvice ? 'הסתר המלצה ובחן את עצמך' : 'הצג המלצה'}</button>
+    </div>
+
+    ${table.history.length ? `<h2>יומן היד</h2><ol class="hand-history">${table.history.map((h) =>
+      `<li><strong>${esc(h.streetName)}</strong> (${esc(h.boardText)}): בחרת ${esc({ fold: 'קיפול', check: 'צ׳ק', call: 'קריאה', raise: 'הימור או העלאה' }[h.chosenAction])}, ההמלצה הייתה ${esc(h.recommended)} ${h.matched ? '✓' : '— שונה מההמלצה'}</li>`).join('')}</ol>` : ''}
+  </section>`;
+}
+
+function bindTable() {
+  const position = document.getElementById('table-position');
+  if (position) position.addEventListener('change', () => { tableSettings.position = position.value; render(); });
+  const opponents = document.getElementById('table-opponents');
+  if (opponents) opponents.addEventListener('change', () => {
+    tableSettings.opponents = Number(opponents.value);
+    table.analysis = analyzeTable();
+    render();
+  });
+  const pot = document.getElementById('table-pot');
+  if (pot) pot.addEventListener('change', () => {
+    tableSettings.pot = Math.max(2, Number(pot.value) || 2);
+    tableSettings.bet = Math.min(tableSettings.bet, tableSettings.pot);
+    render();
+  });
+  const bet = document.getElementById('table-bet');
+  if (bet) bet.addEventListener('change', () => {
+    tableSettings.bet = Math.max(0, Math.min(Number(bet.value) || 0, tableSettings.pot));
+    render();
+  });
+  const deal = document.getElementById('deal-btn');
+  if (deal) deal.addEventListener('click', () => { dealTableHand(); render(); });
+  const reveal = document.getElementById('reveal-btn');
+  if (reveal) reveal.addEventListener('click', revealNextStreet);
+  const revealAll = document.getElementById('reveal-all-btn');
+  if (revealAll) revealAll.addEventListener('click', () => {
+    table.street = 3; table.revealedAll = true; table.analysis = analyzeTable(); render();
+  });
+  const toggle = document.getElementById('toggle-advice-btn');
+  if (toggle) toggle.addEventListener('click', () => { tableSettings.showAdvice = !tableSettings.showAdvice; render(); });
+  document.querySelectorAll('[data-table-action]').forEach((button) => {
+    button.addEventListener('click', () => advanceTable(button.dataset.tableAction));
+  });
+}
+
+function processStrip() {
+  const steps = ['פתיחה: רקע ומטרה', ...STAGES.map((s) => `${s.id} ${s.title.split(':')[0]}`)];
+  return `<div class="process" aria-label="סדר התהליך">${steps.map((s) => `<span>${esc(s)}</span>`).join(' ← ')} ← <span class="last">התא האחרון: סיכום ובוחן</span></div>
+  ${narrateBtn('סדר התהליך: פתיחה עם רקע ומטרה, אחריה שישה שלבים רצופים אחד עד שש, ובתא האחרון סיכום ובוחן. עובדים לפי הסדר ולא מדלגים.', 'סדר התהליך')}`;
+}
+
+function renderRoadmap() {
+  const doneCount = STAGES.filter((s) => state.done[s.id]).length;
+  return `
+  <section class="hero">
+    <h1>טריקים בפוקר במצבים</h1>
+    <p class="muted">רקע: רוב השחקנים מפסידים לא כי אין להם מזל, אלא כי הם מחליטים בלי לחשוב על מיקום, מחיר וטווח. הסדנה הזו מלמדת שישה מצבים שחוזרים שוב ושוב, ומה המהלך הנכון בכל אחד.</p>
+    <p>קהל יעד: מי שמכיר את חוקי הפוקר הבסיסיים ורוצה להחליט טוב יותר. בלי כסף אמיתי, בלי רמאות.</p>
+    ${narrateBtn('טריקים בפוקר במצבים. רקע: רוב השחקנים מפסידים כי הם מחליטים בלי לחשוב על מיקום, מחיר וטווח. שישה מצבים שחוזרים שוב ושוב, ומה המהלך הנכון בכל אחד. בלי כסף אמיתי ובלי רמאות.', 'פתיחה')}
+  </section>
+  <section class="panel">${processStrip()}
+    <p>הושלמו ${doneCount} מתוך ${STAGES.length} שלבים · סך הכול כ־${STAGES.reduce((a, s) => a + s.minutes, 0)} דקות</p>
+    <div class="progress" role="progressbar" aria-valuenow="${doneCount}" aria-valuemax="${STAGES.length}"><div style="width:${(doneCount / STAGES.length) * 100}%"></div></div>
+  </section>
+  <section class="panel"><h2>מפת המסלול: 6 שלבים, ובתא האחרון סיכום ובוחן</h2>
+    <div class="grid">
+      ${STAGES.map((s) => `<button type="button" class="stage-card ${state.done[s.id] ? 'done' : ''}" data-open-stage="${s.id}">
+        <span class="num">שלב ${s.id}</span> · ${s.minutes} דק׳ ${state.done[s.id] ? '· הושלם ✓' : ''}<br><strong>${esc(s.title)}</strong>
+      </button>`).join('')}
+      <button type="button" class="stage-card" data-view-link="table">
+        <span class="num">תרגול חי</span><br><strong>שולחן פוקר: חלוקה והמלצה בכל שלב</strong><br>
+        יד חדשה, פלופ, טרן וריבר
+      </button>
+      <button type="button" class="stage-card summary-cell" data-view-link="summary">
+        <span class="num">התא האחרון במפה</span><br><strong>סיכום ובוחן מסכם</strong><br>
+        ${state.final !== null ? `הבוחן עבר: ${state.final}/${FINAL_QUIZ.length} ✓` : 'אחרי כל 6 השלבים'}
+      </button>
+    </div>
+  </section>`;
+}
+
+function renderLesson() {
+  const s = STAGES.find((x) => x.id === currentStage);
+  const solved = !!state.done[s.id];
+  return `
+  <section class="panel">
+    <div class="tabs" role="tablist" aria-label="שלבים">
+      ${STAGES.map((x) => `<button type="button" role="tab" aria-selected="${x.id === s.id}" class="tab ${x.id === s.id ? 'is-active' : ''}" data-open-stage="${x.id}">${x.id}. ${esc(x.title.split(':')[0])}</button>`).join('')}
+      <button type="button" class="tab" data-view-link="summary">סיכום ובוחן</button>
+    </div>
+    <h1>שלב ${s.id}: ${esc(s.title)}</h1>
+    <p class="muted">${s.minutes} דקות · מתחילים מרקע, אחר כך סרטון קצר, מקטעים, מצב לתרגול ובוחן שלב.</p>
+
+    <div class="background" aria-label="רקע לשיעור">
+      <h2>רקע לשיעור</h2><p>${esc(s.background)}</p>
+      ${narrateBtn(s.background, 'רקע לשיעור')}
+    </div>
+
+    <h2>סרטון קצר: מתחיל ברקע</h2>
+    <div class="scene" aria-live="polite">
+      <div class="cards" aria-hidden="true">${esc(s.scenes[sceneIndex].cards)}</div>
+      <div class="caption">${esc(s.scenes[sceneIndex].caption)}</div>
+      <div class="muted" style="color:#a7f3d0;text-align:center">סצנה ${sceneIndex + 1} מתוך ${s.scenes.length}</div>
+    </div>
+    <div class="scene-controls">
+      <button type="button" data-scene="play">▶ נגן סרטון</button>
+      <button type="button" data-scene="pause">⏸ עצור</button>
+      <button type="button" data-scene="next">סצנה הבאה</button>
+      ${narrateBtn(s.scenes[sceneIndex].caption, 'כתובית הסצנה')}
+    </div>
+
+    ${s.segments.map((seg) => `<div class="segment"><h3>${esc(seg.title)}</h3><p>${esc(seg.text)}</p>${narrateBtn(`${seg.title}. ${seg.text}`, seg.title)}</div>`).join('')}
+
+    <h2>סימולטור מצב: מה המהלך?</h2>
+    <p>${esc(s.scenario.prompt)}</p>
+    ${narrateBtn(s.scenario.prompt, 'המצב')}
+    <div class="options" id="scenario-options">
+      ${s.scenario.options.map((o, i) => `<button type="button" class="option" data-scenario="${i}">${esc(o)}</button>`).join('')}
+    </div>
+    <div id="scenario-feedback"></div>
+
+    <h2>בוחן שלב ${s.id}</h2>
+    ${s.quiz.map((q, qi) => `<div class="segment"><p><strong>${esc(q.q)}</strong></p>
+      <div class="options">${q.options.map((o, i) => `<button type="button" class="option" data-quiz="${qi}:${i}">${esc(o)}</button>`).join('')}</div>
+      <div id="quiz-feedback-${qi}"></div></div>`).join('')}
+
+    <p><button type="button" id="complete-btn" ${solved ? '' : 'disabled'}>${solved ? 'השלב הושלם ✓' : 'סמנו את השלב כהושלם (נפתח אחרי פתרון המצב)'}</button></p>
+    <p>
+      ${s.id > 1 ? `<button type="button" data-open-stage="${s.id - 1}">לשלב הקודם</button>` : ''}
+      ${s.id < STAGES.length ? `<button type="button" data-open-stage="${s.id + 1}">לשלב הבא: ${esc(STAGES[s.id].title.split(':')[0])}</button>`
+        : '<button type="button" data-view-link="summary">לסיכום ולבוחן המסכם</button>'}
+    </p>
+  </section>`;
+}
+
+function renderGlossary() {
+  return `<section class="panel"><h1>מונחון</h1>
+  <p class="muted">רק מונחים שפוגשים בשיעורים. לכל מונח יש קריינות.</p>
+  ${narrateBtn('מונחון. רק מונחים שפוגשים בשיעורים.', 'מונחון')}
+  ${GLOSSARY.map(([term, def]) => `<div class="term"><strong>${esc(term)}</strong><p>${esc(def)}</p>${narrateBtn(`${term}. ${def}`, term)}</div>`).join('')}
+  </section>`;
+}
+
+function renderChecklist() {
+  const done = CHECKLIST.filter((_, i) => state.checks[i]).length;
+  return `<section class="panel"><h1>צ׳קליסט לפני משחק</h1>
+  <p class="muted">שמונה סעיפים. עוברים עליהם לפני היד הראשונה, לא באמצע.</p>
+  ${narrateBtn('צ׳קליסט לפני משחק. שמונה סעיפים שעוברים עליהם לפני היד הראשונה.', 'צ׳קליסט')}
+  ${CHECKLIST.map((item, i) => `<label class="check"><input type="checkbox" data-check="${i}" ${state.checks[i] ? 'checked' : ''}><span>${esc(item)}</span></label>`).join('')}
+  <p>סומנו ${done} מתוך ${CHECKLIST.length}.</p>
+  </section>`;
+}
+
+function renderSummary() {
+  return `<section class="panel"><h1>סיכום ובוחן מסכם</h1>
+  <p class="muted">שישה שלבים רצופים, 1 עד 6. הסיכום והבוחן נמצאים בתא האחרון במפה וגם בטאב למעלה.</p>
+  ${narrateBtn('סיכום ובוחן מסכם. שישה שלבים רצופים, אחד עד שש.', 'סיכום')}
+  <table><thead><tr><th>שלב</th><th>הטריק</th><th>טעות שמפסידה כסף</th></tr></thead><tbody>
+  ${STAGES.map((s) => `<tr><td>${s.id}. ${esc(s.title)}</td><td>${esc(s.segments[1].text)}</td><td>${esc(s.segments[2].text)}</td></tr>`).join('')}
+  </tbody></table>
+  <h2>בוחן מסכם: ${FINAL_QUIZ.length} שאלות, מעבר ב־9</h2>
+  <form id="final-form">
+  ${FINAL_QUIZ.map((q, qi) => `<fieldset class="segment"><legend><strong>שאלה ${qi + 1} (שלב ${q.stage}): ${esc(q.q)}</strong></legend>
+    ${q.options.map((o, i) => `<label class="check"><input type="radio" name="q${qi}" value="${i}"><span>${esc(o)}</span></label>`).join('')}
+  </fieldset>`).join('')}
+  <button type="submit">בדקו תשובות</button>
+  </form>
+  <div id="final-feedback">${state.final !== null ? `<div class="feedback good">התוצאה האחרונה: ${state.final}/${FINAL_QUIZ.length}</div>` : ''}</div>
+  </section>`;
+}
+
+function render() {
+  stopScene();
+  const app = document.getElementById('app');
+  app.innerHTML = view === 'roadmap' ? renderRoadmap()
+    : view === 'lesson' ? renderLesson()
+    : view === 'table' ? renderTable()
+    : view === 'glossary' ? renderGlossary()
+    : view === 'checklist' ? renderChecklist()
+    : renderSummary();
+  document.querySelectorAll('.topbar .tab').forEach((t) => t.classList.toggle('is-active', t.dataset.view === view));
+  bind();
+}
+
+function stopScene() { if (sceneTimer) { clearInterval(sceneTimer); sceneTimer = null; } }
+
+function bind() {
+  document.querySelectorAll('[data-narrate]').forEach((b) => b.addEventListener('click', () => narrate(b.dataset.narrate)));
+  document.querySelectorAll('[data-open-stage]').forEach((b) => b.addEventListener('click', () => {
+    currentStage = Number(b.dataset.openStage); sceneIndex = 0; view = 'lesson'; render(); window.scrollTo(0, 0);
+  }));
+  document.querySelectorAll('[data-view-link]').forEach((b) => b.addEventListener('click', () => { view = b.dataset.viewLink; render(); window.scrollTo(0, 0); }));
+  if (view === 'table') bindTable();
+
+  document.querySelectorAll('[data-scene]').forEach((b) => b.addEventListener('click', () => {
+    const s = STAGES.find((x) => x.id === currentStage);
+    if (b.dataset.scene === 'pause') { stopScene(); if ('speechSynthesis' in window) speechSynthesis.cancel(); return; }
+    if (b.dataset.scene === 'next') { sceneIndex = Math.min(sceneIndex + 1, s.scenes.length - 1); render(); return; }
+    sceneIndex = 0; render();
+    narrate(s.scenes[0].caption);
+    sceneTimer = setInterval(() => {
+      if (sceneIndex >= s.scenes.length - 1) { stopScene(); return; }
+      sceneIndex += 1; render();
+      narrate(s.scenes[sceneIndex].caption);
+      const playBtn = document.querySelector('[data-scene="play"]');
+      if (playBtn) playBtn.focus();
+    }, 4500);
+  }));
+
+  document.querySelectorAll('[data-scenario]').forEach((b) => b.addEventListener('click', () => {
+    const s = STAGES.find((x) => x.id === currentStage);
+    const i = Number(b.dataset.scenario);
+    const ok = i === s.scenario.correct;
+    document.querySelectorAll('[data-scenario]').forEach((x, xi) => {
+      x.classList.toggle('correct', xi === s.scenario.correct);
+      x.classList.toggle('wrong', xi === i && !ok);
+    });
+    document.getElementById('scenario-feedback').innerHTML =
+      `<div class="feedback ${ok ? 'good' : 'bad'}">${ok ? 'נכון ✓' : 'לא בדיוק. נסו שוב, או קראו את ההסבר:'} ${esc(s.scenario.explain)}</div>`;
+    if (ok) {
+      const btn = document.getElementById('complete-btn');
+      if (btn) btn.disabled = false;
+      announce('המצב נפתר. אפשר לסמן את השלב כהושלם.');
+    }
+  }));
+
+  const completeBtn = document.getElementById('complete-btn');
+  if (completeBtn) completeBtn.addEventListener('click', () => {
+    state.done[currentStage] = true; save(); render();
+    announce(`שלב ${currentStage} הושלם`);
+  });
+
+  document.querySelectorAll('[data-quiz]').forEach((b) => b.addEventListener('click', () => {
+    const [qi, i] = b.dataset.quiz.split(':').map(Number);
+    const q = STAGES.find((x) => x.id === currentStage).quiz[qi];
+    const ok = i === q.correct;
+    b.classList.toggle('correct', ok); b.classList.toggle('wrong', !ok);
+    document.getElementById(`quiz-feedback-${qi}`).innerHTML =
+      `<div class="feedback ${ok ? 'good' : 'bad'}">${ok ? 'נכון ✓' : 'לא נכון.'} ${esc(q.explain)}</div>`;
+  }));
+
+  document.querySelectorAll('[data-check]').forEach((c) => c.addEventListener('change', () => {
+    state.checks[c.dataset.check] = c.checked; save(); render();
+  }));
+
+  const form = document.getElementById('final-form');
+  if (form) form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    let score = 0;
+    FINAL_QUIZ.forEach((q, qi) => {
+      const picked = form.querySelector(`input[name="q${qi}"]:checked`);
+      if (picked && Number(picked.value) === q.correct) score += 1;
+    });
+    state.final = score; save();
+    document.getElementById('final-feedback').innerHTML =
+      `<div class="feedback ${score >= 9 ? 'good' : 'bad'}">${score >= 9 ? 'עברתם את הבוחן המסכם' : 'עדיין לא עברתם'}: ${score}/${FINAL_QUIZ.length} (סף מעבר 9).</div>`;
+    announce(`תוצאת הבוחן: ${score} מתוך ${FINAL_QUIZ.length}`);
+  });
+}
+
+document.querySelectorAll('.topbar .tab').forEach((t) => t.addEventListener('click', () => {
+  view = t.dataset.view; sceneIndex = 0; render(); window.scrollTo(0, 0);
+}));
+
+render();
+
+</script>
 </body>
 </html>
