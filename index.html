@@ -1216,6 +1216,26 @@ body.table-view main{max-width:880px;overflow-y:auto}
   .result-reason{font-size:.9rem;margin:.25rem 0 0}
 }
 
+/* v0.24 מסך אחד, פחות מלל */
+body.table-view{height:100dvh;overflow:hidden;display:flex;flex-direction:column}
+body.table-view footer{display:none}
+body.table-view main{flex:1;min-height:0;padding:.25rem}
+body.table-view .topbar{flex:none;padding:.2rem .4rem;gap:.4rem}
+body.table-view .brand small{display:none}
+body.table-view .tabs{flex-wrap:nowrap;overflow-x:auto}
+body.table-view .tabs button{min-height:34px;padding:.2rem .55rem;white-space:nowrap}
+.game-screen{height:100%;min-height:0;display:flex;flex-direction:column;overflow:hidden}
+.game-layout,.table-stage{flex:1;min-height:0}
+.game-screen .poker-table{height:100%;min-height:0;overflow:hidden}
+.game-topbar{flex:none;flex-wrap:nowrap;overflow:hidden;white-space:nowrap}
+.game-more{flex:none;margin-top:.25rem}
+.game-more summary{padding:.25rem .5rem;font-size:.9rem}
+.game-more[open]{max-height:38dvh;overflow:auto}
+.table-advice h2{margin:.1rem 0;font-size:1.15rem}
+.table-advice .advice-meta{margin:.1rem 0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.poker-table .game-status span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+@media (max-width:760px){body.table-view .brand{display:none}}
+
 </style>
 </head>
 <body class="age-locked">
@@ -1224,7 +1244,7 @@ body.table-view main{max-width:880px;overflow-y:auto}
       <span class="brand-mark" aria-hidden="true">♠</span>
       <div>
         <strong>פוקר עם חבובה</strong>
-        <small>משחק לימודי · גרסה v0.23.0 · <span class="age-badge">18+</span> · בלי כסף אמיתי</small>
+        <small>משחק לימודי · גרסה v0.24.0 · <span class="age-badge">18+</span> · בלי כסף אמיתי</small>
       </div>
     </div>
     <nav class="tabs" aria-label="ניווט ראשי">
@@ -4483,16 +4503,12 @@ function renderTable() {
     ? table.settlementShares.map(({ seat, amount }) => `${seatName(seat)} קיבל ${amount}`).join(' · ')
     : '';
   const adviceRail = result ? `<aside class="advice-rail table-advice result-rail" aria-live="polite" role="status">
-      <p class="rail-kicker">♠ סוף היד</p>
       <h2>${esc(result.winnerTitle)}</h2>
-      <p class="advice-meta">${esc(result.winnerCategory)} · קופה ${tableSettings.pot} · הערימה שלך ${tableSession.heroStack}</p>
-      ${distributionText ? `<p class="result-distribution">חלוקת הקופה: ${esc(distributionText)}</p>` : ''}
-      <p class="result-reason">${esc(result.text)}</p>
+      <p class="advice-meta">${esc(result.winnerCategory)} · קופה ${tableSettings.pot}${distributionText ? ` · ${esc(distributionText)}` : ''}</p>
     </aside>`
     : !tableSettings.showAdvice ? ''
     : `<aside class="advice-rail table-advice recommendation${spectating ? ' spectator-advice' : ''}" aria-live="polite">
-      <p class="rail-kicker">${spectating ? 'חבובה · אילו נשארת' : 'המלצת חבובה'}</p>
-      <h2>${esc(rec.title)}</h2>
+      <h2>💡 ${esc(rec.title)}</h2>
       <p class="advice-meta"><span class="bluff-chip bluff-${esc(rec.bluff.kind)}">${esc(rec.bluff.label)}</span>${rec.opponentBluff.kind !== 'none' ? ` <span class="opponent-bluff-chip opponent-bluff-${esc(rec.opponentBluff.kind)}" title="${esc(rec.opponentBluff.reason)}">${esc(rec.opponentBluff.shortLabel)}</span>` : ''} ${esc(rec.equityDetail.short)}${tableSettings.bet > 0 && rec.action !== 'raise' ? ` · מחיר דורש כ־${Math.round((rec.adjustedRequired ?? rec.required) * 100)}%` : tableSettings.bet === 0 ? ' · אין מחיר לשלם' : ''}</p>
     </aside>`;
 
@@ -4516,8 +4532,8 @@ function renderTable() {
   ] : [];
   const raisePickerHtml = pickerOpen ? `<div class="raise-picker" role="group" aria-label="בחירת סכום ${pickerVerb} חופשית">
               <p class="raise-picker-rec">${tableSettings.showAdvice
-                ? `המלצת חבובה אחרי הלחיצה: <strong>${esc(rec.title)}</strong>${rec.action !== 'raise' ? ' — שים לב, זו לא המלצת העלאה' : ''} · ${esc(rec.equityDetail.short)}`
-                : 'ההמלצה מוסתרת — היא תיחשף במשוב מיד אחרי אישור הפעולה.'}</p>
+                ? `💡 <strong>${esc(rec.title)}</strong>${rec.action !== 'raise' ? ' (לא העלאה)' : ''} · ${esc(rec.equityDetail.short)}`
+                : 'המלצה מוסתרת'}</p>
               <div class="raise-presets">${pickerPresets.map((preset) => `<button type="button" data-raise-preset="${preset.amount}" aria-pressed="${preset.amount === pickerAmount}">${preset.label} ${preset.amount}</button>`).join('')}</div>
               <div class="raise-slider-row">
                 <label for="raise-amount-input">ל־</label>
@@ -4540,8 +4556,8 @@ function renderTable() {
   const callPickerAllIn = callPickerOpen && callPickerAmount >= tableSession.heroStack && tableSession.heroStack > 0;
   const callPickerHtml = callPickerOpen ? `<div class="call-picker" role="group" aria-label="אישור השוואה ${callPickerAmount}">
               <p class="call-picker-rec">${tableSettings.showAdvice
-                ? `המלצת חבובה אחרי הלחיצה: <strong>${esc(rec.title)}</strong>${rec.action !== 'call' ? ' — שים לב, זו לא המלצת השוואה' : ' — ההשוואה תואמת את ההמלצה'}`
-                : 'ההמלצה מוסתרת — היא תיחשף במשוב מיד אחרי אישור ההשוואה.'}</p>
+                ? `💡 <strong>${esc(rec.title)}</strong>${rec.action !== 'call' ? ' (לא השוואה)' : ' ✓'}`
+                : 'המלצה מוסתרת'}</p>
               <p class="call-preview">${esc(callPreviewText(rec))}</p>
               <div class="call-picker-actions">
                 <button type="button" data-call-cancel>ביטול</button>
@@ -4555,10 +4571,7 @@ function renderTable() {
 
   return `<section class="panel table-panel game-screen">
     <div class="game-topbar" aria-label="מצב המשחק">
-      <strong>יד ${tableSession.handNumber}</strong>
-      <span>אתה: ${POSITION_LABELS[tableSettings.position]}</span>
-      <span class="game-dealer">דילר: ${seatName(tableSession.dealerSeat)}</span>
-      <span>ערימה: ${tableSession.heroStack}</span>
+      <strong>יד ${tableSession.handNumber}</strong><span>${POSITION_LABELS[tableSettings.position]}</span><span>ערימה ${tableSession.heroStack}</span>
     </div>
 
     <div class="game-layout">
@@ -4581,7 +4594,7 @@ function renderTable() {
           </div>
           <div class="compare-zone" aria-label="השוואת קלפים: הלוח למעלה, היד שלך מיד מתחתיו">
           <div class="board-area">
-            <div class="street-badge">${spectating ? 'צופה אחרי קיפול · ' : ''}${STREET_NAMES[table.street]} · קופה ${tableSettings.pot}${tableSettings.bet ? ` · ${spectating ? 'הימור היפותטי' : 'לתשלום'} ${tableSettings.bet}` : ' · אין הימור לפניך'}</div>
+            <div class="street-badge">${STREET_NAMES[table.street]} · קופה ${tableSettings.pot}${tableSettings.bet ? ` · לשלם ${tableSettings.bet}` : ''}</div>
             <div class="card-row board-cards" aria-label="קלפים משותפים">
               ${Array.from({ length: 5 }, (_, i) => board[i] ? cardHtml(board[i]) : emptyCardHtml(i < 3 ? 'פלופ טרם נפתח' : i === 3 ? 'טרן טרם נפתח' : 'ריבר טרם נפתח')).join('')}
             </div>
@@ -4589,7 +4602,7 @@ function renderTable() {
           <div class="hero-seat${table.folded ? ' folded-hero' : ''}${tableSession.dealerSeat === 0 ? ' dealer-seat' : ''}${winnerSeatClass(0)}">
             <span class="seat-label">אתה · ${POSITION_LABELS[tableSettings.position]}${winnerBadge(0)}<small>${tableSession.heroStack}${seatBadges(0).length ? ` · ${seatBadges(0).join(' · ')}` : ''}</small>${seatActionHtml(0)}</span>
             <div class="card-row">${table.hero.map((card) => cardHtml(card)).join('')}</div>
-            <strong class="hero-hand-label">היד שלך: ${esc(table.analysis.handLabel)}${table.folded ? ' (מחוץ ליד)' : ''}</strong>
+            <strong class="hero-hand-label">${esc(table.analysis.handLabel)}${table.folded ? ' (מחוץ ליד)' : ''}</strong>
           </div>
           </div>
           ${adviceRail}
@@ -4619,7 +4632,7 @@ function renderTable() {
     </div>
 
     <details class="game-more">
-      <summary>אפשרויות והסבר</summary>
+      <summary>עוד · הסבר</summary>
       <div class="game-more-body">
         <div class="game-options">
           <label>שחקנים <select id="table-opponents" aria-label="מספר שחקנים בשולחן, כולל אותך">${[1, 2, 3, 4, 5].map((n) => `<option value="${n}" ${tableSettings.opponents === n ? 'selected' : ''}>${n + 1}</option>`).join('')}</select></label>
