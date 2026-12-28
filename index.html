@@ -1236,6 +1236,33 @@ body.table-view .tabs button{min-height:34px;padding:.2rem .55rem;white-space:no
 .poker-table .game-status span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 @media (max-width:760px){body.table-view .brand{display:none}}
 
+/* v0.25.0 — כפתורים קטנים, איפוס 200.
+   הכפתורים תופסים פחות גובה כדי להשאיר מקום לקלפים, אבל פעולות
+   המשחק הראשיות נשארות לפחות 44px ללחיצה נוחה באצבע. */
+body.table-view .topbar{padding:.12rem .35rem}
+body.table-view .tabs button{min-height:30px;padding:.12rem .45rem;font-size:.86rem;border-radius:.5rem}
+body.table-view .table-toolbar{gap:.35rem}
+body.table-view .table-toolbar button{min-height:36px;padding:.18rem .4rem;font-size:.9rem;border-radius:.55rem;line-height:1.15}
+body.table-view .primary-actions{gap:.35rem}
+body.table-view .game-screen .poker-table .game-action{min-height:48px;padding:.3rem .35rem;font-size:1rem;line-height:1.12;border-radius:.65rem;gap:.05rem}
+body.table-view .game-action .action-amount{font-size:1.05em;line-height:1.05}
+body.table-view .raise-presets{gap:.3rem}
+body.table-view .raise-presets button{min-height:34px;padding:.18rem .35rem;font-size:.84rem;border-radius:.5rem}
+body.table-view .raise-picker-actions,body.table-view .call-picker-actions{gap:.35rem}
+body.table-view .raise-picker-actions button,body.table-view .call-picker-actions button{min-height:44px;padding:.25rem .5rem;font-size:.95rem;border-radius:.6rem}
+body.table-view .game-options .secondary-actions button{min-height:36px;padding:.2rem .4rem;font-size:.86rem;border-radius:.55rem}
+body.table-view .game-more{margin-top:.15rem}
+body.table-view .game-more summary{min-height:28px;padding:.12rem .45rem;font-size:.86rem;line-height:1.2}
+@media (orientation:portrait) and (max-width:760px){
+  body.table-view .table-toolbar button{min-height:34px;font-size:.88rem}
+  body.table-view .game-screen .poker-table .game-action{min-height:46px;font-size:.98rem}
+}
+@media (orientation:landscape) and (max-height:540px){
+  body.table-view .tabs button{min-height:28px}
+  body.table-view .table-toolbar button{min-height:32px}
+  body.table-view .game-screen .poker-table .game-action{min-height:44px}
+}
+
 </style>
 </head>
 <body class="age-locked">
@@ -1244,7 +1271,7 @@ body.table-view .tabs button{min-height:34px;padding:.2rem .55rem;white-space:no
       <span class="brand-mark" aria-hidden="true">♠</span>
       <div>
         <strong>פוקר עם חבובה</strong>
-        <small>משחק לימודי · גרסה v0.24.0 · <span class="age-badge">18+</span> · בלי כסף אמיתי</small>
+        <small>משחק לימודי · גרסה v0.25.0 · <span class="age-badge">18+</span> · בלי כסף אמיתי</small>
       </div>
     </div>
     <nav class="tabs" aria-label="ניווט ראשי">
@@ -4516,7 +4543,7 @@ function renderTable() {
      פעולות ראשיות גדולות בתחתית השולחן, ופעולות משניות מיד מתחתן.
      שום כפתור משחק לא קבור בתוך "אפשרויות והסבר". */
   const tableToolbar = `<div class="table-toolbar" aria-label="כפתורי משחק על השולחן">
-      <button type="button" class="restart-game-btn" data-restart-game aria-label="משחק מחדש: איפוס ערימות, סבב דילר ויד ראשונה" title="איפוס ערימות וסבב דילר">↻ משחק מחדש</button>
+      <button type="button" class="restart-game-btn" data-restart-game aria-label="איפוס 200: כל הערימות חוזרות ל־200, סבב דילר ויד ראשונה" title="כל הערימות חוזרות ל־200">↻ איפוס 200</button>
       <button type="button" data-toggle-advice aria-pressed="${tableSettings.showAdvice}">${tableSettings.showAdvice ? 'הסתר המלצה' : '💡 המלצה'}</button>
     </div>`;
   const pickerOpen = Boolean(raisePicker && !decisionOver && bounds.canRaise);
