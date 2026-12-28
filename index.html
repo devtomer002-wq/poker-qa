@@ -1263,6 +1263,25 @@ body.table-view .game-more summary{min-height:28px;padding:.12rem .45rem;font-si
   body.table-view .game-screen .poker-table .game-action{min-height:44px}
 }
 
+/* v0.26.0 — ערימות יריבים גלויות.
+   הערימה הייתה מספר קטן בלי תווית בשורה עם ellipsis, ולכן נעלמה
+   או נחתכה במובייל. עכשיו שבב צהוב בולט "🪙 ערימה 192" בכל כיסא,
+   השורה לא נחתכת (תגי דילר/בליינד יורדים שורה אם צר), וערימה 0
+   באדום. לא נוספה שורה חדשה — השבב מחליף את המספר הקטן. */
+.seat-label small{white-space:normal;overflow:visible;text-overflow:clip;line-height:1.45}
+.seat-stack{display:inline-block;padding:.04rem .5rem;border-radius:999px;background:#facc15;color:#422006;font-size:.88rem;font-weight:900;line-height:1.35;white-space:nowrap;vertical-align:middle}
+.seat-stack b{font-size:1.08em}
+.seat-stack-empty{background:#dc2626;color:#fff}
+.dealer-seat>.seat-label .seat-stack{background:#78350f;color:#fef3c7}
+.dealer-seat>.seat-label .seat-stack-empty{background:#dc2626;color:#fff}
+.seat.folded-seat .seat-stack{opacity:.9}
+@media (max-width:760px){
+  .seat-stack{font-size:.8rem;padding:.03rem .42rem}
+}
+@media (orientation:landscape) and (max-height:540px){
+  .seat-stack{font-size:.76rem;padding:.02rem .38rem}
+}
+
 </style>
 </head>
 <body class="age-locked">
@@ -1271,7 +1290,7 @@ body.table-view .game-more summary{min-height:28px;padding:.12rem .45rem;font-si
       <span class="brand-mark" aria-hidden="true">♠</span>
       <div>
         <strong>פוקר עם חבובה</strong>
-        <small>משחק לימודי · גרסה v0.25.0 · <span class="age-badge">18+</span> · בלי כסף אמיתי</small>
+        <small>משחק לימודי · גרסה v0.26.0 · <span class="age-badge">18+</span> · בלי כסף אמיתי</small>
       </div>
     </div>
     <nav class="tabs" aria-label="ניווט ראשי">
@@ -1643,6 +1662,15 @@ function seatBadges(seat) {
   else if (pos === 'smallBlind') badges.push('בליינד קטן');
   else if (pos === 'bigBlind') badges.push('בליינד גדול');
   return badges;
+}
+/* ערימה גלויה בכל כיסא: שבב צהוב עם המילה "ערימה" והסכום, לא מספר
+   קטן בלי תווית שיכול להיחתך. מופיע תמיד — גם בקיפול, גם באול־אין
+   (ערימה 0 באדום), גם בהצגת קלפים — כדי להשוות ערימות במבט אחד
+   לפני כל פעולה. תגי דילר/בליינד אחרי השבב ויכולים לרדת שורה. */
+function seatStackHtml(seat) {
+  const stack = stackForSeat(seat);
+  const badges = seatBadges(seat);
+  return `<small><span class="seat-stack${stack === 0 ? ' seat-stack-empty' : ''}" aria-label="ערימת ${seatName(seat)}: ${stack} צ׳יפים">🪙 ערימה <b>${stack}</b></span>${badges.length ? ` ${badges.join(' · ')}` : ''}</small>`;
 }
 /* תווית פעולה לכל שחקן: הפעולה האחרונה של כל כיסא ברחוב הנוכחי
    (בליינד, קיפול, צ׳ק, השוואה/הימור/העלאה עם סכום, אול־אין, או
@@ -4614,7 +4642,7 @@ function renderTable() {
                  בלי גב קלף כהה שנראה כקלף לא קריא בסוף היד. */
               const revealed = table.showdown;
               return `<div class="seat${tableSession.dealerSeat === seat ? ' dealer-seat' : ''}${winnerSeatClass(seat)}${inHand ? '' : ' folded-seat'}">
-              <span class="seat-label">🏆 ${seatName(seat)}${winnerBadge(seat)}<small>${tableSession.opponentStacks[i]}${seatBadges(seat).length ? ` · ${seatBadges(seat).join(' · ')}` : ''}</small>${seatActionHtml(seat)}</span>
+              <span class="seat-label">🏆 ${seatName(seat)}${winnerBadge(seat)}${seatStackHtml(seat)}${seatActionHtml(seat)}</span>
               <div class="card-row">${hand.map((card) => cardHtml(card, !revealed)).join('')}</div>
             </div>`;
             }).join('')}
@@ -4627,7 +4655,7 @@ function renderTable() {
             </div>
           </div>
           <div class="hero-seat${table.folded ? ' folded-hero' : ''}${tableSession.dealerSeat === 0 ? ' dealer-seat' : ''}${winnerSeatClass(0)}">
-            <span class="seat-label">אתה · ${POSITION_LABELS[tableSettings.position]}${winnerBadge(0)}<small>${tableSession.heroStack}${seatBadges(0).length ? ` · ${seatBadges(0).join(' · ')}` : ''}</small>${seatActionHtml(0)}</span>
+            <span class="seat-label">אתה · ${POSITION_LABELS[tableSettings.position]}${winnerBadge(0)}${seatStackHtml(0)}${seatActionHtml(0)}</span>
             <div class="card-row">${table.hero.map((card) => cardHtml(card)).join('')}</div>
             <strong class="hero-hand-label">${esc(table.analysis.handLabel)}${table.folded ? ' (מחוץ ליד)' : ''}</strong>
           </div>
