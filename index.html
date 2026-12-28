@@ -1616,6 +1616,28 @@ body.table-view .hero-seat{min-width:0}
   .panel table td[data-label]::before{content:attr(data-label) ': ';font-weight:800}
 }
 
+/* v0.28.1 — חיתוכי שוליים בלבד: כותרת המשחק וכותרות שאלות הבוחן
+   מקבלות מרווח פנימי מהקצה, בלי גלילה אופקית ובלי לשבור מסך אחד. */
+html,body{max-width:100%;overflow-x:clip}
+.topbar{box-sizing:border-box;padding-inline:max(1rem,env(safe-area-inset-right)) max(1rem,env(safe-area-inset-left))}
+.brand{min-width:0;padding-inline-start:.25rem}
+.brand-mark{flex:none;line-height:1;padding:.1rem}
+.brand strong{overflow-wrap:break-word}
+body.table-view .topbar{padding-inline:max(.9rem,env(safe-area-inset-right)) max(.9rem,env(safe-area-inset-left))}
+body.table-view .brand{flex:none;min-width:0;padding-inline-start:.2rem}
+body.table-view .brand-mark{flex:none;line-height:1;padding:.08rem}
+body.table-view .brand strong{white-space:nowrap;overflow:visible}
+fieldset.segment{box-sizing:border-box;min-width:0;max-width:100%;margin-inline:0;padding-inline:1rem}
+fieldset.segment>legend{box-sizing:border-box;max-width:calc(100% - .7rem);padding-inline:.35rem;overflow-wrap:break-word}
+fieldset.segment label.check{min-width:0;max-width:100%}
+fieldset.segment label.check span{min-width:0;overflow-wrap:break-word}
+@media (max-width:760px){
+  .topbar{padding-inline:max(.85rem,env(safe-area-inset-right)) max(.85rem,env(safe-area-inset-left))}
+  body.table-view .topbar{padding-inline:max(.7rem,env(safe-area-inset-right)) max(.7rem,env(safe-area-inset-left))}
+  fieldset.segment{padding-inline:.85rem}
+  fieldset.segment>legend{padding-inline:.3rem}
+}
+
 </style>
 </head>
 <body class="age-locked">
@@ -1624,7 +1646,7 @@ body.table-view .hero-seat{min-width:0}
       <span class="brand-mark" aria-hidden="true">♠</span>
       <div>
         <strong>פוקר עם חבובה</strong>
-        <small>משחק לימודי · גרסה v0.28.0 · <span class="age-badge">18+</span> · בלי כסף אמיתי</small>
+        <small>משחק לימודי · גרסה v0.28.1 · <span class="age-badge">18+</span> · בלי כסף אמיתי</small>
       </div>
     </div>
     <nav class="tabs" aria-label="ניווט ראשי">
