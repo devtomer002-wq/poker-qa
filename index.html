@@ -1282,6 +1282,280 @@ body.table-view .game-more summary{min-height:28px;padding:.12rem .45rem;font-si
   .seat-stack{font-size:.76rem;padding:.02rem .38rem}
 }
 
+/* v0.27.0 — UX/UI וחיתוכים: מסך משחק אחד, בלי שכבות צפות.
+   כל אזור נמצא בזרימה; גודל הקלפים נגזר גם מגובה אזור המשחק
+   (cqh), כך שפאנל סכום או "עוד הסבר" פתוח מכווצים קלפים במקום
+   לדחוף כפתורים החוצה או לחתוך טקסט. אין line-clamp על השולחן. */
+[hidden]{display:none!important}
+body.table-view{height:100dvh;min-height:0;overflow:hidden;display:flex;flex-direction:column}
+body.table-view .topbar{flex:none;display:flex;align-items:center;gap:.4rem;padding:.18rem .35rem}
+body.table-view .brand{flex:none}
+body.table-view .brand small{display:none}
+body.table-view .tabs{flex:1 1 auto;min-width:0;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:.25rem;margin:0;overflow:visible}
+body.table-view .tabs button{min-width:0;min-height:32px;padding:.15rem .2rem;font-size:.86rem;line-height:1.1;white-space:normal;overflow:visible}
+body.table-view main{flex:1 1 auto;min-height:0;width:100%;max-width:1100px;margin:0 auto;padding:.25rem;overflow:hidden}
+body.table-view footer{display:none}
+body.table-view .game-screen{height:100%;min-height:0;margin:0;padding:.3rem;display:flex;flex-direction:column;gap:.25rem;overflow:hidden}
+body.table-view .game-topbar{flex:none;min-height:24px;display:flex;align-items:center;justify-content:center;gap:.35rem;font-size:.8rem;line-height:1.15;white-space:normal;overflow:visible}
+body.table-view .game-topbar>*{padding:.05rem .45rem;white-space:nowrap}
+body.table-view .game-layout{flex:1 1 auto;min-height:0;margin:0;container-type:size}
+body.table-view .table-stage{height:100%;min-height:0}
+body.table-view .game-screen .poker-table{height:100%;min-height:0;margin:0;padding:.45rem;border-width:3px;border-radius:1rem;display:flex;flex-direction:column;gap:.35rem;overflow:hidden;background:#14532d;color:#fff;box-shadow:none}
+body.table-view .table-toolbar{flex:none;width:100%;display:grid;grid-template-columns:1fr 1fr;gap:.35rem}
+body.table-view .table-toolbar button{min-width:0;min-height:38px;padding:.2rem .35rem;font-size:.92rem;line-height:1.1;white-space:normal;overflow:visible}
+body.table-view .opponent-row{flex:none;display:grid;gap:.3rem;min-height:0;overflow:visible}
+body.table-view .opponent-row.opponents-1{grid-template-columns:minmax(0,1fr)}
+body.table-view .opponent-row.opponents-2{grid-template-columns:repeat(2,minmax(0,1fr))}
+body.table-view .opponent-row.opponents-3{grid-template-columns:repeat(3,minmax(0,1fr))}
+body.table-view .opponent-row.opponents-4{grid-template-columns:repeat(4,minmax(0,1fr))}
+body.table-view .opponent-row.opponents-5{grid-template-columns:repeat(5,minmax(0,1fr))}
+body.table-view .seat{min-width:0;display:flex;flex-direction:column;align-items:center;gap:.18rem}
+body.table-view .seat-label{width:100%;max-width:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.12rem;padding:.22rem .18rem;background:rgba(0,0,0,.58);color:#fff;border:1px solid rgba(255,255,255,.45);border-radius:.65rem;font-size:.76rem;font-weight:800;line-height:1.15;text-align:center;overflow:visible}
+body.table-view .dealer-seat>.seat-label{background:#fef3c7;color:#451a03;border-color:#f59e0b}
+body.table-view .folded-hero .seat-label{background:rgba(0,0,0,.62);color:#fff}
+body.table-view .seat-name{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:.15rem .25rem;max-width:100%;overflow-wrap:anywhere}
+body.table-view .winner-badge{position:static;transform:none;display:inline-block;padding:.02rem .38rem;font-size:.7rem;line-height:1.2}
+body.table-view .seat-stack{display:inline-block;max-width:100%;padding:.08rem .42rem;border-radius:999px;background:#facc15;color:#422006;font-size:.76rem;font-weight:900;line-height:1.2;white-space:normal;text-align:center}
+body.table-view .dealer-seat>.seat-label .seat-stack{background:#78350f;color:#fef3c7}
+body.table-view .seat-stack-empty,body.table-view .dealer-seat>.seat-label .seat-stack-empty{background:#b91c1c;color:#fff}
+body.table-view .seat-action{display:inline-block;max-width:100%;margin:0;padding:.06rem .38rem;font-size:.72rem;line-height:1.15;white-space:normal;overflow-wrap:anywhere}
+body.table-view .card-row{display:flex;flex-wrap:nowrap;justify-content:center;gap:.25rem;direction:ltr}
+body.table-view .playing-card{flex:none;aspect-ratio:5/7;height:auto;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:.08rem 0;line-height:1;overflow:visible}
+body.table-view .seat .playing-card{width:min(32px,8.2vw,5.4cqh);font-size:.92rem}
+body.table-view .compare-zone{flex:1 1 auto;min-height:0;width:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.35rem;padding:.4rem .3rem;overflow:visible;background:rgba(0,0,0,.24);border:1px solid rgba(255,255,255,.32);border-radius:.9rem}
+body.table-view .board-area{width:100%;display:flex;flex-direction:column;align-items:center;gap:.3rem;margin:0}
+body.table-view .street-badge{max-width:100%;margin:0;padding:.18rem .65rem;background:#fef3c7;color:#451a03;font-size:.9rem;line-height:1.2;white-space:normal;text-align:center;overflow:visible}
+body.table-view .board-cards{gap:.3rem}
+body.table-view .board-cards .playing-card{width:min(54px,15.8vw,8.6cqh);font-size:1.12rem}
+body.table-view .hero-seat{width:100%;display:grid;grid-template-columns:minmax(104px,1fr) auto minmax(88px,1fr);align-items:center;gap:.45rem}
+body.table-view .hero-seat .seat-label{font-size:.78rem}
+body.table-view .hero-seat .playing-card{width:min(52px,15vw,8.2cqh);font-size:1.08rem}
+body.table-view .folded-hero .playing-card{opacity:.62;filter:none;transform:none}
+body.table-view .hero-hand-label{max-width:100%;padding:.28rem .42rem;background:#fff7ed;color:#451a03;border:1px solid #f59e0b;border-radius:.65rem;font-size:.86rem;line-height:1.2;text-align:center;overflow-wrap:anywhere}
+body.table-view .poker-table .table-advice{flex:none;width:100%;max-width:100%;margin:0;padding:.42rem .55rem;background:#fffbeb;color:#1d2a24;border:2px solid #f59e0b;border-radius:.8rem;text-align:center;overflow:visible}
+body.table-view .poker-table .table-advice h2{margin:0;font-size:1.08rem;line-height:1.2;color:#1d2a24;overflow:visible}
+body.table-view .poker-table .table-advice .advice-meta{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:.28rem;margin:.22rem 0 0;font-size:.82rem;line-height:1.25;color:#451a03;overflow:visible;-webkit-line-clamp:unset}
+body.table-view .bluff-chip,body.table-view .opponent-bluff-chip{max-width:100%;padding:.08rem .42rem;font-size:.76rem;line-height:1.2;white-space:normal;text-align:center;overflow-wrap:anywhere}
+body.table-view .poker-table .game-status{flex:none;width:100%;max-width:100%;min-height:0;margin:0;padding:.42rem .55rem;background:#fff;color:#1d2a24;border:none;border-radius:.8rem;font-size:.86rem;line-height:1.3;text-align:center;overflow:visible}
+body.table-view .poker-table .game-status span{display:block;overflow:visible;-webkit-line-clamp:unset}
+body.table-view .poker-table:has(.table-advice.recommendation) .game-status,
+body.table-view .poker-table:has(.raise-picker) .table-advice,
+body.table-view .poker-table:has(.call-picker) .table-advice,
+body.table-view .poker-table:has(.raise-picker) .game-status,
+body.table-view .poker-table:has(.call-picker) .game-status{display:none}
+body.table-view .action-dock{flex:none;width:100%;padding:0;background:none;border:none}
+body.table-view .primary-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.35rem;align-items:stretch}
+body.table-view .primary-actions:has(.next-hand-action){grid-template-columns:minmax(0,1fr)}
+body.table-view .game-screen .poker-table .game-action{min-width:0;min-height:46px;height:auto;display:flex;flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:center;gap:.18rem .3rem;padding:.3rem .25rem;font-size:.98rem;line-height:1.12;white-space:normal;overflow:visible}
+body.table-view .game-action .action-label,body.table-view .game-action .action-sub,body.table-view .game-action .action-amount{display:inline;max-width:100%;line-height:1.12;white-space:normal;overflow-wrap:anywhere}
+body.table-view .recommended-mark{position:static;transform:none;display:inline-block;padding:.04rem .32rem;font-size:.68rem;line-height:1.15;white-space:normal}
+body.table-view .raise-picker,body.table-view .call-picker{width:100%;max-height:none;display:flex;flex-direction:column;gap:.35rem;padding:.45rem;background:#fff;color:#1d2a24;border-radius:.85rem;overflow:visible}
+body.table-view .raise-picker-rec,body.table-view .call-picker-rec,body.table-view .raise-preview,body.table-view .call-preview{margin:0;font-size:.84rem;line-height:1.3;text-align:center;overflow:visible;-webkit-line-clamp:unset}
+body.table-view .raise-presets{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:.25rem}
+body.table-view .raise-presets button{min-width:0;min-height:36px;padding:.18rem .12rem;font-size:.76rem;line-height:1.1;white-space:normal;overflow:visible}
+body.table-view .raise-slider-row{display:grid;grid-template-columns:auto 4rem minmax(0,1fr);align-items:center;gap:.35rem}
+body.table-view .raise-slider-row input[type="number"]{width:100%;min-height:38px;font-size:1rem}
+body.table-view .raise-slider-row input[type="range"]{width:100%;min-width:0;height:38px}
+body.table-view .raise-picker-actions,body.table-view .call-picker-actions{display:grid;grid-template-columns:1fr 1.35fr;gap:.35rem}
+body.table-view .raise-picker-actions button,body.table-view .call-picker-actions button{min-width:0;min-height:44px;padding:.25rem .4rem;font-size:.95rem;line-height:1.12;white-space:normal;overflow:visible}
+body.table-view .game-more{flex:none;margin:0;padding:0}
+body.table-view .game-more summary{min-height:32px;display:flex;align-items:center;justify-content:center;padding:.2rem .5rem;font-size:.9rem;line-height:1.15;cursor:pointer}
+body.table-view .game-more[open]{max-height:34dvh;overflow-y:auto;overscroll-behavior:contain}
+body.table-view .game-more-body{padding:.5rem .65rem;overflow-wrap:break-word}
+/* פאנל סכום או הסבר פתוח: מפנים גובה בלי להסתיר לוח/יד/פעולות. */
+body.table-view:has(.game-more[open]) .opponent-row .card-row,
+body.table-view .poker-table:has(.raise-picker) .opponent-row .card-row{display:none}
+body.table-view:has(.game-more[open]) .table-advice,
+body.table-view:has(.game-more[open]) .game-status{display:none}
+body.table-view .poker-table:has(.raise-picker) .board-cards .playing-card{width:min(48px,14.5vw,6.9cqh)}
+body.table-view .poker-table:has(.raise-picker) .hero-seat .playing-card{width:min(46px,14vw,6.6cqh)}
+body.table-view .poker-table:has(.call-picker) .board-cards .playing-card{width:min(52px,15.2vw,7.8cqh)}
+body.table-view .poker-table:has(.call-picker) .hero-seat .playing-card{width:min(50px,14.6vw,7.5cqh)}
+
+@media (max-width:900px){body.table-view .brand{display:none}}
+@media (orientation:portrait) and (max-width:760px){
+  body.table-view .tabs button{font-size:.82rem}
+  body.table-view .seat-label{font-size:.74rem}
+  body.table-view .seat-stack{font-size:.74rem}
+  body.table-view .seat-action{font-size:.7rem}
+  body.table-view .hero-seat{grid-template-columns:minmax(96px,1fr) auto minmax(80px,1fr);gap:.35rem}
+}
+@media (orientation:portrait) and (max-width:760px) and (max-height:700px){
+  body.table-view .topbar{padding:.12rem .3rem}
+  body.table-view .tabs button{min-height:30px;font-size:.8rem}
+  body.table-view main{padding:.2rem}
+  body.table-view .game-screen{padding:.25rem;gap:.2rem}
+  body.table-view .game-topbar{min-height:22px;font-size:.76rem}
+  body.table-view .game-screen .poker-table{gap:.28rem;padding:.38rem}
+  body.table-view .table-toolbar button{min-height:36px;font-size:.88rem}
+  body.table-view .seat-label{gap:.09rem;padding:.18rem .14rem;font-size:.72rem}
+  body.table-view .seat-stack{padding:.06rem .34rem;font-size:.72rem}
+  body.table-view .seat-action{padding:.05rem .3rem;font-size:.68rem}
+  body.table-view .seat .playing-card{width:min(30px,8vw,5cqh)}
+  body.table-view .compare-zone{gap:.28rem;padding:.32rem .25rem}
+  body.table-view .street-badge{font-size:.86rem;padding:.14rem .55rem}
+  body.table-view .board-cards .playing-card{width:min(50px,15.4vw,8cqh)}
+  body.table-view .hero-seat .playing-card{width:min(48px,14.6vw,7.7cqh)}
+  body.table-view .hero-hand-label{font-size:.82rem;padding:.22rem .34rem}
+  body.table-view .poker-table .table-advice{padding:.36rem .45rem}
+  body.table-view .poker-table .table-advice h2{font-size:1rem}
+  body.table-view .poker-table .table-advice .advice-meta{font-size:.78rem}
+  body.table-view .poker-table .game-status{font-size:.82rem;padding:.36rem .45rem}
+  body.table-view .game-screen .poker-table .game-action{min-height:44px;font-size:.94rem}
+  body.table-view .game-more summary{min-height:30px;font-size:.86rem}
+}
+@media (orientation:landscape) and (max-height:540px){
+  body.table-view .topbar{padding:.12rem .3rem}
+  body.table-view .tabs button{min-height:30px;font-size:.82rem}
+  body.table-view main{padding:.2rem}
+  body.table-view .game-screen{padding:.25rem;gap:.2rem}
+  body.table-view .game-topbar{min-height:20px;font-size:.74rem}
+  body.table-view .game-topbar>*{padding:.02rem .4rem}
+  body.table-view .game-screen .poker-table{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr) auto;grid-template-areas:"toolbar toolbar" "opponents opponents" "compare advice" "actions actions";gap:.28rem .45rem;padding:.38rem .45rem;align-items:stretch}
+  body.table-view .game-screen .poker-table:not(:has(.table-advice)):not(:has(.game-status)){grid-template-areas:"toolbar toolbar" "opponents opponents" "compare compare" "actions actions"}
+  body.table-view .table-toolbar{grid-area:toolbar}
+  body.table-view .table-toolbar button{min-height:34px;font-size:.88rem}
+  body.table-view .opponent-row{grid-area:opponents;gap:.3rem}
+  body.table-view .seat{flex-direction:row;justify-content:space-between;gap:.3rem}
+  body.table-view .seat-label{flex:1 1 auto;width:auto;display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"name stack" "action action";align-items:center;gap:.08rem .3rem;padding:.16rem .3rem;font-size:.72rem;text-align:start}
+  body.table-view .seat-name{grid-area:name;justify-content:flex-start}
+  body.table-view .seat-stack{grid-area:stack;font-size:.72rem;padding:.05rem .34rem}
+  body.table-view .seat-action{grid-area:action;justify-self:start;font-size:.68rem;padding:.04rem .3rem}
+  body.table-view .seat .card-row{flex:none}
+  body.table-view .seat .playing-card{width:min(26px,4vw,9cqh);font-size:.82rem}
+  body.table-view .compare-zone{grid-area:compare;display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,.95fr);align-items:center;gap:.45rem;padding:.32rem .4rem}
+  body.table-view .board-area{gap:.24rem}
+  body.table-view .street-badge{font-size:.84rem;padding:.13rem .5rem}
+  body.table-view .board-cards{gap:.24rem}
+  body.table-view .board-cards .playing-card{width:min(46px,7vw,13.5cqh);font-size:1rem}
+  body.table-view .hero-seat{display:flex;flex-direction:column;align-items:center;gap:.2rem}
+  body.table-view .hero-seat .seat-label{width:100%;font-size:.72rem}
+  body.table-view .hero-seat .playing-card{width:min(40px,6.2vw,11.5cqh);font-size:.96rem}
+  body.table-view .hero-hand-label{font-size:.78rem;padding:.16rem .32rem}
+  body.table-view .poker-table .table-advice,body.table-view .poker-table .game-status{grid-area:advice;align-self:center}
+  body.table-view .poker-table .table-advice h2{font-size:1rem}
+  body.table-view .poker-table .table-advice .advice-meta{font-size:.78rem}
+  body.table-view .action-dock{grid-area:actions}
+  body.table-view .game-screen .poker-table .game-action{min-height:44px;font-size:.94rem}
+  body.table-view .game-more{display:block}
+  body.table-view .game-more summary{min-height:28px;font-size:.84rem}
+  body.table-view .raise-picker,body.table-view .call-picker{gap:.28rem;padding:.38rem .45rem}
+  body.table-view .raise-presets button{min-height:34px}
+  body.table-view .raise-slider-row input[type="number"],body.table-view .raise-slider-row input[type="range"]{min-height:36px;height:36px}
+  body.table-view .poker-table:has(.raise-picker) .board-cards .playing-card{width:min(42px,6.6vw,11cqh)}
+  body.table-view .poker-table:has(.raise-picker) .hero-seat .playing-card{width:min(36px,5.8vw,9.5cqh)}
+  body.table-view .poker-table:has(.call-picker) .board-cards .playing-card{width:min(44px,6.8vw,12.2cqh)}
+  body.table-view .poker-table:has(.call-picker) .hero-seat .playing-card{width:min(38px,6vw,10.5cqh)}
+}
+@media (min-width:761px) and (min-height:541px){
+  body.table-view .compare-zone{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,.95fr);align-items:center;gap:.7rem}
+  body.table-view .hero-seat{display:flex;flex-direction:column;align-items:center;gap:.3rem}
+  body.table-view .hero-seat .seat-label{width:min(100%,300px)}
+  body.table-view .seat-label{font-size:.84rem}
+  body.table-view .seat-stack{font-size:.84rem}
+  body.table-view .seat-action{font-size:.78rem}
+  body.table-view .game-screen .poker-table .game-action{min-height:50px;font-size:1.02rem}
+}
+
+/* v0.27.0 המשך: פאנל סכום לרוחב יושב בעמודת ההמלצה ולא דוחף
+   את הלוח/היד/הכפתורים מחוץ למסך; הסבר פתוח מוגבל בגובה. */
+@media (orientation:landscape) and (max-height:540px){
+  body.table-view .seat-trophy{display:none}
+  body.table-view .seat-action{font-size:.64rem;padding:.04rem .26rem}
+  body.table-view .board-cards .playing-card{width:min(44px,6.8vw,12.5cqh)}
+  body.table-view .hero-seat .playing-card{width:min(38px,6vw,10.5cqh)}
+  body.table-view .game-more[open]{max-height:min(30dvh,calc(100dvh - 285px))}
+  body.table-view:has(.game-more[open]) .board-cards .playing-card{width:min(34px,5.6vw,9cqh)}
+  body.table-view:has(.game-more[open]) .hero-seat .playing-card{width:min(30px,5vw,8cqh)}
+  body.table-view .game-screen .poker-table:has(.raise-picker),
+  body.table-view .game-screen .poker-table:has(.call-picker){
+    grid-template-areas:"toolbar toolbar" "opponents opponents" "compare picker" "compare picker";
+  }
+  body.table-view .poker-table:has(.raise-picker) .action-dock,
+  body.table-view .poker-table:has(.call-picker) .action-dock{grid-area:picker;min-height:0;height:100%}
+  body.table-view .raise-picker,body.table-view .call-picker{height:100%;gap:.28rem;padding:.38rem .42rem;overflow-y:auto;overscroll-behavior:contain}
+  body.table-view .raise-picker-rec,body.table-view .call-picker-rec,body.table-view .raise-preview,body.table-view .call-preview{font-size:.78rem;line-height:1.25}
+  body.table-view .raise-presets{grid-template-columns:repeat(3,minmax(0,1fr))}
+  body.table-view .raise-presets button{min-height:34px;font-size:.74rem}
+  body.table-view .poker-table:has(.raise-picker) .board-cards .playing-card{width:min(40px,6.4vw,11cqh)}
+  body.table-view .poker-table:has(.raise-picker) .hero-seat .playing-card{width:min(34px,5.6vw,9.5cqh)}
+}
+@media (orientation:portrait) and (max-width:760px){
+  body.table-view .game-more[open]{max-height:min(34dvh,calc(100dvh - 430px))}
+}
+
+/* v0.27.0 כיול גבהים: קלפים גדולים יותר כשיש מקום, וכיווץ נוסף
+   במסך קצר מאוד כדי שגם תווית פעולה ארוכה לא תדחוף כפתורים. */
+@media (orientation:portrait) and (max-width:760px) and (max-height:700px){
+  body.table-view .seat .playing-card{width:min(32px,8.4vw,5.6cqh)}
+  body.table-view .board-cards .playing-card{width:min(54px,15.8vw,9.2cqh)}
+  body.table-view .hero-seat .playing-card{width:min(52px,15vw,8.8cqh)}
+  body.table-view .poker-table:has(.raise-picker) .board-cards .playing-card{width:min(48px,14.5vw,6.9cqh)}
+  body.table-view .poker-table:has(.raise-picker) .hero-seat .playing-card{width:min(46px,14vw,6.6cqh)}
+}
+@media (orientation:portrait) and (max-width:760px) and (max-height:600px){
+  body.table-view .table-toolbar button{min-height:34px}
+  body.table-view .seat-label{font-size:.68rem}
+  body.table-view .seat-stack{font-size:.68rem}
+  body.table-view .seat-action{font-size:.64rem}
+  body.table-view .board-cards .playing-card{width:min(46px,15vw,7.6cqh)}
+  body.table-view .hero-seat .playing-card{width:min(44px,14.4vw,7.3cqh)}
+  body.table-view .poker-table .table-advice .advice-meta{font-size:.74rem}
+  body.table-view .game-more summary{min-height:28px}
+}
+@media (orientation:landscape) and (max-height:540px){
+  body.table-view .board-cards .playing-card{width:min(46px,7vw,14cqh)}
+  body.table-view .hero-seat .playing-card{width:min(40px,6.2vw,12cqh)}
+}
+@media (orientation:landscape) and (max-height:400px){
+  body.table-view .game-topbar{display:none}
+  body.table-view .game-more summary{min-height:26px;font-size:.8rem}
+  body.table-view .seat-label{padding:.13rem .26rem}
+  body.table-view .hero-seat{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-areas:"label label" "cards hand";align-items:center;gap:.2rem .35rem}
+  body.table-view .hero-seat .seat-label{grid-area:label}
+  body.table-view .hero-seat .card-row{grid-area:cards}
+  body.table-view .hero-hand-label{grid-area:hand}
+  body.table-view .board-cards .playing-card{width:min(42px,6.6vw,12.5cqh)}
+  body.table-view .hero-seat .playing-card{width:min(36px,5.8vw,10.5cqh)}
+}
+
+/* v0.27.0 פאנל לרוחב: פרוס לרוחב בשורות קצרות, אישור/ביטול גלויים
+   בלי גלילה פנימית ובלי לכסות לוח או יד. */
+@media (orientation:landscape) and (max-height:540px){
+  body.table-view .game-screen .poker-table:has(.raise-picker),
+  body.table-view .game-screen .poker-table:has(.call-picker){
+    grid-template-areas:"toolbar toolbar" "opponents opponents" "compare compare" "actions actions";
+  }
+  body.table-view .poker-table:has(.raise-picker) .action-dock,
+  body.table-view .poker-table:has(.call-picker) .action-dock{grid-area:actions;height:auto}
+  body.table-view .raise-picker{
+    height:auto;overflow:visible;display:grid;gap:.28rem .45rem;
+    grid-template-columns:minmax(0,1.25fr) minmax(0,.75fr);
+    grid-template-areas:"rec actions" "presets actions" "slider preview";
+  }
+  body.table-view .raise-picker-rec{grid-area:rec;align-self:center}
+  body.table-view .raise-presets{grid-area:presets;grid-template-columns:repeat(5,minmax(0,1fr))}
+  body.table-view .raise-slider-row{grid-area:slider}
+  body.table-view .raise-preview{grid-area:preview;align-self:center}
+  body.table-view .raise-picker-actions{grid-area:actions;grid-template-columns:minmax(0,1fr);align-content:center}
+  body.table-view .raise-picker-actions button{min-height:42px}
+  body.table-view .call-picker{
+    height:auto;overflow:visible;display:grid;gap:.28rem .45rem;
+    grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,.8fr);
+    grid-template-areas:"rec preview actions";
+    align-items:center;
+  }
+  body.table-view .call-picker-rec{grid-area:rec}
+  body.table-view .call-preview{grid-area:preview}
+  body.table-view .call-picker-actions{grid-area:actions;grid-template-columns:minmax(0,1fr)}
+  body.table-view .call-picker-actions button{min-height:40px}
+}
+@media (orientation:landscape) and (max-height:340px){
+  body.table-view .poker-table:has(.raise-picker) .opponent-row{display:none}
+  body.table-view .poker-table:has(.raise-picker) .board-cards .playing-card{width:min(34px,5.6vw,9cqh)}
+  body.table-view .poker-table:has(.raise-picker) .hero-seat .playing-card{width:min(30px,5vw,8cqh)}
+}
+
 </style>
 </head>
 <body class="age-locked">
@@ -1290,7 +1564,7 @@ body.table-view .game-more summary{min-height:28px;padding:.12rem .45rem;font-si
       <span class="brand-mark" aria-hidden="true">♠</span>
       <div>
         <strong>פוקר עם חבובה</strong>
-        <small>משחק לימודי · גרסה v0.26.0 · <span class="age-badge">18+</span> · בלי כסף אמיתי</small>
+        <small>משחק לימודי · גרסה v0.27.0 · <span class="age-badge">18+</span> · בלי כסף אמיתי</small>
       </div>
     </div>
     <nav class="tabs" aria-label="ניווט ראשי">
@@ -1669,8 +1943,7 @@ function seatBadges(seat) {
    לפני כל פעולה. תגי דילר/בליינד אחרי השבב ויכולים לרדת שורה. */
 function seatStackHtml(seat) {
   const stack = stackForSeat(seat);
-  const badges = seatBadges(seat);
-  return `<small><span class="seat-stack${stack === 0 ? ' seat-stack-empty' : ''}" aria-label="ערימת ${seatName(seat)}: ${stack} צ׳יפים">🪙 ערימה <b>${stack}</b></span>${badges.length ? ` ${badges.join(' · ')}` : ''}</small>`;
+  return `<span class="seat-stack${stack === 0 ? ' seat-stack-empty' : ''}" aria-label="ערימת ${seatName(seat)}: ${stack} צ׳יפים">ערימה <b>${stack}</b></span>`;
 }
 /* תווית פעולה לכל שחקן: הפעולה האחרונה של כל כיסא ברחוב הנוכחי
    (בליינד, קיפול, צ׳ק, השוואה/הימור/העלאה עם סכום, אול־אין, או
@@ -4564,7 +4837,7 @@ function renderTable() {
     : !tableSettings.showAdvice ? ''
     : `<aside class="advice-rail table-advice recommendation${spectating ? ' spectator-advice' : ''}" aria-live="polite">
       <h2>💡 ${esc(rec.title)}</h2>
-      <p class="advice-meta"><span class="bluff-chip bluff-${esc(rec.bluff.kind)}">${esc(rec.bluff.label)}</span>${rec.opponentBluff.kind !== 'none' ? ` <span class="opponent-bluff-chip opponent-bluff-${esc(rec.opponentBluff.kind)}" title="${esc(rec.opponentBluff.reason)}">${esc(rec.opponentBluff.shortLabel)}</span>` : ''} ${esc(rec.equityDetail.short)}${tableSettings.bet > 0 && rec.action !== 'raise' ? ` · מחיר דורש כ־${Math.round((rec.adjustedRequired ?? rec.required) * 100)}%` : tableSettings.bet === 0 ? ' · אין מחיר לשלם' : ''}</p>
+      <p class="advice-meta"><span class="bluff-chip bluff-${esc(rec.bluff.kind)}">${esc(rec.bluff.label)}</span>${rec.opponentBluff.kind !== 'none' ? ` <span class="opponent-bluff-chip opponent-bluff-${esc(rec.opponentBluff.kind)}" title="${esc(rec.opponentBluff.reason)}">${esc(rec.opponentBluff.shortLabel)}</span>` : ''} <span>סיכוי מותאם ${Math.round(rec.effectiveEquity * 100)}%${tableSettings.bet > 0 && rec.action !== 'raise' ? ` · מחיר ${Math.round((rec.adjustedRequired ?? rec.required) * 100)}%` : ''}</span></p>
     </aside>`;
 
   /* כל כפתורי המשחק על השולחן עצמו: סרגל עליון (משחק מחדש, המלצה, קריינות),
@@ -4642,7 +4915,7 @@ function renderTable() {
                  בלי גב קלף כהה שנראה כקלף לא קריא בסוף היד. */
               const revealed = table.showdown;
               return `<div class="seat${tableSession.dealerSeat === seat ? ' dealer-seat' : ''}${winnerSeatClass(seat)}${inHand ? '' : ' folded-seat'}">
-              <span class="seat-label">🏆 ${seatName(seat)}${winnerBadge(seat)}${seatStackHtml(seat)}${seatActionHtml(seat)}</span>
+              <span class="seat-label"><span class="seat-name"><span class="seat-trophy" aria-hidden="true">🏆</span> ${seatName(seat)}${tableSession.dealerSeat === seat ? ' · D' : ''}${winnerBadge(seat)}</span>${seatStackHtml(seat)}${seatActionHtml(seat)}</span>
               <div class="card-row">${hand.map((card) => cardHtml(card, !revealed)).join('')}</div>
             </div>`;
             }).join('')}
@@ -4655,7 +4928,7 @@ function renderTable() {
             </div>
           </div>
           <div class="hero-seat${table.folded ? ' folded-hero' : ''}${tableSession.dealerSeat === 0 ? ' dealer-seat' : ''}${winnerSeatClass(0)}">
-            <span class="seat-label">אתה · ${POSITION_LABELS[tableSettings.position]}${winnerBadge(0)}${seatStackHtml(0)}${seatActionHtml(0)}</span>
+            <span class="seat-label"><span class="seat-name">אתה · ${POSITION_LABELS[tableSettings.position]}${tableSession.dealerSeat === 0 ? ' · D' : ''}${winnerBadge(0)}</span>${seatStackHtml(0)}${seatActionHtml(0)}</span>
             <div class="card-row">${table.hero.map((card) => cardHtml(card)).join('')}</div>
             <strong class="hero-hand-label">${esc(table.analysis.handLabel)}${table.folded ? ' (מחוץ ליד)' : ''}</strong>
           </div>
