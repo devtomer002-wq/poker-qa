@@ -732,6 +732,35 @@ body.table-view .brand strong{white-space:normal;max-width:none;overflow:visible
 /* v0.14.3 — תיוג ערך דק: בין ערך מלא לבלוף, בצבע ענבר מובחן. */
 .bluff-chip.bluff-thin{background:#fef3c7;border-color:#d97706;color:#78350f}
 
+
+/* v0.16.1 — עומס קלפים להשוואה: הלוח והיד שלך צמודים באזור השוואה
+   אחד, בלי תיבת המלצה ביניהם. גבי היריבים חופפים וקטנים יותר —
+   הם לא חלק מההשוואה — ובהצגת קלפים הם נפתחים במלואם לקריאה. */
+.compare-zone{display:flex;flex-direction:column;align-items:center;gap:.28rem;width:min(100%,620px);margin:0 auto;padding:.42rem .55rem .5rem;background:rgba(0,0,0,.22);border:1px solid rgba(255,255,255,.28);border-radius:1.1rem;box-shadow:inset 0 2px 14px rgba(0,0,0,.28)}
+.compare-zone .board-area{margin:0}
+.compare-zone .hero-seat{display:flex;flex-direction:row;align-items:center;justify-content:center;gap:.55rem;min-width:0}
+.compare-zone .hero-seat .playing-card{box-shadow:0 0 0 2px #facc15,0 5px 14px rgba(0,0,0,.35)}
+.hero-hand-label{background:#fef3c7;color:#451a03;border:1px solid #f59e0b;border-radius:999px;padding:.14rem .6rem;font-size:.92rem;line-height:1.3;text-align:center}
+.board-cards .playing-card.empty{opacity:.55;transform:scale(.92)}
+.seat .card-row{gap:0}
+.seat .card-row .playing-card.back+.playing-card.back{margin-left:-13px}
+.seat .playing-card.back{opacity:.88}
+.seat.folded-seat .playing-card.back{opacity:.45}
+.poker-table .table-advice{width:min(100%,620px)}
+@media (orientation:landscape) and (max-height:540px){
+  .game-screen .poker-table{grid-template-areas:"toolbar toolbar toolbar" "opponents compare advice" "opponents compare advice" "actions actions actions"}
+  .compare-zone{grid-area:compare;align-self:center;width:100%;padding:.32rem .45rem .38rem;gap:.22rem}
+  .seat .card-row .playing-card.back+.playing-card.back{margin-left:-10px}
+  .hero-hand-label{font-size:.82rem;padding:.1rem .5rem}
+}
+@media (orientation:portrait) and (max-width:760px){
+  .compare-zone{padding:.36rem .35rem .42rem;border-radius:.95rem}
+  .compare-zone .hero-seat{gap:.4rem;flex-wrap:wrap}
+  .seat .card-row .playing-card.back+.playing-card.back{margin-left:-11px}
+  .hero-hand-label{font-size:.84rem}
+}
+@media (max-height:700px){.compare-zone{padding:.26rem .4rem .32rem;gap:.18rem}}
+
 </style>
 </head>
 <body class="age-locked">
@@ -740,7 +769,7 @@ body.table-view .brand strong{white-space:normal;max-width:none;overflow:visible
       <span class="brand-mark" aria-hidden="true">♠</span>
       <div>
         <strong>פוקר עם חבובה</strong>
-        <small>משחק לימודי · גרסה v0.16.0 · <span class="age-badge">18+</span> · בלי כסף אמיתי</small>
+        <small>משחק לימודי · גרסה v0.16.1 · <span class="age-badge">18+</span> · בלי כסף אמיתי</small>
       </div>
     </div>
     <nav class="tabs" aria-label="ניווט ראשי">
@@ -3125,7 +3154,7 @@ function renderTable() {
     : `<aside class="advice-rail table-advice recommendation${spectating ? ' spectator-advice' : ''}" aria-live="polite">
       <p class="rail-kicker">${spectating ? 'חבובה · אילו נשארת' : 'המלצת חבובה'}</p>
       <h2>${esc(rec.title)}</h2>
-      <p class="advice-meta"><span class="bluff-chip bluff-${esc(rec.bluff.kind)}">${esc(rec.bluff.label)}</span>${rec.opponentBluff.kind !== 'none' ? ` <span class="opponent-bluff-chip opponent-bluff-${esc(rec.opponentBluff.kind)}" title="${esc(rec.opponentBluff.reason)}">${esc(rec.opponentBluff.shortLabel)}</span>` : ''} סיכוי מותאם כ־${Math.round(rec.effectiveEquity * 100)}%${tableSettings.bet > 0 && rec.action !== 'raise' ? ` · מחיר דורש כ־${Math.round((rec.adjustedRequired ?? rec.required) * 100)}% · קופה ${tableSettings.pot} · לך ${tableSession.heroStack}` : tableSettings.bet === 0 ? ' · אין מחיר לשלם' : ''}${['bluff','semi','steal','squeeze'].includes(rec.bluff.kind) ? ` · צריך קיפול כ־${Math.round(rec.bluff.neededFoldEquity * 100)}% · משוער כ־${Math.round(rec.bluff.estimatedFoldEquity * 100)}%` : ''}${rec.moneyPlan ? ` · ${esc(rec.moneyPlan.shortText)}` : rec.bluffSizing ? ` · ${esc(rec.bluffSizing.shortText)}` : ''}${table.analysis.draw.labels.length ? ` · כ־${table.analysis.draw.outs} אאוטים` : ''}</p>
+      <p class="advice-meta"><span class="bluff-chip bluff-${esc(rec.bluff.kind)}">${esc(rec.bluff.label)}</span>${rec.opponentBluff.kind !== 'none' ? ` <span class="opponent-bluff-chip opponent-bluff-${esc(rec.opponentBluff.kind)}" title="${esc(rec.opponentBluff.reason)}">${esc(rec.opponentBluff.shortLabel)}</span>` : ''} סיכוי מותאם כ־${Math.round(rec.effectiveEquity * 100)}%${tableSettings.bet > 0 && rec.action !== 'raise' ? ` · מחיר דורש כ־${Math.round((rec.adjustedRequired ?? rec.required) * 100)}%` : tableSettings.bet === 0 ? ' · אין מחיר לשלם' : ''}${['bluff','semi','steal','squeeze'].includes(rec.bluff.kind) ? ` · צריך קיפול כ־${Math.round(rec.bluff.neededFoldEquity * 100)}% · משוער כ־${Math.round(rec.bluff.estimatedFoldEquity * 100)}%` : ''}${rec.moneyPlan ? ` · ${esc(rec.moneyPlan.shortText)}` : rec.bluffSizing ? ` · ${esc(rec.bluffSizing.shortText)}` : ''}${table.analysis.draw.labels.length ? ` · כ־${table.analysis.draw.outs} אאוטים` : ''}</p>
       <p class="advice-main-reason" title="${esc(rec.reasons.join(' '))}">${esc(rec.bluff.reason || '')}</p>
       <p class="decision-frame" title="${esc(rec.frame.text)}"><strong>טווח</strong> ${esc(rec.frame.rangeShort)} · <strong>מחיר</strong> ${esc(rec.frame.priceShort)} · <strong>מטרה</strong> ${esc(rec.frame.goalShort)} · <strong>תוכנית</strong> ${esc(rec.frame.planShort)}</p>
     </aside>`;
@@ -3171,6 +3200,7 @@ function renderTable() {
             </div>`;
             }).join('')}
           </div>
+          <div class="compare-zone" aria-label="השוואת קלפים: הלוח למעלה, היד שלך מיד מתחתיו">
           <div class="board-area">
             <div class="scenario-badge" aria-label="מצב המשחק ביד הזו"><strong>מצב:</strong> ${esc(table.scenario.label)} · ${esc(table.actionContext.label)}</div>
             <div class="street-badge">${spectating ? 'צופה אחרי קיפול · ' : ''}${STREET_NAMES[table.street]} · קופה ${tableSettings.pot}${tableSettings.bet ? ` · ${spectating ? 'הימור היפותטי' : 'לתשלום'} ${tableSettings.bet}` : ' · אין הימור לפניך'}</div>
@@ -3178,12 +3208,13 @@ function renderTable() {
               ${Array.from({ length: 5 }, (_, i) => board[i] ? cardHtml(board[i]) : emptyCardHtml(i < 3 ? 'פלופ טרם נפתח' : i === 3 ? 'טרן טרם נפתח' : 'ריבר טרם נפתח')).join('')}
             </div>
           </div>
-          ${adviceRail}
           <div class="hero-seat${table.folded ? ' folded-hero' : ''}${tableSession.dealerSeat === 0 ? ' dealer-seat' : ''}${winnerSeatClass(0)}">
             <span class="seat-label">אתה · ${POSITION_LABELS[tableSettings.position]}${winnerBadge(0)}<small>${tableSession.heroStack}${seatBadges(0).length ? ` · ${seatBadges(0).join(' · ')}` : ''}${table.folded ? ' · קיפלת' : ''}</small></span>
             <div class="card-row">${table.hero.map((card) => cardHtml(card)).join('')}</div>
-            <strong>${esc(table.analysis.handLabel)}${table.folded ? ' (מחוץ ליד)' : ''}</strong>
+            <strong class="hero-hand-label">היד שלך: ${esc(table.analysis.handLabel)}${table.folded ? ' (מחוץ ליד)' : ''}</strong>
           </div>
+          </div>
+          ${adviceRail}
 
           ${(!result && table.feedback) ? `<div class="game-status" aria-live="polite"><span>${esc(table.feedback)}</span></div>` : ''}
 
