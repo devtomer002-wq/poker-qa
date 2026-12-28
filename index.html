@@ -570,7 +570,7 @@ body.table-view main{flex:1;min-height:0;width:100%;padding:.35rem}
       <span class="brand-mark" aria-hidden="true">♠</span>
       <div>
         <strong>פוקר עם חבובה</strong>
-        <small>משחק לימודי · גרסה v0.10.2 · <span class="age-badge">18+</span> · בלי כסף אמיתי</small>
+        <small>משחק לימודי · גרסה v0.11.0 · <span class="age-badge">18+</span> · בלי כסף אמיתי</small>
       </div>
     </div>
     <nav class="tabs" aria-label="ניווט ראשי">
@@ -962,7 +962,9 @@ function settleCurrentHand(reason = 'showdown') {
   } else {
     const scores = [bestHand([...table.hero, ...table.board]),
       ...table.opponents.slice(0, tableSettings.opponents).map((hand) => bestHand([...hand, ...table.board]))];
-    const eligible = table.folded ? scores.map((_, i) => i).filter((i) => i !== 0) : scores.map((_, i) => i);
+    /* רק יריבים שעדיין פעילים ביד יכולים לזכות; מי שקיפל לפני הפלופ
+       לא חוזר בהצגת הקלפים עם היד החזקה ביותר. */
+    const eligible = [...(table.folded ? [] : [0]), ...activeOpponentSeats()];
     const best = eligible.reduce((a, b) => compareScores(scores[b], scores[a]) > 0 ? b : a, eligible[0]);
     winners = eligible.filter((i) => compareScores(scores[i], scores[best]) === 0);
     resultText = winners.includes(0)
@@ -995,6 +997,8 @@ function postBlindsAndSetDecision() {
   table.smallBlindSeat = smallBlindSeat;
   table.bigBlindSeat = bigBlindSeat;
   table.blindPaid = { [smallBlindSeat]: sbPaid, [bigBlindSeat]: bbPaid };
+  table.committedBySeat = { ...table.blindPaid };
+  table.activeSeats = opponentSeats();
   table.heroCommitted = table.blindPaid[0] || 0;
   table.currentBet = BIG_BLIND;
   tableSettings.bet = Math.max(0, table.currentBet - table.heroCommitted);
@@ -1011,6 +1015,10 @@ function setupPreflopAction() {
     const alreadyPaid = table.blindPaid[raiserSeat] || 0;
     const paid = takeFromStack(raiserSeat, Math.max(0, raiseTo - alreadyPaid));
     tableSettings.pot += paid;
+    table.committedBySeat[raiserSeat] = alreadyPaid + paid;
+    /* מול העלאה ההחלטה היא בעיקר מול המעלה; שאר השולחן לא נספר
+       כיריבים אקראיים בסיכוי ובבלוף. */
+    table.activeSeats = [raiserSeat];
     table.currentBet = alreadyPaid + paid;
     tableSettings.bet = Math.max(0, table.currentBet - table.heroCommitted);
     table.bettorSeat = raiserSeat;
@@ -1022,6 +1030,9 @@ function setupPreflopAction() {
     return;
   }
   if (scenario.preflop === 'folded' && position !== 'bigBlind') {
+    /* כולם קיפלו: נשארו רק הבליינדים שמאחוריך (מהבליינד הקטן רק הגדול),
+       גם בשולחן של שישה. זה משנה סיכוי, גניבה ובלוף. */
+    table.activeSeats = [table.smallBlindSeat, table.bigBlindSeat].filter((seat) => seat !== 0);
     table.currentBet = BIG_BLIND;
     tableSettings.bet = Math.max(0, BIG_BLIND - table.heroCommitted);
     table.bettorSeat = null;
@@ -1039,11 +1050,13 @@ function setupPreflopAction() {
      הבליינד הקטן משלים. אם אתה הבליינד הגדול, אפשר לעשות צ׳ק או להעלות. */
   const nonBlindOpponents = opponentSeats().filter((seat) => !(seat in table.blindPaid));
   let limpers = 0;
+  const involvedSeats = new Set([table.smallBlindSeat, table.bigBlindSeat].filter((seat) => seat !== 0));
   if (playerCount() === 2) {
     const smallBlindSeat = table.smallBlindSeat;
     if (smallBlindSeat !== 0) {
       const paid = takeFromStack(smallBlindSeat, BIG_BLIND - (table.blindPaid[smallBlindSeat] || 0));
       tableSettings.pot += paid;
+      table.committedBySeat[smallBlindSeat] = BIG_BLIND;
       limpers = 1;
     }
   } else {
@@ -1055,8 +1068,12 @@ function setupPreflopAction() {
       const paid = takeFromStack(seat, Math.max(0, BIG_BLIND - alreadyPaid));
       if (paid > 0 || alreadyPaid >= BIG_BLIND) limpers += 1;
       tableSettings.pot += paid;
+      table.committedBySeat[seat] = alreadyPaid + paid;
+      involvedSeats.add(seat);
     });
   }
+  /* פעילים ביד: הלימפרים והבליינדים, לא כל מי שיושב בשולחן. */
+  table.activeSeats = [...involvedSeats];
   table.currentBet = BIG_BLIND;
   tableSettings.bet = Math.max(0, BIG_BLIND - table.heroCommitted);
   table.bettorSeat = null;
@@ -1068,13 +1085,22 @@ function setupPreflopAction() {
     detail: scenario.detail
   };
 }
+function activeOpponentSeats() {
+  const seats = table && Array.isArray(table.activeSeats) && table.activeSeats.length
+    ? table.activeSeats.filter((seat) => seat >= 1 && seat <= tableSettings.opponents)
+    : opponentSeats();
+  return seats.length ? seats : opponentSeats();
+}
 function placeOpponentBet(amount) {
-  /* הימור היריב נכנס לקופה מהערימה שלו, כדי שהקופה והערימות יישארו עקביות לאורך הרצף. */
-  const bettorSeat = tableSettings.opponents > 0 ? 1 + ((tableSession.handNumber + table.street) % tableSettings.opponents) : 0;
+  /* הימור היריב נכנס לקופה מהערימה שלו, כדי שהקופה והערימות יישארו עקביות לאורך הרצף.
+     המהמר הוא תמיד יריב שעדיין פעיל ביד, לא כיסא אקראי שכבר קיפל. */
+  const active = activeOpponentSeats();
+  const bettorSeat = active[(tableSession.handNumber + table.street) % active.length];
   const paid = takeFromStack(bettorSeat, amount);
   tableSettings.pot += paid;
   table.currentBet = paid;
   table.heroCommitted = 0;
+  table.committedBySeat = { [bettorSeat]: paid };
   tableSettings.bet = paid;
   table.bettorSeat = bettorSeat;
   return paid;
@@ -1095,7 +1121,15 @@ function setPostflopAction() {
     table.currentBet = 0;
     tableSettings.bet = 0;
     table.bettorSeat = null;
-    table.actionContext = {
+    table.committedBySeat = {};
+    /* מהבליינדים מדברים ראשונים אחרי הפלופ: אי אפשר לומר שכולם עשו
+       צ׳ק עד אליך. מהכפתור/קאטאוף צ׳ק עד אליך הוא מידע אמיתי. */
+    const speaksFirst = ['smallBlind', 'bigBlind'].includes(tableSettings.position);
+    table.actionContext = speaksFirst ? {
+      kind: 'firstToAct', noRaise: true,
+      label: 'אתה מדבר ראשון אחרי הפלופ · אף אחד עוד לא הימר',
+      detail: 'מהבליינד אין מידע מהיריבים ברחוב הזה. צ׳ק, הימור ערך או בלוף צריכים סיבה חזקה יותר.'
+    } : {
       kind: 'checkedToHero', noRaise: true,
       label: 'כולם עשו צ׳ק עד אליך · אף אחד לא הימר',
       detail: 'ההחלטה שלך: צ׳ק בחינם, הימור ערך, או בלוף אם התנאים מתאימים.'
@@ -1137,6 +1171,8 @@ function dealTableHand() {
     tableSession.dealerSeat = (tableSession.dealerSeat + 1) % playerCount();
   }
   tableSession.handNumber += 1;
+  const rebuy = tableSession.heroStack < BIG_BLIND ||
+    tableSession.opponentStacks.slice(0, tableSettings.opponents).some((stack) => stack < BIG_BLIND);
   if (tableSession.heroStack < BIG_BLIND) tableSession.heroStack = STARTING_STACK;
   tableSession.opponentStacks = tableSession.opponentStacks.map((stack) => stack < BIG_BLIND ? STARTING_STACK : stack);
   const deck = shuffled(makeDeck());
@@ -1160,9 +1196,11 @@ function dealTableHand() {
     currentBet: BIG_BLIND,
     heroCommitted: 0,
     blindPaid: {},
+    committedBySeat: {},
+    activeSeats: [],
     bettorSeat: null,
     history: [],
-    feedback: '',
+    feedback: rebuy ? 'ערימה שנגמרה חודשה ל־200 צ׳יפים (כסף דמה) כדי שהמשחק ימשיך.' : '',
     feedbackKind: '',
     analysis: null
   };
@@ -1237,11 +1275,16 @@ function preflopScore(hero) {
   const [a, b] = [...hero].sort((x, y) => y.rank - x.rank);
   if (a.rank === b.rank) return Math.min(100, 42 + a.rank * 4);
   let score = a.rank * 3 + b.rank * 1.6;
-  if (a.suit === b.suit) score += 6;
+  const suited = a.suit === b.suit;
+  if (suited) score += 6;
   const gap = a.rank - b.rank - 1;
-  score -= gap * 3;
+  /* עונש פער מוגבל: בלי זה A5s ו־A2o קיבלו ציון של יד זבל וקיפלו
+     מהכפתור, למרות שאס חוסם, יכול לעשות צבע/רצף נמוך וגונב בליינדים. */
+  score -= Math.min(gap, 4) * 2.5;
   if (gap === 0 && b.rank >= 5) score += 4;
+  if (suited && gap <= 2 && b.rank >= 4 && b.rank <= 9) score += 6;
   if (a.rank === 14 && b.rank >= 10) score += 8;
+  if (a.rank === 14 && b.rank <= 5) score += suited ? 6 : 3;
   return Math.max(0, Math.min(96, Math.round(score)));
 }
 function madeHandLabel() {
@@ -1283,7 +1326,11 @@ function drawInfo() {
     const boardOnlyScore = board.length + 1 >= 5 ? bestHand([...board, card]) : null;
     const heroContributes = !boardOnlyScore || compareScores(heroScore, boardOnlyScore) > 0;
     if (!heroContributes) continue;
-    if (nextCategory > currentCategory && nextCategory >= 2) improving.push(card);
+    /* גם זוג מאוברקרד הוא שיפור אמיתי: AQ על K72 לא היה עם 0 אאוטים,
+       יש אס ומלכה שיכולים לתת זוג חזק. זוג נמוך מהלוח לא נספר כאאוט. */
+    const overcardPairOut = currentCategory === 0 && nextCategory === 1 &&
+      table.hero.some((c) => c.rank === card.rank) && card.rank >= 11;
+    if ((nextCategory > currentCategory && nextCategory >= 2) || overcardPairOut) improving.push(card);
     if (nextCategory >= 5 && currentCategory < 5) flushOuts.push(card);
     if (nextCategory === 4 && currentCategory < 4) straightOuts.push(card);
   }
@@ -1291,6 +1338,9 @@ function drawInfo() {
   const heroFlushDraw = SUITS.some((suit) =>
     table.hero.some((c) => c.suit === suit) && known.filter((c) => c.suit === suit).length === 4);
   if (heroFlushDraw) labels.push('משיכת צבע');
+  if (currentCategory === 0 && table.hero.some((c) => c.rank >= 11 && c.rank > Math.max(...board.map((x) => x.rank)))) {
+    labels.push('אוברקרדים לזוג חזק');
+  }
   if (straightOuts.length >= 8) labels.push('משיכת רצף פתוחה');
   else if (straightOuts.length >= 4) labels.push('משיכת רצף פנימית');
   else if (straightOuts.length > 0) labels.push('אפשרות רצף מצומצמת');
@@ -1315,7 +1365,7 @@ function simulateEquity() {
   const board = visibleBoard();
   const knownIds = new Set([...table.hero, ...board].map(cardLabel));
   const unknown = makeDeck().filter((c) => !knownIds.has(cardLabel(c)));
-  const opponents = tableSettings.opponents;
+  const opponents = activeOpponentSeats().length;
   const iterations = opponents >= 4 ? 550 : 900;
   let points = 0;
   for (let n = 0; n < iterations; n += 1) {
@@ -1353,7 +1403,7 @@ function bluffAssessment(candidateSizing = 0) {
   const scenario = table.scenario || TABLE_SCENARIOS[0];
   const board = visibleBoard();
   const late = ['button', 'cutoff'].includes(tableSettings.position);
-  const opponents = tableSettings.opponents;
+  const opponents = activeOpponentSeats().length;
   const suitCounts = SUITS.map((suit) => board.filter((card) => card.suit === suit).length);
   const maxSuit = board.length ? Math.max(...suitCounts) : 0;
   const pairedBoard = board.length > 1 && new Set(board.map((card) => card.rank)).size < board.length;
@@ -1371,16 +1421,22 @@ function bluffAssessment(candidateSizing = 0) {
   if (scareCard && table.street >= 2) estimatedFoldEquity += 0.05;
   if (flushBlocker || highBlocker) estimatedFoldEquity += 0.03;
   estimatedFoldEquity -= Math.max(0, opponents - 1) * 0.09;
-  if (tableSettings.bet > 0) estimatedFoldEquity -= 0.08;
-  estimatedFoldEquity = Math.max(0.05, Math.min(0.78, estimatedFoldEquity));
+  if (tableSettings.bet > 0 && table.street > 0) estimatedFoldEquity -= 0.08;
   const sizing = candidateSizing || roundChips(Math.max(BIG_BLIND, tableSettings.pot * 0.62));
+  /* סיכוי הקיפול תלוי בגודל: הימור גדול מקפל יותר, אבל גם מסכן יותר
+     ולכן הסיכוי הנדרש עולה מהר יותר. בלי זה אותו אחוז שימש לכל גודל. */
+  if (table.street > 0 && tableSettings.pot > 0) {
+    const ratio = sizing / tableSettings.pot;
+    estimatedFoldEquity += Math.max(-0.06, Math.min(0.07, (ratio - 0.5) * 0.16));
+  }
+  estimatedFoldEquity = Math.max(0.05, Math.min(0.78, estimatedFoldEquity));
   const risk = tableSettings.bet > 0 ? Math.max(0, sizing - (table.heroCommitted || 0)) : sizing;
   const neededFoldEquity = risk / Math.max(1, tableSettings.pot + risk);
   const blockers = [];
   if (flushBlocker) blockers.push('יש לך חוסם לצבע החזק ביותר');
   else if (highBlocker) blockers.push('קלף גבוה ביד חוסם חלק מהידיים החזקות');
   return {
-    scenario, late, dryBoard, scareCard, flushBlocker, highBlocker, blockers,
+    scenario, late, opponents, dryBoard, scareCard, flushBlocker, highBlocker, blockers,
     estimatedFoldEquity, neededFoldEquity, sizing,
     goodSpot: scenario.bluffFriendly && opponents <= 2 &&
       estimatedFoldEquity >= neededFoldEquity + 0.08,
@@ -1407,9 +1463,19 @@ function bluffVerdict(kind, reason, assessment) {
   };
 }
 function tableRecommendation() {
-  const { pot, bet, position, opponents } = tableSettings;
+  const { pot, bet, position } = tableSettings;
+  const opponents = activeOpponentSeats().length;
   const a = table.analysis;
   const required = bet > 0 ? bet / (pot + bet) : 0;
+  /* הסיכוי בהדמיה הוא מול ידיים אקראיות, אבל מי שהעלה/הימר מייצג
+     טווח חזק מאקראי. מול הימור מפחיתים מרווח טווח לפי המצב, אחרת
+     AQ שהחמיץ פלופ "משווה" הימור תוקפני רק כי הוא מנצח יד אקראית. */
+  const rangeDiscount = bet <= 0 ? 0
+    : table.scenario.id === 'strong-range' ? 0.12
+    : table.scenario.id === 'aggressive' ? 0.09
+    : table.scenario.id === 'limped-calling-station' ? 0.04
+    : 0.05;
+  const effectiveEquity = Math.max(0, a.equity - rangeDiscount - (opponents >= 3 && bet > 0 ? 0.03 : 0));
   const late = ['button', 'cutoff'].includes(position);
   const reasons = [];
   let action;
@@ -1441,29 +1507,40 @@ function tableRecommendation() {
       confidence = score >= 72 ? 'גבוהה' : 'בינונית';
       bluff = bluffVerdict('value', 'היד מספיק חזקה לפתיחה מהמיקום הזה; זו לא גניבה בלבד.', assessment);
       reasons.push(bluff.reason);
-    } else if (context.kind === 'foldedToHero' && late && score >= 34 && assessment.scenario.bluffFriendly && opponents <= 2 && assessment.estimatedFoldEquity >= assessment.neededFoldEquity - 0.02) {
+    } else if (context.kind === 'foldedToHero' && (late || position === 'smallBlind') && score >= 30 &&
+      assessment.scenario.bluffFriendly && opponents <= 2 &&
+      bluffAssessment(9).estimatedFoldEquity >= bluffAssessment(9).neededFoldEquity) {
+      /* גניבה גם מהבליינד הקטן מול הגדול, וגם בשולחן מלא: נשארו רק
+         הבליינדים. החשבון נעשה על הגודל האמיתי, 9, לא על גודל אחר. */
+      const stealAssessment = bluffAssessment(9);
       action = 'raise'; sizing = 9;
       title = 'לגנוב את הבליינדים בהעלאה ל־9'; confidence = 'בינונית';
       bluff = bluffVerdict('steal',
-        `כן לבלף כאן: כולם קיפלו עד אליך, אתה במיקום מאוחר, והבליינדים במצב הזה מקפלים הרבה. צריך בערך ${Math.round(assessment.neededFoldEquity * 100)}% קיפולים, וההערכה היא כ־${Math.round(assessment.estimatedFoldEquity * 100)}%.`,
-        assessment);
+        `כן לבלף כאן: כולם קיפלו עד אליך, נשארו רק הבליינדים, והם במצב הזה מקפלים הרבה. צריך בערך ${Math.round(stealAssessment.neededFoldEquity * 100)}% קיפולים, וההערכה היא כ־${Math.round(stealAssessment.estimatedFoldEquity * 100)}%.`,
+        stealAssessment);
       reasons.push(bluff.reason);
-    } else if (context.kind === 'limped' && late && score >= 42 && assessment.goodSpot) {
+    } else if (context.kind === 'limped' && late && score >= 42 &&
+      bluffAssessment(roundChips(Math.max(12, pot * 0.9))).goodSpot) {
       action = 'raise'; sizing = roundChips(Math.max(12, pot * 0.9));
       title = `ללחוץ על הלימפרים בהעלאה לכ־${sizing}`; confidence = 'נמוכה־בינונית';
       bluff = bluffVerdict('squeeze',
         `אפשר לבלף בלחץ: אף אחד לא העלה, הטווח של הלימפרים חלש ומוגבל, ואתה מדבר מאוחר. אם יקראו, עדיין יש ליד סיכוי להשתפר.`,
-        assessment);
+        bluffAssessment(sizing));
       reasons.push(bluff.reason);
-    } else if (facingRaise && score >= openThreshold + 8 && bet <= pot * 0.45) {
+    } else if (facingRaise && score >= 66 && (late || position === 'smallBlind' || position === 'bigBlind' || score >= 75) &&
+      (table.scenario.id !== 'strong-range' || score >= 75)) {
+      /* AQ מהכפתור מול העלאה הוא העלאה בחזרה, לא רק השוואה. קודם
+         התנאי על גודל ההימור יחסית לקופה כמעט תמיד נכשל מהכפתור
+         ועבר מהבליינד הגדול — בדיוק הפוך מהמיקום. מול טווח חזק
+         AQ רק משווה, ורק AK ומעלה מעלה בחזרה. */
       action = 'raise'; sizing = roundChips((table.currentBet || bet) * 3);
-      title = `להעלות לכ־${sizing}`; confidence = 'בינונית';
-      bluff = bluffVerdict('value', 'היד חזקה מספיק להמשיך, וההעלאה קטנה מספיק כדי ללחוץ בלי לסכן יותר מדי.', assessment);
+      title = `להעלות בחזרה לכ־${sizing}`; confidence = 'בינונית';
+      bluff = bluffVerdict('value', 'היד חזקה מספיק להעלות בחזרה מהמיקום הזה, לא רק להשוות ולתת ליריב להוביל את היד.', assessment);
       reasons.push(bluff.reason);
-    } else if (facingRaise && score >= openThreshold + 8 && a.equity >= required + 0.05) {
+    } else if (facingRaise && score >= openThreshold && effectiveEquity >= required + 0.05) {
       action = 'call'; sizing = bet; title = `לקרוא ${bet}`; confidence = 'בינונית';
       bluff = bluffVerdict('no', 'לא לבלף מול העלאה עם יד שיכולה לקרוא בנוחות; שומרים את הבלוף למצב עם יותר קיפולים.', assessment);
-      reasons.push('ההעלאה גדולה, אבל הסיכוי המשוער גבוה מהמחיר במרווח מספיק כדי לקרוא ולא להעלות.');
+      reasons.push(`אחרי הפחתת טווח המעלה, הסיכוי המותאם כ־${Math.round(effectiveEquity * 100)}% עדיין גבוה מהמחיר במרווח מספיק כדי לקרוא ולא להעלות.`);
       reasons.push(bluff.reason);
     } else if (noRaise && position === 'bigBlind') {
       action = 'check'; title = 'לעשות צ׳ק ולראות פלופ בלי לשלם עוד'; confidence = 'בינונית';
@@ -1498,28 +1575,32 @@ function tableRecommendation() {
     reasons.push(`היד כרגע: ${a.handLabel}.`);
     reasons.push(a.texture);
     if (a.draw.labels.length) reasons.push(`${a.draw.labels.join(' + ')}; כ־${a.draw.outs} קלפים יכולים לשפר משמעותית את היד.`);
-    reasons.push(`סיכוי משוער מול ${opponents} ${opponents === 1 ? 'יריב אקראי' : 'יריבים אקראיים'}: כ־${equityPct}%.`);
-    if (bet > 0) reasons.push(`המחיר דורש כ־${Math.round(required * 100)}% סיכוי כדי שהקריאה תשתלם מיד.`);
+    reasons.push(`סיכוי משוער מול ${opponents} ${opponents === 1 ? 'יריב אקראי פעיל' : 'יריבים אקראיים פעילים'}: כ־${equityPct}%.`);
+    if (bet > 0) reasons.push(`המחיר דורש כ־${Math.round(required * 100)}% סיכוי כדי שהקריאה תשתלם מיד. מי שהימר חזק מיד אקראית, לכן הסיכוי המותאם הוא כ־${Math.round(effectiveEquity * 100)}%.`);
     if (opponents >= 3) reasons.push('מול כמה יריבים מבלפים פחות ודורשים יד חזקה יותר להעלאה.');
 
     const assessment = bluffAssessment();
     const strongDraw = table.street < 3 && a.draw.outs >= 8;
     const someDraw = table.street < 3 && a.draw.outs >= 5;
     if (bet === 0) {
-      if (a.equity >= 0.57) {
-        action = 'raise';
-        sizing = roundChips(pot * (a.equity >= 0.72 ? (table.street === 3 ? 0.75 : 0.66) : 0.5));
-        title = `להמר ${sizing} לערך`; confidence = a.equity >= 0.72 ? 'גבוהה' : 'בינונית';
-        bluff = bluffVerdict('value', 'לא בלוף: היד מובילה מספיק כדי לקבל תשלום מידיים חלשות יותר.', assessment);
-        reasons.push(bluff.reason);
-      } else if (strongDraw && assessment.goodSpot) {
+      if (strongDraw && a.equity < 0.72 && bluffAssessment(roundChips(pot * 0.55)).goodSpot) {
+        /* משיכת צבע עם אוברקרדים יכולה להיות מעל 57% מול אקראי, אבל
+           זה עדיין חצי־בלוף, לא הימור ערך עם יד מוכנה. */
         action = 'raise'; sizing = roundChips(pot * 0.55);
         title = `חצי־בלוף של ${sizing}`; confidence = 'בינונית';
         bluff = bluffVerdict('semi',
-          `כן לבלף כחצי־בלוף: כולם עשו צ׳ק, יש משיכה עם כ־${a.draw.outs} אאוטים, והיריבים במצב הזה מקפלים מספיק. גם אם יקראו, אפשר להשתפר.`,
+          `כן לבלף כחצי־בלוף: ${context.kind === 'checkedToHero' ? 'כולם עשו צ׳ק עד אליך' : 'אין הימור לפניך'}, יש משיכה עם כ־${a.draw.outs} אאוטים, והיריבים במצב הזה מקפלים מספיק. גם אם יקראו, אפשר להשתפר.`,
           bluffAssessment(sizing));
         reasons.push(bluff.reason);
-      } else if (a.equity <= 0.4 && assessment.goodSpot &&
+      } else if (a.equity >= 0.57) {
+        action = 'raise';
+        sizing = roundChips(pot * (a.equity >= 0.72 ? (table.street === 3 ? 0.75 : 0.66) : 0.5));
+        title = `להמר ${sizing} לערך`; confidence = a.equity >= 0.72 ? 'גבוהה' : 'בינונית';
+        bluff = strongDraw && a.equity < 0.72
+          ? bluffVerdict('semi', 'חצי־בלוף: ההימור מרוויח מקיפולים, וגם אם יקראו המשיכה יכולה להשתפר. זה לא הימור ערך של יד מוכנה.', bluffAssessment(sizing))
+          : bluffVerdict('value', 'לא בלוף: היד מובילה מספיק כדי לקבל תשלום מידיים חלשות יותר.', assessment);
+        reasons.push(bluff.reason);
+      } else if (a.equity <= 0.4 && bluffAssessment(roundChips(pot * 0.62)).goodSpot &&
         (assessment.scareCard || assessment.dryBoard || assessment.blockers.length || context.kind === 'checkedToHero')) {
         action = 'raise'; sizing = roundChips(pot * 0.62);
         title = `לבלף בהימור של ${sizing}`; confidence = 'נמוכה־בינונית';
@@ -1527,7 +1608,9 @@ function tableRecommendation() {
           ? 'הקלף האחרון מפחיד ומתאים ליד חזקה שאתה מייצג'
           : assessment.dryBoard
             ? 'הלוח יבש וקשה ליריבים להחזיק יד שיכולה לקרוא בנוחות'
-            : 'הצ׳קים לפניך מראים טווח חלש ומוגבל';
+            : context.kind === 'firstToAct'
+              ? 'אתה מדבר ראשון והלוח מתאים ליד חזקה שאתה מייצג'
+              : 'הצ׳קים לפניך מראים טווח חלש ומוגבל';
         bluff = bluffVerdict('bluff',
           `כן לבלף עכשיו: ${story}${assessment.blockers.length ? `, ו${assessment.blockers[0]}` : ''}. צריך בערך ${Math.round(bluffAssessment(sizing).neededFoldEquity * 100)}% קיפולים, וההערכה במצב הזה היא כ־${Math.round(assessment.estimatedFoldEquity * 100)}%.`,
           bluffAssessment(sizing));
@@ -1545,39 +1628,44 @@ function tableRecommendation() {
           assessment);
         reasons.push(bluff.reason);
       }
-    } else if (a.equity >= 0.58 && a.equity >= required + 0.14) {
+    } else if (effectiveEquity >= 0.58 && effectiveEquity >= required + 0.14) {
       action = 'raise';
       sizing = roundChips(Math.max((table.currentBet || bet) * 2.6, pot * 0.7));
-      title = `להעלות לכ־${sizing} לערך`; confidence = a.equity >= 0.78 ? 'גבוהה' : 'בינונית';
-      bluff = bluffVerdict('value', 'לא בלוף: הסיכוי גבוה מהמחיר בפער מספיק כדי לגבות ערך ולהגן מפני משיכות.', assessment);
+      title = `להעלות לכ־${sizing} לערך`; confidence = effectiveEquity >= 0.78 ? 'גבוהה' : 'בינונית';
+      bluff = strongDraw && effectiveEquity < 0.72
+        ? bluffVerdict('semi', 'חצי־בלוף בהעלאה: מרוויח מקיפולים, ואם יקראו המשיכה עדיין יכולה להשתפר.', bluffAssessment(sizing))
+        : bluffVerdict('value', 'לא בלוף: הסיכוי המותאם גבוה מהמחיר בפער מספיק כדי לגבות ערך ולהגן מפני משיכות.', assessment);
       reasons.push(bluff.reason);
-    } else if (strongDraw && late && opponents <= 2 && bet <= pot * 0.42 && assessment.goodSpot) {
+    } else if (strongDraw && late && opponents <= 2 && bet <= pot * 0.42 &&
+      bluffAssessment(roundChips(Math.max((table.currentBet || bet) * 2.7, pot * 0.72))).goodSpot) {
       action = 'raise'; sizing = roundChips(Math.max((table.currentBet || bet) * 2.7, pot * 0.72));
       title = `להעלות כחצי־בלוף לכ־${sizing}`; confidence = 'נמוכה־בינונית';
       bluff = bluffVerdict('semi',
         `כן לחצי־בלוף בהעלאה: ההימור לפניך קטן יחסית, יש משיכה חזקה, והיריב במצב הזה יכול לקפל ידיים בינוניות. אם יקרא, עדיין יש אאוטים.`,
         bluffAssessment(sizing));
       reasons.push(bluff.reason);
-    } else if (table.street === 3 && a.equity <= 0.32 && late && opponents === 1 &&
-      bet <= pot * 0.38 && assessment.goodSpot && (assessment.scareCard || assessment.blockers.length)) {
-      action = 'raise'; sizing = roundChips(Math.max((table.currentBet || bet) * 2.8, pot * 0.8));
+    } else if (table.street === 3 && effectiveEquity <= 0.32 && late && opponents === 1 &&
+      bet <= pot * 0.38 && (assessment.scareCard || assessment.blockers.length) &&
+      bluffAssessment(roundChips(Math.max((table.currentBet || bet) * 2.5, pot * 0.66))).goodSpot) {
+      /* בדיקת הבלוף נעשית על הגודל האמיתי שיומלץ, לא על גודל קטן יותר. */
+      action = 'raise'; sizing = roundChips(Math.max((table.currentBet || bet) * 2.5, pot * 0.66));
       title = `להעלות כבלוף לכ־${sizing}`; confidence = 'נמוכה';
       bluff = bluffVerdict('bluff',
         `בלוף ריבר רק כאן: יריב אחד, הימור קטן, קלף מפחיד או חוסם, וטווח שנראה מוגבל. מול הימור גדול או תחנת קריאות זה היה קיפול.`,
         bluffAssessment(sizing));
       reasons.push(bluff.reason);
-    } else if (a.equity >= required + 0.03) {
+    } else if (effectiveEquity >= required + 0.03) {
       action = 'call'; sizing = bet; title = `לקרוא ${bet}`;
-      confidence = a.equity >= required + 0.1 ? 'בינונית' : 'נמוכה־בינונית';
+      confidence = effectiveEquity >= required + 0.1 ? 'בינונית' : 'נמוכה־בינונית';
       bluff = bluffVerdict('no', 'לא לבלף כאן: היד מספיק טובה לקריאה, והעלאה תקפל בעיקר ידיים שאתה מנצח ותיקרא על ידי ידיים חזקות.', assessment);
-      reasons.push('הסיכוי המשוער גבוה מהמחיר שצריך לשלם.');
+      reasons.push('הסיכוי המותאם לטווח המהמר עדיין גבוה מהמחיר שצריך לשלם.');
       reasons.push(bluff.reason);
     } else if (table.street < 3 && a.draw.outs >= 9 && bet <= pot * 0.28) {
       action = 'call'; sizing = bet; title = `לקרוא ${bet} בגלל המשיכה`; confidence = 'נמוכה';
       bluff = bluffVerdict('no', 'לא לבלף בהעלאה כאן: היריב לא מקפל מספיק במצב הזה, אבל המחיר קטן מספיק לראות עוד קלף עם המשיכה.', assessment);
       reasons.push(bluff.reason);
     } else {
-      action = 'fold'; title = 'לקפל'; confidence = a.equity < required - 0.08 ? 'גבוהה' : 'בינונית';
+      action = 'fold'; title = 'לקפל'; confidence = effectiveEquity < required - 0.08 ? 'גבוהה' : 'בינונית';
       bluff = bluffVerdict('no',
         !table.scenario.bluffFriendly
           ? 'לא לבלף כאן: מי שהימר במצב הזה קורא הרבה או מייצג כוח, והסיכוי שלך נמוך מהמחיר. קיפול חוסך צ׳יפים.'
@@ -1588,7 +1676,7 @@ function tableRecommendation() {
       reasons.push(bluff.reason);
     }
   }
-  return { action, sizing, title, confidence, reasons, required, bluff };
+  return { action, sizing, title, confidence, reasons, required, bluff, effectiveEquity, activeOpponents: opponents };
 }
 function actionFamily(action) {
   return action === 'raise' ? 'aggressive' : action === 'fold' ? 'fold' : 'passive';
@@ -1599,19 +1687,18 @@ function showdownResult() {
     .map((hand) => bestHand([...hand, ...table.board]));
   let bestOpponent = null;
   let bestOpponentIndex = 0;
-  scores.forEach((score, i) => {
+  activeOpponentSeats().forEach((seat) => {
+    const score = scores[seat - 1];
     if (!bestOpponent || compareScores(score, bestOpponent) > 0) {
       bestOpponent = score;
-      bestOpponentIndex = i;
+      bestOpponentIndex = seat - 1;
     }
   });
   const cmp = compareScores(heroScore, bestOpponent);
   const heroCategory = CATEGORY_NAMES[heroScore[0]];
   const opponentCategory = CATEGORY_NAMES[bestOpponent[0]];
   const allScores = [heroScore, ...scores];
-  const eligibleSeats = table.folded
-    ? allScores.map((_, i) => i).filter((i) => i !== 0)
-    : allScores.map((_, i) => i);
+  const eligibleSeats = [...(table.folded ? [] : [0]), ...activeOpponentSeats()];
   const winningScore = eligibleSeats.reduce(
     (best, seat) => compareScores(allScores[seat], allScores[best]) > 0 ? seat : best,
     eligibleSeats[0]
@@ -1699,12 +1786,16 @@ function advanceTable(chosenAction) {
       announce(table.feedback);
       render(); return;
     }
-    const callerSeat = table.bettorSeat && table.bettorSeat !== 0 ? table.bettorSeat : 1;
-    const callerAlreadyPaid = table.actionContext.kind === 'raised' || table.actionContext.kind === 'betIntoHero'
-      ? Math.min(previousCurrentBet, raiseTo)
-      : table.street === 0 ? table.blindPaid[callerSeat] || 0 : 0;
+    const active = activeOpponentSeats();
+    const callerSeat = table.bettorSeat && active.includes(table.bettorSeat) ? table.bettorSeat : active[0];
+    /* מה שהמשווה כבר שילם ברחוב הזה: בליינד, לימפ או הימור קודם.
+       בלי זה לימפר שילם את כל ההעלאה שוב והקופה התנפחה. */
+    const callerAlreadyPaid = Math.min(raiseTo, (table.committedBySeat && table.committedBySeat[callerSeat]) || 0);
     const callerPaid = takeFromStack(callerSeat, Math.max(0, raiseTo - callerAlreadyPaid));
     tableSettings.pot += callerPaid;
+    table.committedBySeat = { [callerSeat]: callerAlreadyPaid + callerPaid };
+    /* אחרי העלאה וקריאה נשאר יריב אחד פעיל לרחובות הבאים ולהצגת הקלפים. */
+    table.activeSeats = [callerSeat];
     table.feedback += rec.bluff && ['bluff', 'semi', 'steal', 'squeeze'].includes(rec.bluff.kind)
       ? ' יריב אחד השווה, אז הבלוף לא עבד מיד; ממשיכים לפי הקלפים שייפתחו.'
       : ' יריב אחד השווה את ההימור.';
@@ -1842,7 +1933,7 @@ function renderTable() {
     : `<aside class="advice-rail table-advice recommendation${spectating ? ' spectator-advice' : ''}" aria-live="polite">
       <p class="rail-kicker">${spectating ? 'חבובה · אילו נשארת' : 'המלצת חבובה'}</p>
       <h2>${esc(rec.title)}</h2>
-      <p class="advice-meta"><span class="bluff-chip bluff-${esc(rec.bluff.kind)}">${esc(rec.bluff.label)}</span> סיכוי כ־${Math.round(table.analysis.equity * 100)}%${tableSettings.bet > 0 ? ` · נדרש כ־${Math.round(rec.required * 100)}%` : ' · אין מחיר לשלם'}${['bluff','semi','steal','squeeze'].includes(rec.bluff.kind) ? ` · קיפול משוער כ־${Math.round(rec.bluff.estimatedFoldEquity * 100)}%` : ''}${table.analysis.draw.labels.length ? ` · כ־${table.analysis.draw.outs} אאוטים` : ''}</p>
+      <p class="advice-meta"><span class="bluff-chip bluff-${esc(rec.bluff.kind)}">${esc(rec.bluff.label)}</span> סיכוי מותאם כ־${Math.round(rec.effectiveEquity * 100)}%${tableSettings.bet > 0 && rec.action !== 'raise' ? ` · מחיר דורש כ־${Math.round(rec.required * 100)}%` : tableSettings.bet === 0 ? ' · אין מחיר לשלם' : ''}${['bluff','semi','steal','squeeze'].includes(rec.bluff.kind) ? ` · צריך קיפול כ־${Math.round(rec.bluff.neededFoldEquity * 100)}% · משוער כ־${Math.round(rec.bluff.estimatedFoldEquity * 100)}%` : ''}${table.analysis.draw.labels.length ? ` · כ־${table.analysis.draw.outs} אאוטים` : ''}</p>
       <p class="advice-main-reason" title="${esc(rec.reasons.join(' '))}">${esc(rec.reasons[rec.reasons.length - 1] || '')}</p>
     </aside>`;
 
