@@ -761,6 +761,37 @@ body.table-view .brand strong{white-space:normal;max-width:none;overflow:visible
 }
 @media (max-height:700px){.compare-zone{padding:.26rem .4rem .32rem;gap:.18rem}}
 
+/* v0.17.0 — המלצה אחרי לחיצה + העלאה חופשית: לחיצה על העלאה/הימור
+   פותחת פאנל סכום על השולחן עצמו (במקום כפתורי הפעולה, בלי גלילה
+   נוספת): המלצת חבובה בתוכו, פריסטים, מחוון והקלדה חופשית בין
+   המינימום החוקי לאול־אין, תצוגה מקדימה לפי קופה/ערימות, ואישור
+   מפורש שמבצע בדיוק את הסכום שנבחר. */
+.raise-picker{display:grid;gap:.38rem;background:rgba(255,253,247,.97);border:1px solid var(--line);border-radius:.9rem;padding:.5rem .6rem;color:var(--ink);text-align:start}
+.raise-picker-rec{margin:0;font-size:.92rem;line-height:1.35}
+.raise-presets{display:flex;flex-wrap:wrap;gap:.35rem}
+.raise-presets button{flex:1 1 auto;min-height:40px;padding:.3rem .45rem;font-size:.9rem;font-weight:800;background:#f8fafc;white-space:nowrap}
+.raise-presets button[aria-pressed="true"]{background:var(--felt);color:#fff;border-color:var(--felt)}
+.raise-slider-row{display:flex;align-items:center;gap:.5rem}
+.raise-slider-row label{font-weight:900}
+.raise-slider-row input[type="number"]{width:5.2rem;min-height:44px;font:inherit;font-weight:900;text-align:center;border:1px solid var(--line);border-radius:.6rem;padding:.3rem}
+.raise-slider-row input[type="range"]{flex:1;min-width:0;height:44px;accent-color:var(--felt)}
+.raise-preview{margin:0;font-size:.86rem;line-height:1.35;color:var(--muted)}
+.raise-picker-actions{display:grid;grid-template-columns:1fr 2fr;gap:.45rem}
+.raise-picker-actions button{min-height:50px;font-weight:900;font-size:1rem}
+.raise-picker-actions .raise-confirm{background:#b45309;color:#fff;border-color:#92400e}
+@media (orientation:landscape) and (max-height:540px){
+  .raise-picker{gap:.26rem;padding:.38rem .5rem}
+  .raise-picker-rec{font-size:.84rem}
+  .raise-presets button{min-height:34px;font-size:.82rem;padding:.2rem .35rem}
+  .raise-slider-row input[type="number"]{min-height:38px;width:4.6rem}
+  .raise-slider-row input[type="range"]{height:38px}
+  .raise-preview{font-size:.8rem}
+  .raise-picker-actions button{min-height:42px;font-size:.94rem}
+}
+@media (orientation:portrait) and (max-width:760px){
+  .raise-presets button{flex:1 1 30%}
+}
+
 </style>
 </head>
 <body class="age-locked">
@@ -769,7 +800,7 @@ body.table-view .brand strong{white-space:normal;max-width:none;overflow:visible
       <span class="brand-mark" aria-hidden="true">♠</span>
       <div>
         <strong>פוקר עם חבובה</strong>
-        <small>משחק לימודי · גרסה v0.16.1 · <span class="age-badge">18+</span> · בלי כסף אמיתי</small>
+        <small>משחק לימודי · גרסה v0.17.0 · <span class="age-badge">18+</span> · בלי כסף אמיתי</small>
       </div>
     </div>
     <nav class="tabs" aria-label="ניווט ראשי">
@@ -1039,6 +1070,9 @@ const POSITION_LABELS = {
 };
 let tableSettings = { position: 'button', opponents: 2, pot: 6, bet: 2, showAdvice: true };
 let table = null;
+/* פאנל העלאה חופשית: נפתח רק אחרי לחיצה על כפתור ההעלאה/הימור,
+   והסכום שבו הוא סכום־יעד (להעלות ל־X), לא תוספת. null = סגור. */
+let raisePicker = null;
 /* משחק רציף: אתה יושב תמיד באותו כיסא, אבל כפתור הדילר עובר כיסא אחד
    בכל יד חדשה, ולכן הפוזיציה שלך משתנה מיד ליד כמו במשחק אמיתי.
    הצ׳יפים והבליינדים ממשיכים מיד ליד עד שמאפסים את המשחק. */
@@ -1418,6 +1452,7 @@ function emptyCardHtml(label) {
 function visibleBoard() { return table.board.slice(0, BOARD_COUNTS[table.street]); }
 
 function dealTableHand() {
+  raisePicker = null;
   if (!tableSession) tableSession = newTableSession();
   if (table) {
     settleCurrentHand(table.showdown ? 'showdown' : 'abandoned');
@@ -2869,6 +2904,50 @@ function aggressiveAmount(rec) {
   }
   return target;
 }
+/* גבולות העלאה חופשית חוקיים: מינימום לפי גודל ההימור/ההעלאה שלפניך,
+   מקסימום הוא כל הערימה שלך. אם הערימה לא עוברת את ההימור הנוכחי
+   אי אפשר להעלות — זו רק קריאת אול־אין, והכפתור מבצע אותה ישירות.
+   אם המינימום החוקי מעל הערימה, אול־אין מתחת למינימום מותר. */
+function raiseBounds() {
+  const heroCommitted = table ? (table.heroCommitted || 0) : 0;
+  const heroStack = tableSession ? tableSession.heroStack : STARTING_STACK;
+  const maxTotal = heroCommitted + heroStack;
+  const currentBet = table ? (table.currentBet || 0) : 0;
+  const canRaise = heroStack > 0 && maxTotal > currentBet;
+  let minTotal;
+  if (currentBet > heroCommitted) {
+    const lastRaiseSize = table.street === 0
+      ? Math.max(BIG_BLIND, currentBet - BIG_BLIND)
+      : Math.max(BIG_BLIND, currentBet);
+    minTotal = currentBet + lastRaiseSize;
+  } else {
+    minTotal = heroCommitted + BIG_BLIND;
+  }
+  if (minTotal > maxTotal) minTotal = maxTotal;
+  return { canRaise, minTotal, maxTotal, currentBet, heroCommitted, heroStack };
+}
+function clampRaiseAmount(amount) {
+  const bounds = raiseBounds();
+  if (!bounds.canRaise) return bounds.maxTotal;
+  const value = Math.round(Number(amount));
+  if (!Number.isFinite(value)) return bounds.minTotal;
+  return Math.max(bounds.minTotal, Math.min(bounds.maxTotal, value));
+}
+/* תצוגה מקדימה חיה של הסכום החופשי: כל פעולה מתחשבת בקופה ובכסף
+   שיש לך וליריבים — כמה מסכנים, כמה נשאר, כמה יריב צריך להוסיף,
+   וסיכוי קיפול נדרש מול משוער לאותו גודל בדיוק. */
+function raisePreviewText(amount) {
+  const bounds = raiseBounds();
+  const total = clampRaiseAmount(amount);
+  const risk = Math.max(0, total - bounds.heroCommitted);
+  const behind = Math.max(0, bounds.heroStack - risk);
+  const pot = Math.max(1, tableSettings.pot || 0);
+  const opponents = activeOpponentStackInfo(total);
+  const opponentCall = opponents.length ? Math.max(...opponents.map((o) => o.callAdditional)) : 0;
+  const assessment = bluffAssessment(total);
+  const allIn = total >= bounds.maxTotal && bounds.heroStack > 0;
+  return `${allIn ? 'אול־אין · ' : ''}מסכן עוד ${risk} (${Math.round(risk / pot * 100)}% מהקופה ${tableSettings.pot} · ${bounds.heroStack ? Math.round(risk / bounds.heroStack * 100) : 0}% מהערימה שלך) · נשאר לך ${behind} · יריב צריך להוסיף עד ${opponentCall} · צריך קיפול כ־${Math.round(assessment.neededFoldEquity * 100)}% · משוער כ־${Math.round(assessment.estimatedFoldEquity * 100)}%`;
+}
 function runoutAllIn() {
   /* אול־אין סוגר את ההחלטות: פותחים את כל הקלפים עד הצגה,
      בלי הימורים נוספים מול ערימה ריקה ובלי "הימר 0". */
@@ -2884,7 +2963,7 @@ function runoutAllIn() {
   announce(table.feedback);
   render();
 }
-function advanceTable(chosenAction) {
+function advanceTable(chosenAction, chosenRaiseAmount = null) {
   if (!table || table.folded || table.showdown) return;
   /* הגנה מפני פעולה לא חוקית במצב: צ׳ק מול הימור הוא קריאה,
      וצ׳ק לפני הפלופ שלא מהבליינד הגדול הוא קיפול. */
@@ -2894,13 +2973,15 @@ function advanceTable(chosenAction) {
   const streetName = STREET_NAMES[table.street];
   const boardText = visibleBoard().map(cardLabel).join(' ') || 'בלי קלפים משותפים';
   /* משוב מדויק גם בגודל: אותה פעולה בסכום אחר היא לא "כמו ההמלצה". */
+  const adviceWasHidden = !tableSettings.showAdvice;
+  raisePicker = null;
   const chosenAmount = chosenAction === 'call' ? Math.min(tableSettings.bet, tableSession.heroStack)
-    : chosenAction === 'raise' ? aggressiveAmount(rec) : 0;
+    : chosenAction === 'raise' ? clampRaiseAmount(chosenRaiseAmount ?? aggressiveAmount(rec)) : 0;
   const recommendedAmount = ['call', 'raise'].includes(rec.action) ? rec.sizing : 0;
   const sameFamily = actionFamily(chosenAction) === actionFamily(rec.action);
   const matched = chosenAction === rec.action && chosenAmount === recommendedAmount;
   table.history.push({
-    streetName, boardText, chosenAction, recommended: rec.title, matched,
+    streetName, boardText, chosenAction, chosenAmount, recommendedAmount, recommended: rec.title, matched,
     situation: `${table.scenario.label} · ${table.actionContext.label}`,
     bluff: rec.bluff ? rec.bluff.label : '',
     opponentBluff: rec.opponentBluff && rec.opponentBluff.kind !== 'none' ? rec.opponentBluff.shortLabel : '',
@@ -2913,6 +2994,8 @@ function advanceTable(chosenAction) {
     : sameFamily
       ? `בחרת אותה פעולה כמו ההמלצה ב${streetName}, אבל בסכום אחר: בחרת ${chosenAmount}, ההמלצה הייתה ${recommendedAmount} (${rec.title}). ${rec.frame.short}.`
       : `בחרת אחרת מההמלצה ב${streetName}. ההמלצה הייתה: ${rec.title}. ${rec.frame.short}. ${rec.bluff.reason}`;
+  /* המלצה מוסתרת נחשפת רק אחרי הלחיצה/אישור, במשוב — לא לפני הבחירה. */
+  if (adviceWasHidden) table.feedback = `ההמלצה נחשפה אחרי הלחיצה. ${table.feedback}`;
 
   if (chosenAction === 'fold') {
     table.folded = true;
@@ -2947,7 +3030,7 @@ function advanceTable(chosenAction) {
     }
   }
   if (chosenAction === 'raise') {
-    const raiseTo = aggressiveAmount(rec);
+    const raiseTo = chosenAmount;
     const previousCurrentBet = table.currentBet || 0;
     const heroPaid = takeFromStack(0, Math.max(0, raiseTo - (table.heroCommitted || 0)));
     tableSettings.pot += heroPaid;
@@ -3076,6 +3159,7 @@ function continueAsSpectator(toEnd = false) {
   render();
 }
 function revealNextStreet() {
+  raisePicker = null;
   if (!table || table.showdown) return;
   if (table.folded) { continueAsSpectator(false); return; }
   /* גם פתיחה בלי החלטה נרשמת ביומן עם ההמלצה של הרחוב שדולג,
@@ -3120,7 +3204,13 @@ function renderTable() {
   const passiveLabel = tableSettings.bet > 0 ? (tableSettings.bet >= tableSession.heroStack ? 'השוואה אול־אין' : 'השוואה') : 'צ׳ק';
   const passiveAmount = tableSettings.bet > 0 ? Math.min(tableSettings.bet, tableSession.heroStack) : '';
   const passiveAction = tableSettings.bet > 0 ? 'call' : 'check';
-  const aggressiveLabel = aggressiveAmount(rec) >= (table.heroCommitted || 0) + tableSession.heroStack && tableSession.heroStack > 0 ? 'אול־אין' : tableSettings.bet > 0 ? 'העלאה' : 'הימור';
+  const bounds = raiseBounds();
+  const aggressiveDefault = clampRaiseAmount(aggressiveAmount(rec));
+  /* לחיצה על העלאה/הימור לא מבצעת מיד: היא פותחת בחירת סכום חופשית
+     עם ההמלצה בתוכה, ורק אישור מבצע. בלי יכולת להעלות (ערימה לא
+     עוברת את ההימור) הכפתור הוא קריאת אול־אין ישירה. */
+  const aggressiveLabel = !bounds.canRaise ? 'אול־אין'
+    : (table.street === 0 || tableSettings.bet > 0) ? 'העלאה חופשית' : 'הימור חופשי';
   const adviceText = !tableSettings.showAdvice
     ? `ההמלצה מוסתרת. המצב הוא: ${table.scenario.label}. ${table.actionContext.label}. בחר פעולה בעצמך.`
     : spectating
@@ -3167,7 +3257,34 @@ function renderTable() {
       <button type="button" data-toggle-advice>${tableSettings.showAdvice ? 'הסתר המלצה' : 'הצג המלצה'}</button>
       <button type="button" class="narrate" data-narrate="${esc(adviceText)}" aria-label="קריינות ההמלצה">🔊 המלצה</button>
     </div>`;
-  const secondaryActions = !decisionOver ? `<div class="secondary-actions">
+  const pickerOpen = Boolean(raisePicker && !decisionOver && bounds.canRaise);
+  const pickerAmount = pickerOpen ? clampRaiseAmount(raisePicker.amount) : aggressiveDefault;
+  const pickerVerb = (table.street === 0 || tableSettings.bet > 0) ? 'העלאה' : 'הימור';
+  const pickerPresets = pickerOpen ? [
+    { label: 'מינימום', amount: bounds.minTotal },
+    { label: '½ קופה', amount: clampRaiseAmount(bounds.heroCommitted + Math.round(tableSettings.pot / 2)) },
+    { label: 'קופה', amount: clampRaiseAmount(bounds.heroCommitted + tableSettings.pot) },
+    ...(tableSettings.showAdvice && rec.action === 'raise'
+      ? [{ label: '★ המלצה', amount: clampRaiseAmount(rec.sizing) }] : []),
+    { label: 'אול־אין', amount: bounds.maxTotal }
+  ] : [];
+  const raisePickerHtml = pickerOpen ? `<div class="raise-picker" role="group" aria-label="בחירת סכום ${pickerVerb} חופשית">
+              <p class="raise-picker-rec">${tableSettings.showAdvice
+                ? `המלצת חבובה אחרי הלחיצה: <strong>${esc(rec.title)}</strong>${rec.action !== 'raise' ? ' — שים לב, זו לא המלצת העלאה' : ''}`
+                : 'ההמלצה מוסתרת — היא תיחשף במשוב מיד אחרי אישור הפעולה.'}</p>
+              <div class="raise-presets">${pickerPresets.map((preset) => `<button type="button" data-raise-preset="${preset.amount}" aria-pressed="${preset.amount === pickerAmount}">${preset.label} ${preset.amount}</button>`).join('')}</div>
+              <div class="raise-slider-row">
+                <label for="raise-amount-input">ל־</label>
+                <input id="raise-amount-input" type="number" inputmode="numeric" min="${bounds.minTotal}" max="${bounds.maxTotal}" step="1" value="${pickerAmount}" aria-label="סכום ${pickerVerb} חופשי, בין ${bounds.minTotal} ל־${bounds.maxTotal}">
+                <input id="raise-amount-range" type="range" min="${bounds.minTotal}" max="${bounds.maxTotal}" step="1" value="${pickerAmount}" aria-label="מחוון סכום ${pickerVerb}">
+              </div>
+              <p id="raise-preview" class="raise-preview" aria-live="polite">${esc(raisePreviewText(pickerAmount))}</p>
+              <div class="raise-picker-actions">
+                <button type="button" data-raise-cancel>ביטול</button>
+                <button type="button" class="raise-confirm" data-raise-confirm>אשר ${pickerVerb} ל־<span id="raise-confirm-amount">${pickerAmount}</span></button>
+              </div>
+            </div>` : '';
+  const secondaryActions = !decisionOver && !pickerOpen ? `<div class="secondary-actions">
               <button type="button" data-reveal-next>${nextLabel} בלי החלטה</button>
               <button type="button" data-deal-hand>יד חדשה · הדילר זז</button>
             </div>` : '';
@@ -3219,13 +3336,14 @@ function renderTable() {
           ${(!result && table.feedback) ? `<div class="game-status" aria-live="polite"><span>${esc(table.feedback)}</span></div>` : ''}
 
           <div class="action-dock" aria-label="כפתורי המשחק על השולחן">
-          <div class="primary-actions">
+          ${raisePickerHtml}
+          <div class="primary-actions"${pickerOpen ? ' hidden' : ''}>
             ${!decisionOver ? `
               <button type="button" class="game-action fold-action${recommendedClass('fold')}" data-table-action="fold" aria-label="קיפול">${recommendedMark('fold')}<span class="action-label">קיפול</span></button>
               ${tableSettings.bet > 0 || canCheck
                 ? `<button type="button" class="game-action call-action${recommendedClass(passiveAction)}" data-table-action="${passiveAction}" aria-label="${passiveLabel}${passiveAmount ? ` ${passiveAmount}` : ''}">${recommendedMark(passiveAction)}<span class="action-label">${passiveLabel}</span>${passiveAmount ? `<span class="action-amount">${passiveAmount}</span>` : ''}</button>`
                 : '<span class="action-placeholder" aria-hidden="true"></span>'}
-              <button type="button" class="game-action raise-action${recommendedClass('raise')}" data-table-action="raise" aria-label="${aggressiveLabel} ל־${aggressiveAmount(rec)}">${recommendedMark('raise')}<span class="action-label">${aggressiveLabel} ל־</span><span class="action-amount">${aggressiveAmount(rec)}</span></button>`
+              <button type="button" class="game-action raise-action${recommendedClass('raise')}" data-table-action="raise" aria-label="${bounds.canRaise ? `פתח בחירת סכום ${aggressiveLabel}, ברירת מחדל ${aggressiveDefault}` : `אול־אין ל־${aggressiveDefault}`}">${recommendedMark('raise')}<span class="action-label">${aggressiveLabel}${bounds.canRaise ? '' : ' ל־'}</span><span class="action-amount">${aggressiveDefault}</span></button>`
               : spectating ? `
               <button type="button" id="spectator-next-btn" class="game-action call-action">המשך כצופה: ${nextLabel}</button>
               ${table.street < 3 ? '<button type="button" id="spectator-end-btn" class="game-action raise-action">עד הסוף</button>' : '<span class="action-placeholder" aria-hidden="true"></span>'}
@@ -3255,7 +3373,7 @@ function renderTable() {
           const actionLabel = { fold: 'קיפול', check: 'צ׳ק', call: 'קריאה', raise: 'הימור או העלאה', spectator: 'צפייה אחרי קיפול', skip: 'פתיחה בלי החלטה' }[h.chosenAction] || h.chosenAction;
           const verdict = h.matched === null || h.matched === undefined ? '' : h.matched ? ' ✓' : ' — שונה מההמלצה';
           const recommendationLabel = h.chosenAction === 'spectator' ? 'ההמלצה ההיפותטית אילו נשארת' : 'ההמלצה הייתה';
-          return `<li><strong>${esc(h.streetName)}</strong> (${esc(h.boardText)})${h.situation ? ` · ${esc(h.situation)}` : ''}: ${esc(actionLabel)}, ${recommendationLabel}: ${esc(h.recommended)}${h.bluff ? ` · ${esc(h.bluff)}` : ''}${h.opponentBluff ? ` · ${esc(h.opponentBluff)}` : ''}${h.frame ? `<br><span class="muted">${esc(h.frame)}</span>` : ''}${verdict}${h.explanation ? `<br><span class="muted">הסבר: ${esc(h.explanation)}</span>` : ''}</li>`;
+          return `<li><strong>${esc(h.streetName)}</strong> (${esc(h.boardText)})${h.situation ? ` · ${esc(h.situation)}` : ''}: ${esc(actionLabel)}${h.chosenAmount ? ` ל־${h.chosenAmount}` : ''}, ${recommendationLabel}: ${esc(h.recommended)}${h.bluff ? ` · ${esc(h.bluff)}` : ''}${h.opponentBluff ? ` · ${esc(h.opponentBluff)}` : ''}${h.frame ? `<br><span class="muted">${esc(h.frame)}</span>` : ''}${verdict}${h.explanation ? `<br><span class="muted">הסבר: ${esc(h.explanation)}</span>` : ''}</li>`;
         }).join('')}</ol>` : ''}
       </div>
     </details>
@@ -3293,7 +3411,59 @@ function bindTable() {
     render(); keepGameInView();
   }));
   document.querySelectorAll('[data-table-action]').forEach((button) => {
-    button.addEventListener('click', () => { advanceTable(button.dataset.tableAction); keepGameInView(); });
+    button.addEventListener('click', () => {
+      /* העלאה/הימור: הלחיצה פותחת בחירת סכום חופשית עם ההמלצה
+         בתוכה; רק אישור מבצע את הסכום שנבחר. בלי יכולת להעלות
+         מעל ההימור זו קריאת אול־אין ומבוצעת ישירות. */
+      if (button.dataset.tableAction === 'raise' && raiseBounds().canRaise) {
+        raisePicker = { amount: clampRaiseAmount(aggressiveAmount(tableRecommendation())) };
+        render(); keepGameInView();
+        const range = document.getElementById('raise-amount-range');
+        if (range) range.focus({ preventScroll: true });
+        return;
+      }
+      advanceTable(button.dataset.tableAction); keepGameInView();
+    });
+  });
+  /* פאנל סכום חופשי: מחוון/הקלדה/פריסטים מעדכנים תצוגה מקדימה חיה
+     בלי רינדור מחדש, כדי לא לאבד מוקד באמצע גרירה או הקלדה. */
+  const syncRaisePicker = (amount, source) => {
+    if (!raisePicker) return;
+    raisePicker.amount = clampRaiseAmount(amount);
+    const input = document.getElementById('raise-amount-input');
+    const range = document.getElementById('raise-amount-range');
+    const preview = document.getElementById('raise-preview');
+    const confirmAmount = document.getElementById('raise-confirm-amount');
+    if (input && source !== input) input.value = raisePicker.amount;
+    if (range && source !== range) range.value = raisePicker.amount;
+    if (preview) preview.textContent = raisePreviewText(raisePicker.amount);
+    if (confirmAmount) confirmAmount.textContent = raisePicker.amount;
+    document.querySelectorAll('[data-raise-preset]').forEach((preset) => {
+      preset.setAttribute('aria-pressed', String(Number(preset.dataset.raisePreset) === raisePicker.amount));
+    });
+  };
+  document.querySelectorAll('[data-raise-preset]').forEach((preset) => {
+    preset.addEventListener('click', () => syncRaisePicker(Number(preset.dataset.raisePreset), preset));
+  });
+  const raiseRange = document.getElementById('raise-amount-range');
+  if (raiseRange) raiseRange.addEventListener('input', () => syncRaisePicker(Number(raiseRange.value), raiseRange));
+  const raiseInput = document.getElementById('raise-amount-input');
+  if (raiseInput) {
+    raiseInput.addEventListener('input', () => {
+      if (raiseInput.value !== '') syncRaisePicker(Number(raiseInput.value), raiseInput);
+    });
+    raiseInput.addEventListener('change', () => {
+      syncRaisePicker(Number(raiseInput.value), null);
+    });
+  }
+  const raiseCancel = document.querySelector('[data-raise-cancel]');
+  if (raiseCancel) raiseCancel.addEventListener('click', () => {
+    raisePicker = null; render(); keepGameInView();
+  });
+  const raiseConfirm = document.querySelector('[data-raise-confirm]');
+  if (raiseConfirm) raiseConfirm.addEventListener('click', () => {
+    const amount = raisePicker ? clampRaiseAmount(raisePicker.amount) : null;
+    advanceTable('raise', amount); keepGameInView();
   });
 }
 
