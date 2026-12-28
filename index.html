@@ -604,6 +604,79 @@ body.table-view main{flex:1;min-height:0;width:100%;padding:.35rem}
   .poker-table .table-advice .decision-frame{font-size:.76rem;-webkit-line-clamp:2}
 }
 
+/* v0.14.1 — תוצאה לא מכסה לוח, קלף לא כהה, בלי חיתוכים, חלוקה גלויה.
+   באנר הזוכה הצף הוסר מהרינדור; התוצאה חיה ברצועה שבזרימת השולחן,
+   כך שהלוח וקלפי היריבים נשארים גלויים לאורך, לרוחב ובמחשב. */
+.winner-banner{display:none}
+.result-distribution{flex-basis:100%;margin:.12rem 0 0;padding:.28rem .55rem;background:#fff;border:1px solid #f59e0b;border-radius:.7rem;color:#451a03;font-weight:900;line-height:1.4;overflow-wrap:break-word}
+.poker-table .table-advice.result-rail{border-width:3px}
+
+/* קלפים תמיד קריאים: פנים לבנים עם צבע מפורש (לא יורש לבן/כהה מהלבד),
+   גב קלף מובחן, ויד מקופלת של הלומד לא מוחשכת עד אי־קריאות. */
+.playing-card{background:#fff;color:#111827}
+.playing-card>span{color:inherit}
+.playing-card.red{color:#b91c1c}
+.playing-card.black{color:#111827}
+.playing-card.back{background:repeating-linear-gradient(45deg,#991b1b,#991b1b 6px,#7f1d1d 6px,#7f1d1d 12px);color:#fff;border-color:#fecaca}
+.folded-hero .playing-card{opacity:.82;filter:none;transform:none;outline:2px dashed rgba(255,255,255,.65);outline-offset:1px}
+.seat.folded-seat .seat-label{background:rgba(0,0,0,.55);color:#e5e7eb}
+.seat.folded-seat .seat-label small{color:#d1d5db}
+.winner-seat .playing-card{background:#fff}
+
+/* בלי חיתוך שקט: תוויות ותגים נשברים לשורה נוספת במקום nowrap/ellipsis,
+   וטקסט ארוך בהמלצה/תוצאה מקבל עד שלוש שורות עם שלוש נקודות גלויות. */
+.seat-label,.seat-label small{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:break-word}
+.seat-label small{line-height:1.3}
+.scenario-badge,.street-badge{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:break-word;max-width:100%}
+.game-topbar{white-space:normal;flex-wrap:wrap;overflow:visible}
+.game-topbar>*{min-width:0;overflow-wrap:break-word}
+.bluff-chip,.opponent-bluff-chip{white-space:normal;text-align:center;overflow-wrap:break-word}
+.poker-table .table-advice h2{-webkit-line-clamp:3;text-overflow:ellipsis}
+.poker-table .table-advice .advice-meta{-webkit-line-clamp:3;text-overflow:ellipsis}
+.poker-table .table-advice .advice-main-reason{-webkit-line-clamp:3;text-overflow:ellipsis}
+.poker-table .table-advice .decision-frame{-webkit-line-clamp:3;text-overflow:ellipsis}
+.poker-table .game-status span{overflow-wrap:break-word}
+body.table-view .brand strong{white-space:normal;max-width:none;overflow:visible;text-overflow:clip}
+.opponent-row{min-width:0}
+.opponent-row>.seat{min-width:0}
+.card-row{min-width:0;max-width:100%}
+.playing-card{flex:none}
+
+/* לאורך עם חמישה יריבים: כל כיסא מקבל עמודה שווה בלי מינימום שדוחף
+   את השורה מחוץ למסך, והקלפים מתכווצים לפי רוחב המכשיר. */
+@media (orientation:portrait) and (max-width:760px){
+  .opponent-row{grid-template-columns:repeat(auto-fit,minmax(0,1fr))}
+  .opponent-row.opponents-1{grid-template-columns:minmax(0,1fr)}
+  .opponent-row.opponents-2{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .opponent-row.opponents-3{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .opponent-row.opponents-4{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .opponent-row.opponents-5{grid-template-columns:repeat(5,minmax(0,1fr))}
+  .seat .playing-card{width:clamp(23px,7.6vw,32px);height:clamp(33px,10.8vw,46px)}
+  .board-cards .playing-card{width:clamp(38px,11.5vw,48px);height:clamp(54px,16.4vw,68px)}
+  .result-distribution{font-size:.86rem}
+}
+@media (orientation:portrait) and (max-width:760px) and (max-height:760px){
+  .poker-table .table-advice .advice-main-reason{-webkit-line-clamp:2}
+  .poker-table .table-advice .decision-frame{-webkit-line-clamp:2}
+}
+
+/* לרוחב צר (למשל 640×360): עמודות בלי מינימום קבוע שמצטבר מעבר לרוחב,
+   כיסא בעמודה (תווית מעל קלפים) במקום שורה רחבה מהתא, ותוצאה בצד. */
+@media (orientation:landscape) and (max-height:540px){
+  .game-screen .poker-table{grid-template-columns:minmax(0,.92fr) minmax(0,1.45fr) minmax(0,.95fr)}
+  .opponent-row>.seat{flex-direction:column;gap:.14rem}
+  .seat-label{max-width:100%;width:100%}
+  .seat .card-row{gap:.22rem}
+  .board-cards .playing-card{width:clamp(34px,6.2vw,40px);height:clamp(48px,8.8vw,57px)}
+  .hero-seat .playing-card{width:clamp(34px,6vw,39px);height:clamp(48px,8.6vw,56px)}
+  .table-advice .result-distribution{flex-basis:auto;font-size:.84rem}
+  .poker-table .table-advice .advice-main-reason{-webkit-line-clamp:3}
+}
+@media (orientation:landscape) and (max-width:700px) and (max-height:540px){
+  .game-screen .poker-table{grid-template-columns:minmax(0,.9fr) minmax(0,1.35fr) minmax(0,.95fr)}
+  .seat-label{max-width:100%}
+}
+
 </style>
 </head>
 <body class="age-locked">
@@ -612,7 +685,7 @@ body.table-view main{flex:1;min-height:0;width:100%;padding:.35rem}
       <span class="brand-mark" aria-hidden="true">♠</span>
       <div>
         <strong>פוקר עם חבובה</strong>
-        <small>משחק לימודי · גרסה v0.14.0 · <span class="age-badge">18+</span> · בלי כסף אמיתי</small>
+        <small>משחק לימודי · גרסה v0.14.1 · <span class="age-badge">18+</span> · בלי כסף אמיתי</small>
       </div>
     </div>
     <nav class="tabs" aria-label="ניווט ראשי">
@@ -1015,9 +1088,21 @@ function settleCurrentHand(reason = 'showdown') {
   }
   const share = Math.floor(tableSettings.pot / winners.length);
   let remainder = tableSettings.pot - share * winners.length;
-  winners.forEach((seat) => { addToStack(seat, share + (remainder > 0 ? 1 : 0)); if (remainder > 0) remainder -= 1; });
+  /* חלוקה מדויקת וגלויה: כל זוכה והסכום שקיבל, כולל צ׳יפ עודף
+     כשקופה אי־זוגית מתחלקת. הסכומים מסתכמים בדיוק לקופה. */
+  table.settlementShares = winners.map((seat) => {
+    const amount = share + (remainder > 0 ? 1 : 0);
+    if (remainder > 0) remainder -= 1;
+    addToStack(seat, amount);
+    return { seat, amount };
+  });
   table.settled = true;
-  table.settlementText = `${resultText}: ${tableSettings.pot} צ׳יפים.`;
+  const distribution = table.settlementShares
+    .map(({ seat, amount }) => `${seatName(seat)} ${amount}`)
+    .join(' · ');
+  table.settlementText = winners.length > 1
+    ? `${resultText}: קופה ${tableSettings.pot} צ׳יפים, חולקה — ${distribution}.`
+    : `${resultText}: ${tableSettings.pot} צ׳יפים.`;
   tableSession.completedHands += 1;
   tableSession.sequence.unshift({
     handNumber: tableSession.handNumber,
@@ -1231,6 +1316,7 @@ function dealTableHand() {
     revealedAll: false,
     settled: false,
     settlementText: '',
+    settlementShares: [],
     endedByFold: false,
     foldWinText: '',
     scenario: drawTableScenario(),
@@ -2307,10 +2393,17 @@ function renderTable() {
   const winnerSeatClass = (seat) => result && result.winners.includes(seat) ? ' winner-seat' : '';
   const winnerBadge = (seat) => result && result.winners.includes(seat) ? '<span class="winner-badge">זוכה</span>' : '';
 
-  const adviceRail = result ? `<aside class="advice-rail table-advice result-rail" aria-live="polite">
-      <p class="rail-kicker">סוף היד</p>
+  /* התוצאה מוצגת רק ברצועה שבתוך זרימת השולחן (בצד הלוח לרוחב,
+     מתחתיו לאורך) — בלי באנר צף שמכסה את הקלפים המשותפים.
+     חלוקת הקופה מפורטת לזוכה־זוכה, גם בתיקו עם צ׳יפ עודף. */
+  const distributionText = table.settlementShares && table.settlementShares.length
+    ? table.settlementShares.map(({ seat, amount }) => `${seatName(seat)} קיבל ${amount}`).join(' · ')
+    : '';
+  const adviceRail = result ? `<aside class="advice-rail table-advice result-rail" aria-live="polite" role="status">
+      <p class="rail-kicker">♠ סוף היד</p>
       <h2>${esc(result.winnerTitle)}</h2>
       <p class="advice-meta">${esc(result.winnerCategory)} · קופה ${tableSettings.pot} · הערימה שלך ${tableSession.heroStack}</p>
+      ${distributionText ? `<p class="result-distribution">חלוקת הקופה: ${esc(distributionText)}</p>` : ''}
       <p class="advice-main-reason" title="${esc(result.text)}">${esc(result.text)}</p>
     </aside>`
     : !tableSettings.showAdvice ? `<aside class="advice-rail table-advice advice-hidden" aria-live="polite">
@@ -2354,11 +2447,19 @@ function renderTable() {
         <div class="poker-table" aria-label="שולחן פוקר">
           ${tableToolbar}
           <div class="opponent-row opponents-${tableSettings.opponents}">
-            ${table.opponents.slice(0, tableSettings.opponents).map((hand, i) => `<div class="seat${tableSession.dealerSeat === i + 1 ? ' dealer-seat' : ''}${winnerSeatClass(i + 1)}">
-              <span class="seat-label">יריב ${i + 1}<small>${tableSession.opponentStacks[i]}${seatBadges(i + 1).length ? ` · ${seatBadges(i + 1).join(' · ')}` : ''}</small></span>
-              ${winnerBadge(i + 1)}
-              <div class="card-row">${hand.map((card) => cardHtml(card, !(table.showdown || table.revealedAll))).join('')}</div>
-            </div>`).join('')}
+            ${table.opponents.slice(0, tableSettings.opponents).map((hand, i) => {
+              const seat = i + 1;
+              const inHand = activeOpponentSeats().includes(seat);
+              /* בהצגת קלפים נחשפים רק מי שנשאר ביד, בלבן קריא.
+                 מי שקיפל נשאר עם גב קלף וסימון "קיפל" — לא קלף כהה
+                 לא מוסבר ולא חשיפת יד מקופלת כמו במשחק אמיתי. */
+              const revealed = table.showdown && inHand;
+              return `<div class="seat${tableSession.dealerSeat === seat ? ' dealer-seat' : ''}${winnerSeatClass(seat)}${inHand ? '' : ' folded-seat'}">
+              <span class="seat-label">יריב ${seat}<small>${tableSession.opponentStacks[i]}${seatBadges(seat).length ? ` · ${seatBadges(seat).join(' · ')}` : ''}${inHand ? '' : ' · קיפל'}</small></span>
+              ${winnerBadge(seat)}
+              <div class="card-row">${hand.map((card) => cardHtml(card, !revealed)).join('')}</div>
+            </div>`;
+            }).join('')}
           </div>
           <div class="board-area">
             <div class="scenario-badge" aria-label="מצב המשחק ביד הזו"><strong>מצב:</strong> ${esc(table.scenario.label)} · ${esc(table.actionContext.label)}</div>
@@ -2367,11 +2468,6 @@ function renderTable() {
               ${Array.from({ length: 5 }, (_, i) => board[i] ? cardHtml(board[i]) : emptyCardHtml(i < 3 ? 'פלופ טרם נפתח' : i === 3 ? 'טרן טרם נפתח' : 'ריבר טרם נפתח')).join('')}
             </div>
           </div>
-          ${result ? `<div class="winner-banner" role="status" aria-live="polite">
-            <span class="winner-trophy" aria-hidden="true">♠</span>
-            <strong>${esc(result.winnerTitle)}</strong>
-            <span>${esc(result.winnerCategory)} · קופה ${tableSettings.pot} צ׳יפים</span>
-          </div>` : ''}
           ${adviceRail}
           <div class="hero-seat${table.folded ? ' folded-hero' : ''}${tableSession.dealerSeat === 0 ? ' dealer-seat' : ''}${winnerSeatClass(0)}">
             <span class="seat-label">אתה · ${POSITION_LABELS[tableSettings.position]}<small>${tableSession.heroStack}${seatBadges(0).length ? ` · ${seatBadges(0).join(' · ')}` : ''}${table.folded ? ' · קיפלת' : ''}</small></span>
