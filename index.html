@@ -562,6 +562,21 @@ body.table-view main{flex:1;min-height:0;width:100%;padding:.35rem}
   .poker-table .table-advice .advice-main-reason{-webkit-line-clamp:1}
 }
 
+/* v0.12.0 — סכום כפתור לא נחתך: תווית קצרה וסכום בשורה משלו,
+   בלי גלישה ובלי חיתוך, לאורך ולרוחב. תג ההמלצה קצר כדי לפנות מקום. */
+.primary-actions{align-items:stretch}
+.game-action{height:auto;overflow:visible}
+.game-action .action-label{display:block;max-width:100%;line-height:1.15;overflow-wrap:break-word}
+.game-action .action-amount{display:block;white-space:nowrap;line-height:1.1;font-size:1.12em;font-weight:950}
+.recommended-mark{white-space:nowrap;font-size:.72rem;padding:.06rem .42rem}
+@media (max-width:760px){
+  .game-action{font-size:.98rem;padding:.42rem .22rem;gap:.1rem}
+  .game-action .action-amount{font-size:1.08em}
+}
+@media (orientation:landscape) and (max-height:540px){
+  .game-action{padding:.36rem .3rem}
+}
+
 </style>
 </head>
 <body class="age-locked">
@@ -570,7 +585,7 @@ body.table-view main{flex:1;min-height:0;width:100%;padding:.35rem}
       <span class="brand-mark" aria-hidden="true">♠</span>
       <div>
         <strong>פוקר עם חבובה</strong>
-        <small>משחק לימודי · גרסה v0.11.0 · <span class="age-badge">18+</span> · בלי כסף אמיתי</small>
+        <small>משחק לימודי · גרסה v0.12.0 · <span class="age-badge">18+</span> · בלי כסף אמיתי</small>
       </div>
     </div>
     <nav class="tabs" aria-label="ניווט ראשי">
@@ -1142,10 +1157,10 @@ function makeDeck() {
   for (const suit of SUITS) for (let rank = 2; rank <= 14; rank += 1) deck.push({ rank, suit });
   return deck;
 }
-function shuffled(cards) {
+function shuffled(cards, rng = Math.random) {
   const a = [...cards];
   for (let i = a.length - 1; i > 0; i -= 1) {
-    const j = Math.floor(Math.random() * (i + 1));
+    const j = Math.floor(rng() * (i + 1));
     [a[i], a[j]] = [a[j], a[i]];
   }
   return a;
@@ -1366,10 +1381,22 @@ function simulateEquity() {
   const knownIds = new Set([...table.hero, ...board].map(cardLabel));
   const unknown = makeDeck().filter((c) => !knownIds.has(cardLabel(c)));
   const opponents = activeOpponentSeats().length;
-  const iterations = opponents >= 4 ? 550 : 900;
+  const iterations = opponents >= 4 ? 900 : 1600;
+  /* הדמיה עם זרע קבוע לפי הקלפים: אותו מצב נותן אותה המלצה בכל
+     רענון, במקום להתהפך בין קריאה לקיפול בגלל רעש אקראי. */
+  let seed = 2166136261;
+  for (const card of [...table.hero, ...board]) seed = Math.imul(seed ^ (card.rank * 4 + SUITS.indexOf(card.suit)), 16777619);
+  seed = Math.imul(seed ^ opponents, 16777619) >>> 0;
+  const rng = () => {
+    seed = (seed + 0x6D2B79F5) >>> 0;
+    let t = seed;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
   let points = 0;
   for (let n = 0; n < iterations; n += 1) {
-    const sample = shuffled(unknown);
+    const sample = shuffled(unknown, rng);
     const fullBoard = [...board, ...sample.slice(opponents * 2, opponents * 2 + (5 - board.length))];
     const heroScore = bestHand([...table.hero, ...fullBoard]);
     let bestOpponent = null;
@@ -1390,9 +1417,11 @@ function simulateEquity() {
   return points / iterations;
 }
 function analyzeTable() {
+  const board = visibleBoard();
   return {
     equity: simulateEquity(),
     handLabel: madeHandLabel(),
+    category: board.length ? bestHand([...table.hero, ...board])[0] : 0,
     draw: drawInfo(),
     texture: boardTexture(),
     preflopScore: preflopScore(table.hero)
@@ -1475,7 +1504,12 @@ function tableRecommendation() {
     : table.scenario.id === 'aggressive' ? 0.09
     : table.scenario.id === 'limped-calling-station' ? 0.04
     : 0.05;
-  const effectiveEquity = Math.max(0, a.equity - rangeDiscount - (opponents >= 3 && bet > 0 ? 0.03 : 0));
+  /* בלי זוג מול הימור, הסיכוי מול יד אקראית מנופח: מי שהימר מחזיק
+     לרוב לפחות זוג. AQ שהחמיץ פלופ הוא לא קריאה נוחה מול הימור
+     תוקפני רק כי אס־גבוה מנצח יד אקראית. משיכה חזקה מקבלת הנחה קטנה. */
+  const noPairDiscount = table.street > 0 && bet > 0 && a.category === 0
+    ? (a.draw.outs >= 8 ? 0.04 : 0.16) : 0;
+  const effectiveEquity = Math.max(0, a.equity - rangeDiscount - noPairDiscount - (opponents >= 3 && bet > 0 ? 0.03 : 0));
   const late = ['button', 'cutoff'].includes(position);
   const reasons = [];
   let action;
@@ -1488,7 +1522,12 @@ function tableRecommendation() {
 
   if (table.street === 0) {
     const score = a.preflopScore;
-    const openThreshold = position === 'early' ? 66 : position === 'middle' ? 58 : late ? 46 : 52;
+    /* ספי פתיחה לפי מיקום יחסית לדילר: מהכפתור פותחים הרבה יותר
+       מאשר ממיקום מוקדם. הספים הקודמים היו צרים מדי לשולחן של
+       3-6 שחקנים, ולכן כמעט כל יד ראשונה הסתיימה בקיפול או צ'ק
+       והלומד כמעט לא ראה השוואה, העלאה או בלוף. */
+    const openThreshold = { early: 54, middle: 50, cutoff: 45, button: 40, smallBlind: 46, bigBlind: 48 }[position] ?? 50;
+    const defendThreshold = openThreshold - 6;
     reasons.push(`חוזק היד לפני הפלופ: ${score}/100, מה${POSITION_LABELS[position]}.`);
     reasons.push(`סיכוי משוער מול ${opponents} ${opponents === 1 ? 'יריב אקראי' : 'יריבים אקראיים'}: כ־${Math.round(a.equity * 100)}%.`);
     const facingRaise = context.kind === 'raised';
@@ -1519,7 +1558,7 @@ function tableRecommendation() {
         `כן לבלף כאן: כולם קיפלו עד אליך, נשארו רק הבליינדים, והם במצב הזה מקפלים הרבה. צריך בערך ${Math.round(stealAssessment.neededFoldEquity * 100)}% קיפולים, וההערכה היא כ־${Math.round(stealAssessment.estimatedFoldEquity * 100)}%.`,
         stealAssessment);
       reasons.push(bluff.reason);
-    } else if (context.kind === 'limped' && late && score >= 42 &&
+    } else if (context.kind === 'limped' && late && score >= 38 &&
       bluffAssessment(roundChips(Math.max(12, pot * 0.9))).goodSpot) {
       action = 'raise'; sizing = roundChips(Math.max(12, pot * 0.9));
       title = `ללחוץ על הלימפרים בהעלאה לכ־${sizing}`; confidence = 'נמוכה־בינונית';
@@ -1537,7 +1576,7 @@ function tableRecommendation() {
       title = `להעלות בחזרה לכ־${sizing}`; confidence = 'בינונית';
       bluff = bluffVerdict('value', 'היד חזקה מספיק להעלות בחזרה מהמיקום הזה, לא רק להשוות ולתת ליריב להוביל את היד.', assessment);
       reasons.push(bluff.reason);
-    } else if (facingRaise && score >= openThreshold && effectiveEquity >= required + 0.05) {
+    } else if (facingRaise && score >= defendThreshold && effectiveEquity >= required + (late ? 0.02 : 0.05)) {
       action = 'call'; sizing = bet; title = `לקרוא ${bet}`; confidence = 'בינונית';
       bluff = bluffVerdict('no', 'לא לבלף מול העלאה עם יד שיכולה לקרוא בנוחות; שומרים את הבלוף למצב עם יותר קיפולים.', assessment);
       reasons.push(`אחרי הפחתת טווח המעלה, הסיכוי המותאם כ־${Math.round(effectiveEquity * 100)}% עדיין גבוה מהמחיר במרווח מספיק כדי לקרוא ולא להעלות.`);
@@ -1550,7 +1589,8 @@ function tableRecommendation() {
           : 'לא צריך לבלף כאן: הצ׳ק נותן פלופ בחינם, והיד חלשה מדי ללחץ.',
         assessment);
       reasons.push(bluff.reason);
-    } else if (context.kind === 'limped' && score >= openThreshold - 8 && bet <= BIG_BLIND) {
+    } else if (context.kind === 'limped' && bet <= BIG_BLIND &&
+      score >= (position === 'smallBlind' ? 32 : openThreshold - (late ? 10 : 6))) {
       action = 'call'; sizing = bet; title = `להשוות ${bet} ולראות פלופ`; confidence = 'נמוכה־בינונית';
       bluff = bluffVerdict('no', 'לא לבלף כאן: המחיר קטן והיד יכולה לראות פלופ, אבל היא לא חזקה מספיק ללחץ מול כמה יריבים.', assessment);
       reasons.push(bluff.reason);
@@ -1592,7 +1632,8 @@ function tableRecommendation() {
           `כן לבלף כחצי־בלוף: ${context.kind === 'checkedToHero' ? 'כולם עשו צ׳ק עד אליך' : 'אין הימור לפניך'}, יש משיכה עם כ־${a.draw.outs} אאוטים, והיריבים במצב הזה מקפלים מספיק. גם אם יקראו, אפשר להשתפר.`,
           bluffAssessment(sizing));
         reasons.push(bluff.reason);
-      } else if (a.equity >= 0.57) {
+      } else if (a.equity >= (table.scenario.id === 'limped-calling-station' ? 0.55
+        : table.scenario.bluffFriendly ? (late && opponents === 1 ? 0.56 : 0.6) : 0.63)) {
         action = 'raise';
         sizing = roundChips(pot * (a.equity >= 0.72 ? (table.street === 3 ? 0.75 : 0.66) : 0.5));
         title = `להמר ${sizing} לערך`; confidence = a.equity >= 0.72 ? 'גבוהה' : 'בינונית';
@@ -1600,8 +1641,11 @@ function tableRecommendation() {
           ? bluffVerdict('semi', 'חצי־בלוף: ההימור מרוויח מקיפולים, וגם אם יקראו המשיכה יכולה להשתפר. זה לא הימור ערך של יד מוכנה.', bluffAssessment(sizing))
           : bluffVerdict('value', 'לא בלוף: היד מובילה מספיק כדי לקבל תשלום מידיים חלשות יותר.', assessment);
         reasons.push(bluff.reason);
-      } else if (a.equity <= 0.4 && bluffAssessment(roundChips(pot * 0.62)).goodSpot &&
-        (assessment.scareCard || assessment.dryBoard || assessment.blockers.length || context.kind === 'checkedToHero')) {
+      } else if (a.equity <= 0.4 && opponents <= 2 &&
+        bluffAssessment(roundChips(pot * 0.62)).estimatedFoldEquity >=
+          bluffAssessment(roundChips(pot * 0.62)).neededFoldEquity + 0.14 &&
+        table.scenario.bluffFriendly &&
+        (assessment.scareCard || (assessment.dryBoard && context.kind === 'checkedToHero') || assessment.blockers.length)) {
         action = 'raise'; sizing = roundChips(pot * 0.62);
         title = `לבלף בהימור של ${sizing}`; confidence = 'נמוכה־בינונית';
         const story = assessment.scareCard
@@ -1628,7 +1672,7 @@ function tableRecommendation() {
           assessment);
         reasons.push(bluff.reason);
       }
-    } else if (effectiveEquity >= 0.58 && effectiveEquity >= required + 0.14) {
+    } else if (effectiveEquity >= 0.62 && effectiveEquity >= required + 0.14) {
       action = 'raise';
       sizing = roundChips(Math.max((table.currentBet || bet) * 2.6, pot * 0.7));
       title = `להעלות לכ־${sizing} לערך`; confidence = effectiveEquity >= 0.78 ? 'גבוהה' : 'בינונית';
@@ -1654,13 +1698,13 @@ function tableRecommendation() {
         `בלוף ריבר רק כאן: יריב אחד, הימור קטן, קלף מפחיד או חוסם, וטווח שנראה מוגבל. מול הימור גדול או תחנת קריאות זה היה קיפול.`,
         bluffAssessment(sizing));
       reasons.push(bluff.reason);
-    } else if (effectiveEquity >= required + 0.03) {
+    } else if (effectiveEquity >= required + 0.05) {
       action = 'call'; sizing = bet; title = `לקרוא ${bet}`;
-      confidence = effectiveEquity >= required + 0.1 ? 'בינונית' : 'נמוכה־בינונית';
+      confidence = effectiveEquity >= required + 0.12 ? 'בינונית' : 'נמוכה־בינונית';
       bluff = bluffVerdict('no', 'לא לבלף כאן: היד מספיק טובה לקריאה, והעלאה תקפל בעיקר ידיים שאתה מנצח ותיקרא על ידי ידיים חזקות.', assessment);
       reasons.push('הסיכוי המותאם לטווח המהמר עדיין גבוה מהמחיר שצריך לשלם.');
       reasons.push(bluff.reason);
-    } else if (table.street < 3 && a.draw.outs >= 9 && bet <= pot * 0.28) {
+    } else if (table.street < 3 && ((a.draw.outs >= 8 && bet <= pot * 0.38) || (a.draw.outs >= 6 && bet <= pot * 0.25))) {
       action = 'call'; sizing = bet; title = `לקרוא ${bet} בגלל המשיכה`; confidence = 'נמוכה';
       bluff = bluffVerdict('no', 'לא לבלף בהעלאה כאן: היריב לא מקפל מספיק במצב הזה, אבל המחיר קטן מספיק לראות עוד קלף עם המשיכה.', assessment);
       reasons.push(bluff.reason);
@@ -1725,6 +1769,13 @@ function showdownResult() {
   }
   return { heroCategory, opponentCategory, bestOpponentIndex, text, winners, winnerCategory, winnerTitle };
 }
+function aggressiveAmount(rec) {
+  /* הסכום שעל הכפתור הוא הסכום שיושלם בלחיצה, גם כשההמלצה מוסתרת.
+     כשההמלצה גלויה והיא העלאה, משתמשים בגודל המומלץ; אחרת גודל קבוע
+     וברור מראש, בלי לחשוף את ההמלצה דרך הסכום. */
+  if (tableSettings.showAdvice && rec && rec.action === 'raise') return rec.sizing;
+  return roundChips(table.currentBet > 0 ? table.currentBet * 3 : Math.max(BIG_BLIND, tableSettings.pot * 0.55));
+}
 function advanceTable(chosenAction) {
   if (!table || table.folded || table.showdown) return;
   /* הגנה מפני פעולה לא חוקית במצב: צ׳ק מול הימור הוא קריאה,
@@ -1761,9 +1812,7 @@ function advanceTable(chosenAction) {
     table.heroCommitted = (table.heroCommitted || 0) + paid;
   }
   if (chosenAction === 'raise') {
-    const raiseTo = tableSettings.showAdvice && rec.action === 'raise'
-      ? rec.sizing
-      : roundChips(table.currentBet > 0 ? table.currentBet * 3 : Math.max(BIG_BLIND, tableSettings.pot * 0.55));
+    const raiseTo = aggressiveAmount(rec);
     const previousCurrentBet = table.currentBet || 0;
     const heroPaid = takeFromStack(0, Math.max(0, raiseTo - (table.heroCommitted || 0)));
     tableSettings.pot += heroPaid;
@@ -1904,7 +1953,8 @@ function renderTable() {
   } : table.showdown ? showdownResult() : null;
   const nextLabel = table.street === 0 ? 'פתח פלופ' : table.street === 1 ? 'פתח טרן' : table.street === 2 ? 'פתח ריבר' : 'הצג קלפים';
   const canCheck = tableSettings.bet === 0 && (table.street > 0 || tableSettings.position === 'bigBlind');
-  const passiveLabel = tableSettings.bet > 0 ? `השוואה ${tableSettings.bet}` : 'צ׳ק';
+  const passiveLabel = tableSettings.bet > 0 ? 'השוואה' : 'צ׳ק';
+  const passiveAmount = tableSettings.bet > 0 ? tableSettings.bet : '';
   const passiveAction = tableSettings.bet > 0 ? 'call' : 'check';
   const aggressiveLabel = tableSettings.bet > 0 ? 'העלאה' : 'הימור';
   const adviceText = !tableSettings.showAdvice
@@ -1915,7 +1965,7 @@ function renderTable() {
   const recommendedClass = (action) => tableSettings.showAdvice && !decisionOver && actionFamily(rec.action) === actionFamily(action)
     ? ' is-recommended'
     : '';
-  const recommendedMark = (action) => recommendedClass(action) ? '<span class="recommended-mark">המלצת חבובה</span>' : '';
+  const recommendedMark = (action) => recommendedClass(action) ? '<span class="recommended-mark">★ המלצה</span>' : '';
   const winnerSeatClass = (seat) => result && result.winners.includes(seat) ? ' winner-seat' : '';
   const winnerBadge = (seat) => result && result.winners.includes(seat) ? '<span class="winner-badge">זוכה</span>' : '';
 
@@ -1928,7 +1978,7 @@ function renderTable() {
     : !tableSettings.showAdvice ? `<aside class="advice-rail table-advice advice-hidden" aria-live="polite">
       <p class="rail-kicker">חבובה ליד השולחן</p>
       <h2>ההמלצה מוסתרת</h2>
-      <p class="advice-main-reason">בחר פעולה בעצמך. המשוב יופיע כאן מיד.</p>
+      <p class="advice-main-reason">אותה יד ממשיכה. בחר פעולה, והמשוב יחשוף את ההמלצה.</p>
     </aside>`
     : `<aside class="advice-rail table-advice recommendation${spectating ? ' spectator-advice' : ''}" aria-live="polite">
       <p class="rail-kicker">${spectating ? 'חבובה · אילו נשארת' : 'המלצת חבובה'}</p>
@@ -1996,11 +2046,11 @@ function renderTable() {
           <div class="action-dock" aria-label="כפתורי המשחק על השולחן">
           <div class="primary-actions">
             ${!decisionOver ? `
-              <button type="button" class="game-action fold-action${recommendedClass('fold')}" data-table-action="fold">${recommendedMark('fold')}<span>${table.street === 0 && tableSettings.bet === 0 && tableSettings.position !== 'bigBlind' ? 'קיפול / לא לפתוח' : 'קיפול'}</span></button>
+              <button type="button" class="game-action fold-action${recommendedClass('fold')}" data-table-action="fold" aria-label="קיפול">${recommendedMark('fold')}<span class="action-label">קיפול</span></button>
               ${tableSettings.bet > 0 || canCheck
-                ? `<button type="button" class="game-action call-action${recommendedClass(passiveAction)}" data-table-action="${passiveAction}">${recommendedMark(passiveAction)}<span>${passiveLabel}</span></button>`
+                ? `<button type="button" class="game-action call-action${recommendedClass(passiveAction)}" data-table-action="${passiveAction}" aria-label="${passiveLabel}${passiveAmount ? ` ${passiveAmount}` : ''}">${recommendedMark(passiveAction)}<span class="action-label">${passiveLabel}</span>${passiveAmount ? `<span class="action-amount">${passiveAmount}</span>` : ''}</button>`
                 : '<span class="action-placeholder" aria-hidden="true"></span>'}
-              <button type="button" class="game-action raise-action${recommendedClass('raise')}" data-table-action="raise">${recommendedMark('raise')}<span>${aggressiveLabel}${tableSettings.showAdvice && rec.action === 'raise' ? ` לכ־${rec.sizing}` : ''}</span></button>`
+              <button type="button" class="game-action raise-action${recommendedClass('raise')}" data-table-action="raise" aria-label="${aggressiveLabel} ל־${aggressiveAmount(rec)}">${recommendedMark('raise')}<span class="action-label">${aggressiveLabel} ל־</span><span class="action-amount">${aggressiveAmount(rec)}</span></button>`
               : spectating ? `
               <button type="button" id="spectator-next-btn" class="game-action call-action">המשך כצופה: ${nextLabel}</button>
               ${table.street < 3 ? '<button type="button" id="spectator-end-btn" class="game-action raise-action">עד הסוף</button>' : '<span class="action-placeholder" aria-hidden="true"></span>'}
@@ -2061,14 +2111,10 @@ function bindTable() {
   const spectatorEnd = document.getElementById('spectator-end-btn');
   if (spectatorEnd) spectatorEnd.addEventListener('click', () => { continueAsSpectator(true); keepGameInView(); });
   document.querySelectorAll('[data-toggle-advice]').forEach((toggle) => toggle.addEventListener('click', () => {
-    if (tableSettings.showAdvice) {
-      /* הסתרה של יד שכבר ראית את ההמלצה שלה היא לא בחינה עצמית,
-         לכן מחלקים יד חדשה שההמלצה שלה מעולם לא הוצגה. גם אז הדילר זז. */
-      tableSettings.showAdvice = false;
-      dealTableHand();
-    } else {
-      tableSettings.showAdvice = true;
-    }
+    /* הסתרה/הצגה של ההמלצה לא מקדמת את היד: אותם קלפים, אותו דילר,
+       אותה קופה ואותו רחוב. רק ההמלצה נעלמת או חוזרת, והמשוב אחרי
+       הבחירה חושף מה הייתה ההמלצה באותו מצב בדיוק. */
+    tableSettings.showAdvice = !tableSettings.showAdvice;
     render(); keepGameInView();
   }));
   document.querySelectorAll('[data-table-action]').forEach((button) => {
