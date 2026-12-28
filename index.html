@@ -843,6 +843,15 @@ body.table-view .brand strong{white-space:normal;max-width:none;overflow:visible
   .call-picker-actions button{min-height:48px}
 }
 
+/* v0.21.0 — סיכוי למה בפירוט: משוואה קצרה על השולחן בתוך שורת
+   ההמלצה הקיימת (בלי שורה חדשה שדוחפת כפתורים), ופירוק מלא
+   ב"אפשרויות והסבר" עם משוואה מודגשת ורשימת גורמים. */
+.equity-detail-full{margin:.7rem 0;padding:.6rem .75rem;background:#fffbeb;border:1px solid #f59e0b;border-radius:.8rem;color:#1d2a24}
+.equity-detail-full h2{margin:.1rem 0 .35rem;font-size:1.05rem}
+.equity-equation{margin:.2rem 0 .45rem;padding:.4rem .55rem;background:#fff;border:1px solid #fcd34d;border-radius:.6rem;font-weight:950;line-height:1.45;overflow-wrap:break-word}
+.equity-detail-full ol{margin:.25rem 0;padding-inline-start:1.25rem}
+.equity-detail-full li{margin:.32rem 0;line-height:1.5;overflow-wrap:break-word}
+
 </style>
 </head>
 <body class="age-locked">
@@ -851,7 +860,7 @@ body.table-view .brand strong{white-space:normal;max-width:none;overflow:visible
       <span class="brand-mark" aria-hidden="true">♠</span>
       <div>
         <strong>פוקר עם חבובה</strong>
-        <small>משחק לימודי · גרסה v0.20.0 · <span class="age-badge">18+</span> · בלי כסף אמיתי</small>
+        <small>משחק לימודי · גרסה v0.21.0 · <span class="age-badge">18+</span> · בלי כסף אמיתי</small>
       </div>
     </div>
     <nav class="tabs" aria-label="ניווט ראשי">
@@ -1850,7 +1859,7 @@ function boardTexture() {
   if (!parts.length) parts.push('לוח יבש יחסית, עם מעט משיכות ברורות');
   return `${parts.join('; ')}.`;
 }
-function simulateEquity() {
+function simulateEquityDetail() {
   const board = visibleBoard();
   const knownIds = new Set([...table.hero, ...board].map(cardLabel));
   const unknown = makeDeck().filter((c) => !knownIds.has(cardLabel(c)));
@@ -1861,6 +1870,10 @@ function simulateEquity() {
   let seed = 2166136261;
   for (const card of [...table.hero, ...board]) seed = Math.imul(seed ^ (card.rank * 4 + SUITS.indexOf(card.suit)), 16777619);
   seed = Math.imul(seed ^ opponents, 16777619) >>> 0;
+  let wins = 0;
+  let ties = 0;
+  let losses = 0;
+  let tiePoints = 0;
   const rng = () => {
     seed = (seed + 0x6D2B79F5) >>> 0;
     let t = seed;
@@ -1879,21 +1892,37 @@ function simulateEquity() {
       if (!bestOpponent || compareScores(score, bestOpponent) > 0) bestOpponent = score;
     }
     const cmp = compareScores(heroScore, bestOpponent);
-    if (cmp > 0) points += 1;
+    if (cmp > 0) { points += 1; wins += 1; }
     else if (cmp === 0) {
       let tied = 0;
       for (let i = 0; i < opponents; i += 1) {
         if (compareScores(bestHand([...sample.slice(i * 2, i * 2 + 2), ...fullBoard]), heroScore) === 0) tied += 1;
       }
-      points += 1 / (tied + 1);
-    }
+      const share = 1 / (tied + 1);
+      points += share;
+      tiePoints += share;
+      ties += 1;
+    } else losses += 1;
   }
-  return points / iterations;
+  return {
+    equity: points / iterations,
+    iterations,
+    opponents,
+    unknownCount: unknown.length,
+    boardLeft: 5 - board.length,
+    winRate: wins / iterations,
+    tieRate: ties / iterations,
+    lossRate: losses / iterations,
+    tieShareRate: tiePoints / iterations
+  };
 }
+function simulateEquity() { return simulateEquityDetail().equity; }
 function analyzeTable() {
   const board = visibleBoard();
+  const equityDetail = simulateEquityDetail();
   return {
-    equity: simulateEquity(),
+    equity: equityDetail.equity,
+    equityDetail,
     handLabel: madeHandLabel(),
     category: board.length ? bestHand([...table.hero, ...board])[0] : 0,
     draw: drawInfo(),
@@ -2904,6 +2933,178 @@ function opponentBluffAssessment(required = 0) {
   };
 }
 
+
+/* סיכוי — למה בפירוט: לא רק אחוז אחד על השולחן, אלא פירוק מלא
+   של המספר: הדמיה מול ידיים אקראיות (ניצחון/תיקו/הפסד), למה היד
+   והלוח נותנים את נקודת המוצא הזו, כל התאמת טווח בנקודות אחוז
+   עם הסיבה שלה, החשבון המלא, ההשוואה למחיר, ומה הדיוק האמיתי.
+   המיקום לא נוסף לאחוז בכוונה: הוא לא משנה קלפים, הוא משנה
+   מימוש וסף פעולה — וזה מוסבר במפורש במקום להסתתר בתוך המספר. */
+function equityPctText(value, digits = 1) {
+  return `${Number((value * 100).toFixed(digits))}%`;
+}
+function equityDeltaText(value) {
+  const points = Math.round(value * 1000) / 10;
+  return `${points > 0 ? '+' : points < 0 ? '−' : ''}${Math.abs(points)}`;
+}
+function buildEquityBreakdown({ action, opponents, required, adjustedRequired, rangeDiscount, noPairDiscount, multiwayDiscount, opponentBluff, effectiveEquity }) {
+  const a = table.analysis;
+  const { bet, position } = tableSettings;
+  const board = visibleBoard();
+  const raw = a.equity;
+  const detail = a.equityDetail || {
+    iterations: opponents >= 4 ? 900 : 1600, opponents,
+    unknownCount: 52 - 2 - board.length, boardLeft: 5 - board.length,
+    winRate: raw, tieRate: 0, lossRate: 1 - raw, tieShareRate: 0
+  };
+  const fairShare = 1 / (opponents + 1);
+  const lines = [];
+  const adjustments = [];
+
+  lines.push(
+    `נקודת מוצא — הדמיה: חולקו ${detail.iterations} תרחישים עם אותם קלפים שלך` +
+    `${board.length ? ` ואותו לוח (${board.map(cardLabel).join(' ')})` : ' בלי קלפים משותפים'}, ` +
+    `מול ${opponents} ${opponents === 1 ? 'יריב פעיל' : 'יריבים פעילים'} עם ידיים אקראיות מהקלפים שלא נראו, ` +
+    `והושלם הלוח בכל תרחיש. ניצחון מלא בכ־${equityPctText(detail.winRate)}, ` +
+    `תיקו בכ־${equityPctText(detail.tieRate)} (נספר רק החלק שלך בקופה, כ־${equityPctText(detail.tieShareRate)}), ` +
+    `והפסד בכ־${equityPctText(detail.lossRate)}. לכן הסיכוי הגולמי הוא כ־${equityPctText(raw)}. ` +
+    `הקלפים שלך והלוח הוצאו מהחפיסה, אז יריב לא יכול להחזיק אותם והם לא יכולים לבוא שוב.`);
+
+  if (table.street === 0) {
+    const [hi, lo] = [...table.hero].sort((x, y) => y.rank - x.rank);
+    const factors = [];
+    if (hi.rank === lo.rank) factors.push('זוג ביד הוא כבר יד מוכנה ויכול להשתפר לסט');
+    if (hi.rank === 14) factors.push('האס הוא הקלף הגבוה ביותר וחוסם חלק מידי האס החזקות של היריבים');
+    if (hi.rank >= 10 && lo.rank >= 10 && hi.rank !== lo.rank) factors.push('שני קלפים גבוהים יכולים לעשות זוג עליון חזק');
+    if (hi.suit === lo.suit) factors.push('אותה סדרה מוסיפה אפשרות צבע');
+    if (hi.rank !== lo.rank && hi.rank - lo.rank === 1) factors.push('קלפים מחוברים מוסיפים אפשרויות רצף');
+    else if (hi.rank !== lo.rank && hi.rank - lo.rank >= 5) factors.push('הפער הגדול בין הקלפים מקשה על רצף');
+    if (lo.rank <= 5 && hi.rank !== 14) factors.push('הקלף הנמוך עלול לעשות זוג חלש שקשה לשחק');
+    const scoreText = a.preflopScore >= 86 ? 'יד פרימיום'
+      : a.preflopScore >= 72 ? 'יד חזקה לפתיחה'
+      : a.preflopScore >= 54 ? 'יד בינונית־טובה, תלוית מיקום'
+      : a.preflopScore >= 40 ? 'יד גבולית, בעיקר ממיקום מאוחר'
+      : 'יד חלשה בדרך כלל';
+    lines.push(
+      `למה היד הזו שווה את זה לפני הפלופ: ${a.handLabel}. ${factors.join('; ')}. ` +
+      `הציון הפנימי ${a.preflopScore}/100 (${scoreText}) הוא כלי להשוואת טווח פתיחה, לא אחוז ניצחון — ` +
+      `האחוז עצמו בא מההדמיה מול מספר היריבים הפעילים.`);
+  } else {
+    let drawText;
+    if (table.street === 3) {
+      drawText = 'בריבר אין קלפים לבוא ואין אאוטים: היד שלך קבועה, והאחוז הוא רק מול הידיים האפשריות של היריבים על הלוח הזה.';
+    } else if (a.draw.outs > 0) {
+      const unknownCards = 52 - 2 - board.length;
+      const nextCard = a.draw.outs / unknownCards;
+      const byRiver = board.length === 3
+        ? 1 - ((unknownCards - a.draw.outs) * (unknownCards - a.draw.outs - 1)) / (unknownCards * (unknownCards - 1))
+        : nextCard;
+      const parts = [];
+      if (a.draw.flushOuts) parts.push(`${a.draw.flushOuts} לצבע`);
+      if (a.draw.straightOuts) parts.push(`${a.draw.straightOuts} לרצף`);
+      if (a.draw.overcardOuts) parts.push(`${a.draw.overcardOuts} לזוג מאוברקרד`);
+      drawText =
+        `יש כ־${a.draw.outs} אאוטים משמעותיים (${parts.join(', ')}; קלף יכול להיספר בשתי קבוצות, לכן הסך הוא קלפים ייחודיים). ` +
+        `הסיכוי שאחד מהם יבוא בקלף הבא הוא כ־${equityPctText(nextCard, 0)} (${a.draw.outs} מתוך ${unknownCards} קלפים שלא נראו)` +
+        `${board.length === 3 ? `, וכ־${equityPctText(byRiver, 0)} עד הריבר אם נשארים ביד` : ''}. ` +
+        `אאוט הוא שיפור משמעותי, לא הבטחת ניצחון: היריב יכול כבר להיות חזק יותר, להשתפר אחריך, או לחלוק.`;
+    } else {
+      drawText = 'אין משיכה משמעותית שנספרת כאאוטים (צבע/רצף/אוברקרד חזק). שיפור רגיל כמו זוג או שני זוגות עדיין נמצא בתוך ההדמיה, אבל הוא לא משיכה חזקה שאפשר להישען עליה.';
+    }
+    lines.push(
+      `למה היד והלוח נותנים את זה: היד שלך עכשיו היא ${a.handLabel}` +
+      `${a.draw.labels.length ? `, עם ${a.draw.labels.join(' + ')}` : ''}. ${a.texture} ${drawText}`);
+  }
+
+  const fairDelta = raw - fairShare;
+  lines.push(
+    `מספר יריבים: צריך לעבור את כל ${opponents} ${opponents === 1 ? 'היריב הפעיל' : 'היריבים הפעילים'}, לא רק אחד מהם. ` +
+    `חלק שווה בין ${opponents + 1} שחקנים היה כ־${equityPctText(fairShare, 0)}; הגולמי ` +
+    `${Math.abs(fairDelta) < 0.01 ? 'קרוב לחלק השווה' : fairDelta > 0 ? `גבוה ממנו בכ־${equityDeltaText(fairDelta)} נקודות אחוז` : `נמוך ממנו בכ־${equityDeltaText(fairDelta)} נקודות אחוז`}. ` +
+    `מי שקיפל לא נספר — הוא לא יכול לזכות בהצגת הקלפים.`);
+  lines.push(
+    `מיקום: אתה מה${POSITION_LABELS[position]}. המיקום לא משנה את הקלפים, ולכן לא נוסף או נגרע מהאחוז; ` +
+    `הוא משנה כמה מהסיכוי תצליח לממש בפועל (מידע, שליטה בקופה, מחיר ברחובות הבאים) ולכן משפיע על סף הפעולה, לא על ההדמיה.`);
+
+  if (bet > 0 && rangeDiscount > 0) {
+    const why = table.scenario.id === 'strong-range'
+      ? 'הימור גדול מטווח חזק מייצג ידיים חזקות בהרבה מיד אקראית'
+      : table.scenario.id === 'aggressive'
+        ? 'שחקן תוקפני מהמר עם ערך וגם עם בלופים, אבל עדיין לא עם כל יד אקראית'
+        : table.scenario.id === 'limped-calling-station'
+          ? 'תחנת קריאות מהמרת לעיתים רחוקות יחסית, אז כשהיא מהמרת הטווח שלה חזק מאקראי, אם כי פחות מטווח חזק מוצהר'
+          : 'מי שהימר או העלה מייצג טווח חזק יותר מיד אקראית לגמרי';
+    adjustments.push({ label: 'טווח מהמר', delta: -rangeDiscount });
+    lines.push(`התאמת טווח ${equityDeltaText(-rangeDiscount)} נקודות אחוז: ${why}. בלי ההפחתה הזו היינו מניחים שהמהמר מחזיק יד אקראית, וזה מנפח את הסיכוי.`);
+  } else {
+    lines.push('התאמת טווח 0: אין הימור לפניך שמייצג טווח חזק, ולכן לא מפחיתים מהגולמי. צ׳ק או לימפ עדיין נותנים מידע על הטווח, והוא מטופל במסגרת טווח·מחיר·מטרה·תוכנית, לא כהפחתה קבועה מהאחוז.');
+  }
+  if (noPairDiscount > 0) {
+    adjustments.push({ label: 'בלי זוג', delta: -noPairDiscount });
+    lines.push(
+      `התאמת בלי־זוג ${equityDeltaText(-noPairDiscount)} נקודות אחוז: אין לך זוג מול הימור, ומי שהימר מחזיק לרוב לפחות זוג. ` +
+      `${a.draw.outs >= 8 ? 'ההפחתה קטנה כי יש משיכה חזקה עם אאוטים אמיתיים.' : 'קלף גבוה בלבד מנצח יד אקראית לעיתים קרובות, אבל לא את הטווח שמהמר כאן.'}`);
+  }
+  if (multiwayDiscount > 0) {
+    adjustments.push({ label: 'הימור מול כמה', delta: -multiwayDiscount });
+    lines.push(`התאמת כמה־יריבים ${equityDeltaText(-multiwayDiscount)} נקודות אחוז: הגולמי כבר מחושב מול כולם, ובנוסף הימור לתוך כמה שחקנים מייצג בדרך כלל טווח חזק יותר מהימור מול שחקן אחד.`);
+  }
+  const bluffAdjustment = opponentBluff && opponentBluff.kind !== 'none' ? opponentBluff.equityAdjustment : 0;
+  if (bet > 0 && opponentBluff && opponentBluff.kind !== 'none') {
+    if (Math.abs(bluffAdjustment) >= 0.001) adjustments.push({ label: 'קריאת בלוף', delta: bluffAdjustment });
+    lines.push(
+      `התאמת קריאת־בלוף ${equityDeltaText(bluffAdjustment)} נקודות אחוז: כ־${equityPctText(opponentBluff.probability, 0)} מהטווח שמהמר כך עשוי להיות בלוף (${opponentBluff.label}). ` +
+      `${bluffAdjustment > 0 ? 'חלק בלופים גבוה מעלה את הסיכוי האפקטיבי של יד שתופסת בלוף.' : bluffAdjustment < 0 ? 'ההימור נראה יותר כערך, ולכן מורידים מעט מהסיכוי.' : 'הקריאה קרובה לניטרלית, ולכן כמעט לא מזיזה את האחוז.'}`);
+  }
+  const unclamped = raw - rangeDiscount - noPairDiscount - multiwayDiscount + bluffAdjustment;
+  const clampDelta = effectiveEquity - unclamped;
+  if (Math.abs(clampDelta) >= 0.001) {
+    adjustments.push({ label: 'תקרה', delta: clampDelta });
+    lines.push(`תקרה ${equityDeltaText(clampDelta)} נקודות אחוז: הסיכוי המותאם מוגבל ל־0%–98%, כי מול טווח אמיתי כמעט אף פעם לא נכון לטעון ודאות מלאה.`);
+  }
+
+  const equation = `${equityPctText(raw)} גולמי` +
+    adjustments.map((item) => ` ${equityDeltaText(item.delta)} ${item.label}`).join('') +
+    ` = ${equityPctText(effectiveEquity)} מותאם`;
+  const short = `סיכוי גולמי ${equityPctText(raw, 0)} ← מותאם ${equityPctText(effectiveEquity, 0)}` +
+    (adjustments.length
+      ? ` (${adjustments.map((item) => `${item.label} ${equityDeltaText(item.delta)}`).join(' · ')})`
+      : ' (בלי התאמת טווח)');
+  lines.push(`חשבון מלא: ${equation}.`);
+
+  let margin = null;
+  if (bet > 0) {
+    margin = effectiveEquity - adjustedRequired;
+    const verdict = Math.abs(margin) < 0.03
+      ? 'זה קרוב למחיר: החלטה גבולית, והמיקום, הטווח והרחובות הבאים מכריעים יותר מהעשירית האחרונה באחוז'
+      : margin > 0
+        ? 'הסיכוי מעל המחיר, ולכן השוואה משתלמת בחשבון המיידי לפני שיקולי רחובות הבאים'
+        : 'הסיכוי מתחת למחיר, ולכן השוואה לא משתלמת בחשבון המיידי בלי סיבה נוספת';
+    lines.push(
+      `השוואה למחיר: לשלם ${Math.min(bet, tableSession.heroStack)} דורש כ־${equityPctText(required)} סיכוי מיידי` +
+      `${Math.abs(adjustedRequired - required) >= 0.005 ? `, וכ־${equityPctText(adjustedRequired)} אחרי התאמה לקופה ולערימות` : ''}. ` +
+      `המותאם ${equityPctText(effectiveEquity)} הוא ${margin >= 0 ? 'מעל' : 'מתחת'} המחיר האפקטיבי בכ־${equityDeltaText(margin)} נקודות אחוז. ${verdict}.` +
+      `${action === 'raise' ? ' בהעלאה זה רק חשבון ההשוואה החלופי; העלאה צריכה גם סיכוי קיפול או ערך מידיים חלשות, והם מחושבים בנפרד בגודל ההעלאה.' : ''}`);
+  } else {
+    lines.push(
+      `אין מחיר לשלם, ולכן אין אחוז נדרש להשוואה. המותאם ${equityPctText(effectiveEquity)} הוא חלקך המשוער אם כולם נשארים להצגת קלפים; ` +
+      `הימור או צ׳ק תלויים גם בסיכוי שהיריבים יקפלו, בידיים חלשות שישלמו, בקופה ובערימות — לא באחוז הזה לבדו.`);
+  }
+
+  const samplingError = Math.sqrt(Math.max(0, raw * (1 - raw)) / detail.iterations);
+  lines.push(
+    `דיוק ואי־ודאות: רעש ההדמיה לבדו הוא בערך ±${equityDeltaText(samplingError)} נקודות אחוז, והתאמות הטווח הן הערכות לימוד לפי מצב התרגול, לא מדידה של היריב המסוים ולא solver. ` +
+    `הקלפים האמיתיים של היריבים, ההיסטוריה איתם וההימורים ברחובות הבאים יכולים להזיז את הסיכוי הממומש; סיכויים מרומזים וכסף עתידי מטופלים במחיר המותאם־ערימות, לא מוסתרים בתוך האחוז.`);
+  lines.push(table.street < 3
+    ? 'מה ישנה את המספר: קלף שמשלים או הורס משיכה, לוח שמזווג או משלים צבע/רצף, יריב נוסף שנשאר או מקפל, והימור שמצמצם את הטווח לחזק יותר. לכן מחשבים מחדש בכל רחוב, לא נושאים את האחוז של הרחוב הקודם.'
+    : 'מה ישנה את המספר בריבר: אין קלף חדש, אז רק מידע חדש על הטווח — גודל ההימור, קו ההימורים ברחובות הקודמים והתנהגות היריב — יכול לשנות את ההערכה.');
+
+  return {
+    raw, effective: effectiveEquity, fairShare, adjustments, lines, short, equation, margin,
+    text: `סיכוי — למה בפירוט: ${lines.join(' ')}`
+  };
+}
+
 /* מסגרת החלטה של אלופים, מיושמת בכל המלצה בתרגול:
    טווח (לא ניחוש יד מדויקת) ← מחיר (סיכוי נדרש/קיפול נדרש/SPR)
    ← מטרה (ערך/בלוף/תפיסת בלוף/שליטה/חיסכון) ← תוכנית לרחוב הבא.
@@ -3078,8 +3279,9 @@ function tableRecommendation() {
   const noPairDiscount = table.street > 0 && bet > 0 && a.category === 0
     ? (a.draw.outs >= 8 ? 0.04 : 0.16) : 0;
   const opponentBluff = opponentBluffAssessment(adjustedRequired);
+  const multiwayDiscount = opponents >= 3 && bet > 0 ? 0.03 : 0;
   const effectiveEquity = Math.max(0, Math.min(0.98,
-    a.equity - rangeDiscount - noPairDiscount - (opponents >= 3 && bet > 0 ? 0.03 : 0) +
+    a.equity - rangeDiscount - noPairDiscount - multiwayDiscount +
     opponentBluff.equityAdjustment));
   const late = ['button', 'cutoff'].includes(position);
   const reasons = [];
@@ -3379,9 +3581,10 @@ function tableRecommendation() {
     sizing = callAmount;
     reasons.push('זו קריאת אול־אין על חלק מההימור: העודף שלא כוסה חוזר למהמר, ופותחים את כל הקלפים עד הצגה.');
   }
+  const equityDetail = buildEquityBreakdown({ action, opponents, required, adjustedRequired, rangeDiscount, noPairDiscount, multiwayDiscount, opponentBluff, effectiveEquity });
   const frame = buildDecisionFrame({ action, sizing, bluff, opponentBluff, effectiveEquity, required, opponents, moneyPlan, money, adjustedRequired });
   reasons.push(frame.text);
-  return { action, sizing, title, confidence, reasons, required, adjustedRequired, money, moneyPlan, bluff, bluffSizing: bluff.sizingPlan || null, opponentBluff, effectiveEquity, activeOpponents: opponents, frame };
+  return { action, sizing, title, confidence, reasons, required, adjustedRequired, money, moneyPlan, bluff, bluffSizing: bluff.sizingPlan || null, opponentBluff, effectiveEquity, equityDetail, activeOpponents: opponents, frame };
 }
 function actionFamily(action) {
   return action === 'raise' ? 'aggressive' : action === 'fold' ? 'fold' : 'passive';
@@ -3524,7 +3727,7 @@ function callPreviewText(rec) {
       (Math.abs((rec.adjustedRequired ?? rec.required) - rec.required) >= 0.005
         ? `, מותאם לערימות כ־${Math.round(rec.adjustedRequired * 100)}%` : ''));
     if (tableSettings.showAdvice) {
-      parts.push(`סיכוי מותאם כ־${Math.round(rec.effectiveEquity * 100)}%`);
+      parts.push(rec.equityDetail ? rec.equityDetail.short : `סיכוי מותאם כ־${Math.round(rec.effectiveEquity * 100)}%`);
       if (rec.opponentBluff && rec.opponentBluff.kind !== 'none') {
         parts.push(rec.opponentBluff.shortLabel);
       }
@@ -3574,7 +3777,7 @@ function advanceTable(chosenAction, chosenRaiseAmount = null) {
     bluff: rec.bluff ? rec.bluff.label : '',
     opponentBluff: rec.opponentBluff && rec.opponentBluff.kind !== 'none' ? rec.opponentBluff.shortLabel : '',
     frame: rec.frame ? rec.frame.short : '',
-    explanation: rec.frame ? rec.frame.text : ''
+    explanation: `${rec.equityDetail ? `${rec.equityDetail.text} ` : ''}${rec.frame ? rec.frame.text : ''}`
   });
   table.feedbackKind = matched ? 'good' : sameFamily ? '' : 'bad';
   table.feedback = matched
@@ -3582,6 +3785,7 @@ function advanceTable(chosenAction, chosenRaiseAmount = null) {
     : sameFamily
       ? `בחרת אותה פעולה כמו ההמלצה ב${streetName}, אבל בסכום אחר: בחרת ${chosenAmount}, ההמלצה הייתה ${recommendedAmount} (${rec.title}). ${rec.frame.short}.`
       : `בחרת אחרת מההמלצה ב${streetName}. ההמלצה הייתה: ${rec.title}. ${rec.frame.short}. ${rec.bluff.reason}`;
+  if (rec.equityDetail) table.feedback += ` ${rec.equityDetail.short}.`;
   /* המלצה מוסתרת נחשפת רק אחרי הלחיצה/אישור, במשוב — לא לפני הבחירה. */
   if (adviceWasHidden) table.feedback = `ההמלצה נחשפה אחרי הלחיצה. ${table.feedback}`;
 
@@ -3803,7 +4007,7 @@ function logSpectatorStreet() {
     opponentBluff: rec.opponentBluff && rec.opponentBluff.kind !== 'none' ? rec.opponentBluff.shortLabel : '',
     recommended: rec.title,
     matched: null,
-    explanation: rec.reasons.join(' ')
+    explanation: `${rec.reasons.join(' ')}${rec.equityDetail ? ` ${rec.equityDetail.text}` : ''}`
   });
 }
 function spectatorStep() {
@@ -3856,7 +4060,7 @@ function revealNextStreet() {
     opponentBluff: rec.opponentBluff && rec.opponentBluff.kind !== 'none' ? rec.opponentBluff.shortLabel : '',
     recommended: rec.title,
     matched: null,
-    explanation: rec.reasons.join(' ')
+    explanation: `${rec.reasons.join(' ')}${rec.equityDetail ? ` ${rec.equityDetail.text}` : ''}`
   });
   if (table.street >= 3) {
     setSeatAction(0, 'waiting', 'בלי החלטה');
@@ -3899,8 +4103,8 @@ function renderTable() {
   const adviceText = !tableSettings.showAdvice
     ? `ההמלצה מוסתרת. המצב הוא: ${table.scenario.label}. ${table.actionContext.label}. בחר פעולה בעצמך.`
     : spectating
-      ? `המלצה היפותטית כצופה ב${STREET_NAMES[table.street]}, אילו נשארת ביד: ${rec.title}. ${rec.bluff.label}. ${rec.opponentBluff.shortLabel}. ${rec.reasons.join(' ')}`
-      : `המלצה ל${STREET_NAMES[table.street]}: ${rec.title}. ${rec.bluff.label}. ${rec.opponentBluff.shortLabel}. ${rec.reasons.join(' ')}`;
+      ? `המלצה היפותטית כצופה ב${STREET_NAMES[table.street]}, אילו נשארת ביד: ${rec.title}. ${rec.bluff.label}. ${rec.opponentBluff.shortLabel}. ${rec.equityDetail.text} ${rec.reasons.join(' ')}`
+      : `המלצה ל${STREET_NAMES[table.street]}: ${rec.title}. ${rec.bluff.label}. ${rec.opponentBluff.shortLabel}. ${rec.equityDetail.text} ${rec.reasons.join(' ')}`;
   const recommendedClass = (action) => tableSettings.showAdvice && !decisionOver && actionFamily(rec.action) === actionFamily(action)
     ? ' is-recommended'
     : '';
@@ -3929,7 +4133,7 @@ function renderTable() {
     : `<aside class="advice-rail table-advice recommendation${spectating ? ' spectator-advice' : ''}" aria-live="polite">
       <p class="rail-kicker">${spectating ? 'חבובה · אילו נשארת' : 'המלצת חבובה'}</p>
       <h2>${esc(rec.title)}</h2>
-      <p class="advice-meta"><span class="bluff-chip bluff-${esc(rec.bluff.kind)}">${esc(rec.bluff.label)}</span>${rec.opponentBluff.kind !== 'none' ? ` <span class="opponent-bluff-chip opponent-bluff-${esc(rec.opponentBluff.kind)}" title="${esc(rec.opponentBluff.reason)}">${esc(rec.opponentBluff.shortLabel)}</span>` : ''} סיכוי מותאם כ־${Math.round(rec.effectiveEquity * 100)}%${tableSettings.bet > 0 && rec.action !== 'raise' ? ` · מחיר דורש כ־${Math.round((rec.adjustedRequired ?? rec.required) * 100)}%` : tableSettings.bet === 0 ? ' · אין מחיר לשלם' : ''}${['bluff','semi','steal','squeeze'].includes(rec.bluff.kind) ? ` · צריך קיפול כ־${Math.round(rec.bluff.neededFoldEquity * 100)}% · משוער כ־${Math.round(rec.bluff.estimatedFoldEquity * 100)}%` : ''}${rec.moneyPlan ? ` · ${esc(rec.moneyPlan.shortText)}` : rec.bluffSizing ? ` · ${esc(rec.bluffSizing.shortText)}` : ''}${table.analysis.draw.labels.length ? ` · כ־${table.analysis.draw.outs} אאוטים` : ''}</p>
+      <p class="advice-meta"><span class="bluff-chip bluff-${esc(rec.bluff.kind)}">${esc(rec.bluff.label)}</span>${rec.opponentBluff.kind !== 'none' ? ` <span class="opponent-bluff-chip opponent-bluff-${esc(rec.opponentBluff.kind)}" title="${esc(rec.opponentBluff.reason)}">${esc(rec.opponentBluff.shortLabel)}</span>` : ''} ${esc(rec.equityDetail.short)}${tableSettings.bet > 0 && rec.action !== 'raise' ? ` · מחיר דורש כ־${Math.round((rec.adjustedRequired ?? rec.required) * 100)}%` : tableSettings.bet === 0 ? ' · אין מחיר לשלם' : ''}${['bluff','semi','steal','squeeze'].includes(rec.bluff.kind) ? ` · צריך קיפול כ־${Math.round(rec.bluff.neededFoldEquity * 100)}% · משוער כ־${Math.round(rec.bluff.estimatedFoldEquity * 100)}%` : ''}${rec.moneyPlan ? ` · ${esc(rec.moneyPlan.shortText)}` : rec.bluffSizing ? ` · ${esc(rec.bluffSizing.shortText)}` : ''}${table.analysis.draw.labels.length ? ` · כ־${table.analysis.draw.outs} אאוטים` : ''}</p>
       <p class="advice-main-reason" title="${esc(rec.reasons.join(' '))}">${esc(rec.bluff.reason || '')}</p>
       <p class="decision-frame" title="${esc(rec.frame.text)}"><strong>טווח</strong> ${esc(rec.frame.rangeShort)} · <strong>מחיר</strong> ${esc(rec.frame.priceShort)} · <strong>מטרה</strong> ${esc(rec.frame.goalShort)} · <strong>תוכנית</strong> ${esc(rec.frame.planShort)}</p>
     </aside>`;
@@ -3955,7 +4159,7 @@ function renderTable() {
   ] : [];
   const raisePickerHtml = pickerOpen ? `<div class="raise-picker" role="group" aria-label="בחירת סכום ${pickerVerb} חופשית">
               <p class="raise-picker-rec">${tableSettings.showAdvice
-                ? `המלצת חבובה אחרי הלחיצה: <strong>${esc(rec.title)}</strong>${rec.action !== 'raise' ? ' — שים לב, זו לא המלצת העלאה' : ''}`
+                ? `המלצת חבובה אחרי הלחיצה: <strong>${esc(rec.title)}</strong>${rec.action !== 'raise' ? ' — שים לב, זו לא המלצת העלאה' : ''} · ${esc(rec.equityDetail.short)}`
                 : 'ההמלצה מוסתרת — היא תיחשף במשוב מיד אחרי אישור הפעולה.'}</p>
               <div class="raise-presets">${pickerPresets.map((preset) => `<button type="button" data-raise-preset="${preset.amount}" aria-pressed="${preset.amount === pickerAmount}">${preset.label} ${preset.amount}</button>`).join('')}</div>
               <div class="raise-slider-row">
@@ -4068,7 +4272,7 @@ function renderTable() {
           <label>שחקנים <select id="table-opponents" aria-label="מספר שחקנים בשולחן, כולל אותך">${[1, 2, 3, 4, 5].map((n) => `<option value="${n}" ${tableSettings.opponents === n ? 'selected' : ''}>${n + 1}</option>`).join('')}</select></label>
           <span class="muted">כפתורי המשחק, ההמלצה ומשחק מחדש נמצאים על השולחן עצמו.</span>
         </div>
-        ${tableSettings.showAdvice && !result ? `<div class="decision-frame-full"><h2>טווח · מחיר · מטרה · תוכנית</h2><ol><li><strong>טווח:</strong> ${esc(rec.frame.range)}</li><li><strong>מחיר:</strong> ${esc(rec.frame.price)}</li><li><strong>מטרה:</strong> ${esc(rec.frame.goal)}</li><li><strong>תוכנית:</strong> ${esc(rec.frame.plan)}</li></ol><p><strong>למה?</strong> ${rec.reasons.slice(0, -1).map(esc).join(' ')}</p></div>` : ''}
+        ${tableSettings.showAdvice && !result ? `<div class="decision-frame-full"><h2>טווח · מחיר · מטרה · תוכנית</h2><ol><li><strong>טווח:</strong> ${esc(rec.frame.range)}</li><li><strong>מחיר:</strong> ${esc(rec.frame.price)}</li><li><strong>מטרה:</strong> ${esc(rec.frame.goal)}</li><li><strong>תוכנית:</strong> ${esc(rec.frame.plan)}</li></ol><div class="equity-detail-full"><h2>סיכוי — למה בפירוט</h2><p class="equity-equation">${esc(rec.equityDetail.equation)}</p><ol>${rec.equityDetail.lines.map((line) => `<li>${esc(line)}</li>`).join('')}</ol></div><p><strong>למה?</strong> ${rec.reasons.slice(0, -1).map(esc).join(' ')}</p></div>` : ''}
         <p><strong>רקע קצר:</strong> זה משחק רציף. בכל יד כפתור הדילר עובר כיסא אחד, הפוזיציה שלך משתנה, הבליינדים זזים איתו, והערימות ממשיכות ליד הבאה. חבובה מחלקת לך יד, פותחת פלופ, טרן וריבר, ובכל שלב מסבירה מה היד שלך שווה מול מה שנפתח על השולחן. היריבים הם אלופים בסגנונות שונים: הם מחליטים לפי הקלפים שלהם, המיקום, הלוח, הקופה והערימות, בלי לראות את הקלפים שלך. לפעמים אף אחד לא מעלה, לפעמים אלוף פותח או מעלה בחזרה, אחרי צ׳ק שלך הוא יכול להמר, ובלוף שלך לא יקפל יד חזקה. כל המלצה בנויה כמו חשיבת אלופים: טווח, מחיר, מטרה ותוכנית לרחוב הבא, עם סטייה מהבסיס רק לפי התנהגות היריבים. חבובה אומרת במפורש מתי לבלף, מתי זה חצי־בלוף, מתי לא לבלף, וגם מעריכה אם מבלפים אותך לפי גודל ההימור והקופה, המיקום יחסית לדילר, הלוח והתנהגות היריבים. בכל מצב אתה מחליט: לקפל, להשוות או לעלות. גם אחרי קיפול אפשר להמשיך כצופה עד סוף היד ולקבל בכל רחוב המלצה היפותטית והסבר. זו המלצת לימוד, לא הבטחת ניצחון ולא ייעוץ להימור בכסף אמיתי.</p>
         ${narrateBtn('שולחן תרגול ומשחק רציף. בכל יד כפתור הדילר עובר כיסא אחד, הפוזיציה שלך משתנה, והבליינדים והערימות ממשיכים ליד הבאה. מקבלים שני קלפים, אחר כך נפתחים פלופ, טרן וריבר. בכל שלב מחליטים לקפל, להשוות או לעלות, ויש המלצה במסגרת טווח, מחיר, מטרה ותוכנית, לפי היד, הלוח, המיקום, הקופה והתנהגות היריבים. גם אחרי קיפול אפשר להמשיך כצופה עד הסוף.', 'שולחן תרגול')}
         <p class="muted">הקופה והמחיר לתשלום נגזרים מהבליינדים ומהמהלכים ביד, לא מוקלדים ידנית. שינוי מספר השחקנים מתחיל משחק חדש וסבב דילר חדש. סדר הפוזיציות: הדילר עובר כיסא אחד בכל יד; אתה נשאר באותו כיסא, אבל התפקיד שלך מתחלף.</p>
