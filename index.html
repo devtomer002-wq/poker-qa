@@ -1077,6 +1077,145 @@ body.table-view .brand strong{white-space:normal;max-width:none;overflow:visible
   .poker-table:has(.call-picker) .compare-zone .hero-seat .playing-card{width:28px;height:40px}
 }
 
+/* v0.23.0 — מסך פשוט, רואים הכול.
+   על המסך רק: שחקנים ומה עשו, לוח, היד שלך, ופעולות.
+   ההמלצה מוסתרת כברירת מחדל ומופיעה רק בלחיצה על "💡 המלצה",
+   וגם אז רק כותרת ושורת סיכוי/מחיר — ההסבר המלא ב"אפשרויות והסבר".
+   אין אליפסה, אין אזורים שגוללים בתוך עצמם, אין טקסט חתוך:
+   הכול בזרימה אחת, ואם המסך קצר מדי הדף גולל במקום לחתוך. */
+body.table-view main{max-width:880px;overflow-y:auto}
+.game-screen{height:auto;min-height:100%}
+.game-topbar{justify-content:center;font-size:.92rem}
+.game-screen .poker-table{
+  display:flex;flex-direction:column;gap:.5rem;height:auto;overflow:visible;
+  background:#14532d;border:4px solid #6b3f22;border-radius:1.1rem;
+  box-shadow:none;padding:.6rem;
+}
+.table-toolbar{display:grid;grid-template-columns:1fr 1fr;gap:.5rem}
+.table-toolbar button{min-height:44px;font-size:1rem;font-weight:900}
+.opponent-row{display:grid;gap:.4rem;overflow:visible}
+.opponent-row.opponents-1{grid-template-columns:minmax(0,1fr)}
+.opponent-row.opponents-2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.opponent-row.opponents-3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.opponent-row.opponents-4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.opponent-row.opponents-5{grid-template-columns:repeat(5,minmax(0,1fr))}
+.seat{gap:.25rem}
+.seat-label{width:100%;font-size:.82rem;line-height:1.25;padding:.25rem .35rem;border-radius:.65rem}
+.seat-label small{font-size:.74rem}
+.seat-action{font-size:.74rem}
+.seat .playing-card{width:34px;height:48px;font-size:1rem}
+.compare-zone{
+  width:100%;gap:.45rem;padding:.55rem .45rem;overflow:visible;
+  background:rgba(0,0,0,.25);border:1px solid rgba(255,255,255,.3);border-radius:.95rem;
+}
+.board-area{display:flex;flex-direction:column;align-items:center;gap:.45rem;width:100%}
+.street-badge{margin:0;font-size:1rem;padding:.3rem .8rem;white-space:normal;text-align:center}
+.board-cards{gap:.4rem;flex-wrap:nowrap}
+.board-cards .playing-card{width:56px;height:80px;font-size:1.3rem}
+.compare-zone .hero-seat{flex-wrap:wrap;gap:.5rem;width:100%}
+.compare-zone .hero-seat .seat-label{flex:0 1 auto;width:auto;font-size:.85rem}
+.compare-zone .hero-seat .playing-card{width:54px;height:77px;font-size:1.25rem}
+.hero-hand-label{font-size:.95rem}
+.poker-table .table-advice{
+  width:100%;padding:.55rem .75rem;overflow:visible;text-align:center;
+}
+.table-advice .rail-kicker{font-size:.8rem;margin:0}
+.table-advice h2{font-size:1.25rem;line-height:1.25;margin:.1rem 0}
+.table-advice .advice-meta{font-size:.92rem;line-height:1.45;margin:0}
+.poker-table .game-status{
+  width:100%;margin:0;padding:.5rem .7rem;max-height:none;overflow:visible;
+  background:#fff;color:#1d2a24;border:none;border-radius:.8rem;font-size:.95rem;line-height:1.45;
+}
+/* המלצה גלויה או פאנל פתוח: המשוב הקודם לא נערם מתחת — הוא ביומן. */
+.poker-table:has(.table-advice.recommendation) .game-status,
+.poker-table:has(.raise-picker) .table-advice,
+.poker-table:has(.call-picker) .table-advice,
+.poker-table:has(.raise-picker) .game-status,
+.poker-table:has(.call-picker) .game-status{display:none}
+.poker-table .action-dock{width:100%;padding:0;background:none;border:none}
+.primary-actions{gap:.5rem}
+.game-action{min-height:62px;font-size:1.12rem}
+.game-more{margin-top:.5rem}
+.game-options .secondary-actions{display:flex;gap:.4rem;flex-wrap:wrap;margin:.4rem 0}
+.game-options .secondary-actions button{min-height:42px}
+
+@media (orientation:portrait) and (max-width:760px){
+  body.table-view .topbar{padding:.25rem .4rem}
+  body.table-view .tabs button{min-height:36px;font-size:.92rem}
+  body.table-view main{padding:.3rem}
+  .game-screen{padding:.35rem}
+  .game-topbar{font-size:.84rem;gap:.3rem;flex-wrap:wrap;overflow:visible}
+  .game-screen .poker-table{gap:.42rem;padding:.5rem .45rem}
+  .table-toolbar button{min-height:42px;font-size:.95rem}
+  .seat-label{font-size:.74rem;padding:.2rem .25rem}
+  .seat-label small{font-size:.68rem}
+  .seat-action{font-size:.68rem}
+  .seat .playing-card{width:30px;height:43px;font-size:.92rem}
+  .compare-zone{padding:.45rem .3rem;gap:.38rem}
+  .street-badge{font-size:.92rem;padding:.25rem .6rem}
+  .board-cards{gap:.3rem}
+  .board-cards .playing-card{width:min(15.5vw,52px);height:min(22vw,74px);font-size:1.15rem}
+  .compare-zone .hero-seat .playing-card{width:min(15vw,50px);height:min(21.4vw,71px);font-size:1.1rem}
+  .hero-hand-label{font-size:.88rem}
+  .table-advice h2{font-size:1.12rem}
+  .table-advice .advice-meta{font-size:.86rem}
+  .poker-table .game-status{font-size:.9rem;padding:.45rem .6rem}
+  .game-action{min-height:58px;font-size:1.05rem}
+  /* עם המלצה גלויה הקלפים קטנים במעט כדי שהכול יישאר במסך אחד */
+  .poker-table:has(.table-advice.recommendation) .board-cards .playing-card{width:min(14vw,47px);height:min(20vw,67px)}
+  .poker-table:has(.table-advice.recommendation) .compare-zone .hero-seat .playing-card{width:min(13.5vw,45px);height:min(19.3vw,64px)}
+}
+
+@media (orientation:landscape) and (max-height:540px){
+  body.table-view .topbar{padding:.2rem .45rem}
+  body.table-view .tabs button{min-height:32px}
+  body.table-view main{padding:.25rem}
+  .game-screen{padding:.3rem}
+  .game-topbar{font-size:.82rem}
+  .game-more{display:none}
+  .game-screen .poker-table{
+    display:grid;gap:.4rem .55rem;padding:.45rem .55rem;
+    grid-template-columns:minmax(0,.95fr) minmax(0,1.5fr) minmax(0,1fr);
+    grid-template-rows:auto minmax(0,1fr) auto;
+    grid-template-areas:"toolbar toolbar toolbar" "opponents compare advice" "actions actions actions";
+    align-items:center;
+  }
+  .game-screen .poker-table:not(:has(.table-advice)){
+    grid-template-areas:"toolbar toolbar toolbar" "opponents compare compare" "actions actions actions";
+  }
+  .table-toolbar{grid-area:toolbar;grid-template-columns:1fr 1fr}
+  .table-toolbar button{min-height:38px}
+  .opponent-row{grid-area:opponents;display:flex;flex-direction:column;gap:.35rem;overflow:visible}
+  .opponent-row>.seat{flex-direction:row;justify-content:space-between;align-items:center;width:100%}
+  .opponent-row .seat-label{flex:1 1 auto;width:auto;text-align:start;font-size:.74rem}
+  .opponent-row .seat-label small{display:inline;margin-inline-start:.3rem}
+  .opponent-row .seat-action{display:inline-block;margin-inline-start:.3rem}
+  .seat .playing-card{width:26px;height:37px;font-size:.85rem}
+  .compare-zone{grid-area:compare;align-self:center;padding:.4rem .4rem;gap:.32rem}
+  .street-badge{font-size:.88rem;padding:.2rem .55rem}
+  .board-cards .playing-card{width:44px;height:63px;font-size:1.05rem}
+  .compare-zone .hero-seat .playing-card{width:42px;height:60px;font-size:1rem}
+  .hero-hand-label{font-size:.85rem}
+  .poker-table .table-advice{grid-area:advice;align-self:center}
+  .poker-table .game-status{grid-area:advice;align-self:center}
+  .poker-table .action-dock{grid-area:actions}
+  .game-action{min-height:52px}
+}
+@media (orientation:landscape) and (max-height:540px){
+  .game-screen .poker-table:not(:has(.table-advice)):not(:has(.game-status)){
+    grid-template-areas:"toolbar toolbar toolbar" "opponents compare compare" "actions actions actions";
+  }
+  .game-screen .poker-table:not(:has(.table-advice)):has(.game-status){
+    grid-template-areas:"toolbar toolbar toolbar" "opponents compare advice" "actions actions actions";
+  }
+}
+@media (orientation:portrait) and (max-width:760px){
+  .poker-table.hand-over .board-cards .playing-card{width:min(13.5vw,46px);height:min(19.3vw,65px)}
+  .poker-table.hand-over .compare-zone .hero-seat .playing-card{width:min(13vw,44px);height:min(18.6vw,63px)}
+  .poker-table.hand-over .seat .playing-card{width:27px;height:39px}
+  .result-reason{font-size:.9rem;margin:.25rem 0 0}
+}
+
 </style>
 </head>
 <body class="age-locked">
@@ -1085,7 +1224,7 @@ body.table-view .brand strong{white-space:normal;max-width:none;overflow:visible
       <span class="brand-mark" aria-hidden="true">♠</span>
       <div>
         <strong>פוקר עם חבובה</strong>
-        <small>משחק לימודי · גרסה v0.22.0 · <span class="age-badge">18+</span> · בלי כסף אמיתי</small>
+        <small>משחק לימודי · גרסה v0.23.0 · <span class="age-badge">18+</span> · בלי כסף אמיתי</small>
       </div>
     </div>
     <nav class="tabs" aria-label="ניווט ראשי">
@@ -1153,10 +1292,10 @@ const STAGES = [
   },
   {
     id: 2, title: 'גודל הימור: לקבל תשלום מיד חלשה יותר', minutes: 15,
-    background: 'הרקע לשיעור: כשיש לכם יד חזקה, המטרה היא לא רק לנצח אלא לקבל תשלום. הימור קטן מדי נותן ליריב מחיר זול להמשיך, והימור גדול מדי מבריח בדיוק את הידיים החלשות שרצינו שיקראו. בשיעור הזה מכוונים את גודל ההימור לידיים שאנחנו מנצחים.',
+    background: 'הרקע לשיעור: כשיש לכם יד חזקה, המטרה היא לא רק לנצח אלא לקבל תשלום. הימור קטן מדי נותן ליריב מחיר זול להמשיך, והימור גדול מדי מבריח בדיוק את הידיים החלשות שרצינו שישוו. בשיעור הזה מכוונים את גודל ההימור לידיים שאנחנו מנצחים.',
     segments: [
-      { title: 'העיקרון', text: 'כל פעולה תלויה בקופה ובכסף שיש לכם וליריבים: קיפול, צ׳ק, השוואה, פתיחה, הימור ערך ובלוף. הימור ערך מכוון לידיים חלשות יותר שעדיין יקראו, בגודל שהן מוכנות לשלם מתוך הערימה שלהן, בלי לסכן חלק גדול מהערימה שלכם בלי סיבה ובלי להשאיר מאחור סכום חסר משמעות.' },
-      { title: 'הטריק במצב', text: 'על לוח יבש, בלי הרבה משיכות, אפשר להמר קטן יותר ולקבל קריאות רבות. על לוח רטוב עם משיכות רבות מהמרים גדול יותר, כדי שמשיכה תשלם מחיר לא משתלם.' },
+      { title: 'העיקרון', text: 'כל פעולה תלויה בקופה ובכסף שיש לכם וליריבים: קיפול, צ׳ק, השוואה, פתיחה, הימור ערך ובלוף. הימור ערך מכוון לידיים חלשות יותר שעדיין ישוו, בגודל שהן מוכנות לשלם מתוך הערימה שלהן, בלי לסכן חלק גדול מהערימה שלכם בלי סיבה ובלי להשאיר מאחור סכום חסר משמעות.' },
+      { title: 'הטריק במצב', text: 'על לוח יבש, בלי הרבה משיכות, אפשר להמר קטן יותר ולקבל השוואות רבות. על לוח רטוב עם משיכות רבות מהמרים גדול יותר, כדי שמשיכה תשלם מחיר לא משתלם.' },
       { title: 'טעות נפוצה', text: 'להמר תמיד חצי קופה בלי קשר ללוח ולערימות. אותו גודל הוא לחץ אחר לגמרי כשהערימה קצרה יחסית לקופה, כשהיריב מחויב לקופה, או כשעוד הרבה כסף נשאר מאחור לרחובות הבאים.' }
     ],
     scenes: [
@@ -1166,20 +1305,20 @@ const STAGES = [
     ],
     scenario: {
       prompt: 'מצב: קופה 100. יש לך A♠K♦ על לוח A♣7♦2♠. היריב קרא עד כאן וכנראה מחזיק זוג חלש יותר או אס עם קיקר נמוך. מה עדיף?',
-      options: ['להמר 35 כדי לקבל קריאה מידיים חלשות יותר', 'להמר 200 כדי שכולם יקפלו', 'לעשות צ׳ק כדי לא להפחיד אף אחד'],
+      options: ['להמר 35 כדי לקבל השוואה מידיים חלשות יותר', 'להמר 200 כדי שכולם יקפלו', 'לעשות צ׳ק כדי לא להפחיד אף אחד'],
       correct: 0,
       explain: 'על לוח יבש, הימור של כשליש קופה מקבל תשלום מהידיים החלשות. הימור כפול מהקופה מבריח אותן, וצ׳ק מוותר על ערך.'
     },
     quiz: [
-      { q: 'הימור ערך מכוון בעיקר ל…', options: ['ידיים חזקות מאיתנו', 'ידיים חלשות יותר שיקראו', 'ידיים שכבר קיפלו'], correct: 1, explain: 'מרוויחים כשיד חלשה יותר משלמת.' },
+      { q: 'הימור ערך מכוון בעיקר ל…', options: ['ידיים חזקות מאיתנו', 'ידיים חלשות יותר שישוו', 'ידיים שכבר קיפלו'], correct: 1, explain: 'מרוויחים כשיד חלשה יותר משלמת.' },
       { q: 'על לוח עם משיכות רבות, בדרך כלל…', options: ['מהמרים גדול יותר כדי לגבות מחיר מהמשיכות', 'מהמרים הכי קטן שאפשר', 'תמיד עושים צ׳ק'], correct: 0, explain: 'משיכה צריכה לשלם מחיר שלא משתלם לה.' }
     ]
   },
   {
     id: 3, title: 'בלוף: רק כשהסיפור הגיוני', minutes: 15,
-    background: 'הרקע לשיעור: בלוף טוב הוא לא שקר אקראי אלא סיפור שהיריב מאמין לו. אם היד החזקה שאתם מייצגים לא מתאימה למה שעשיתם ברחובות הקודמים, יריב טוב יקרא. בשיעור הזה בוחרים מצבים שבהם הבלוף הגיוני, ומוותרים עליו כשהיריב אוהב לקרוא.',
+    background: 'הרקע לשיעור: בלוף טוב הוא לא שקר אקראי אלא סיפור שהיריב מאמין לו. אם היד החזקה שאתם מייצגים לא מתאימה למה שעשיתם ברחובות הקודמים, יריב טוב יקרא. בשיעור הזה בוחרים מצבים שבהם הבלוף הגיוני, ומוותרים עליו כשהיריב אוהב להשוות.',
     segments: [
-      { title: 'העיקרון', text: 'חצי־בלוף עם משיכה הוא הבלוף הבטוח יותר: אם היריב קורא, עדיין אפשר להשתפר. גודל הבלוף לא קבוע: בוחרים את הגודל הקטן ביותר שמפעיל לחץ אמיתי לפי הקופה, הערימה שלך וערימות היריבים. הימור קטן מדי לא מקפל, והימור גדול מדי מסכן הרבה בלי להוסיף מספיק קיפולים.' },
+      { title: 'העיקרון', text: 'חצי־בלוף עם משיכה הוא הבלוף הבטוח יותר: אם היריב משווה, עדיין אפשר להשתפר. גודל הבלוף לא קבוע: בוחרים את הגודל הקטן ביותר שמפעיל לחץ אמיתי לפי הקופה, הערימה שלך וערימות היריבים. הימור קטן מדי לא מקפל, והימור גדול מדי מסכן הרבה בלי להוסיף מספיק קיפולים.' },
       { title: 'הטריק במצב', text: 'קלף מפחיד ברחוב האחרון, שמשלים משיכה אפשרית או מביא אס, מאפשר לייצג יד חזקה. בודקים כמה צריך לסכן כדי לזכות בקופה, כמה קיפולים צריך, כמה נשאר לך מאחור וכמה היריב צריך לשלם מתוך הערימה שלו. מול ערימה קצרה היריב מחויב יותר ויקרא רחב; עם ערימה קצרה שלך לפעמים אול־אין הוא הגודל היחיד ההגיוני, ולפעמים עדיף לא לבלף.' },
       { title: 'טעות נפוצה', text: 'לבלף מול שחקן שלא מקפל, או מול כמה יריבים בבת אחת. ככל שיש יותר יריבים, כך גדל הסיכוי שמישהו מחזיק יד שתקרא.' }
     ],
@@ -1195,17 +1334,17 @@ const STAGES = [
       explain: 'משיכת צבע ורצף היא חצי־בלוף קלאסי: הימור מרוויח מקיפולים וגם מהשיפור. אול־אין מסכן הכול בלי צורך.'
     },
     quiz: [
-      { q: 'מהו חצי־בלוף?', options: ['בלוף עם משיכה שיכולה להשתפר', 'בלוף בחצי מהקופה', 'הימור קטן מאוד'], correct: 0, explain: 'גם אם קוראים, עדיין יש סיכוי לנצח.' },
-      { q: 'מול מי לא מבלפים?', options: ['מול שחקן שמקפל הרבה', 'מול שחקן שקורא כמעט תמיד', 'מול יריב אחד עם יד מוגבלת'], correct: 1, explain: 'בלוף מרוויח רק כשיריב מקפל.' }
+      { q: 'מהו חצי־בלוף?', options: ['בלוף עם משיכה שיכולה להשתפר', 'בלוף בחצי מהקופה', 'הימור קטן מאוד'], correct: 0, explain: 'גם אם משווים, עדיין יש סיכוי לנצח.' },
+      { q: 'מול מי לא מבלפים?', options: ['מול שחקן שמקפל הרבה', 'מול שחקן שמשווה כמעט תמיד', 'מול יריב אחד עם יד מוגבלת'], correct: 1, explain: 'בלוף מרוויח רק כשיריב מקפל.' }
     ]
   },
   {
-    id: 4, title: 'סיכויי קופה: מתי קריאה משתלמת', minutes: 15,
+    id: 4, title: 'סיכויי קופה: מתי השוואה משתלמת', minutes: 15,
     background: 'הרקע לשיעור: הרבה החלטות בפוקר הן חשבון פשוט. אם צריך לשלם מעט כדי לזכות בקופה גדולה, גם סיכוי נמוך יכול להשתלם. אם המחיר גבוה, אותה משיכה בדיוק הופכת להפסד. בשיעור הזה מחשבים מחיר מול סיכוי בלי נוסחאות מפחידות.',
     segments: [
-      { title: 'העיקרון', text: 'סיכויי קופה: מחלקים את מחיר הקריאה בסכום הקופה אחרי הקריאה. קריאה של 20 לקופה שתהיה 100 דורשת לנצח לפחות 20 אחוז מהפעמים כדי לא להפסיד.' },
+      { title: 'העיקרון', text: 'סיכויי קופה: מחלקים את מחיר ההשוואה בסכום הקופה אחרי ההשוואה. השוואה של 20 לקופה שתהיה 100 דורשת לנצח לפחות 20 אחוז מהפעמים כדי לא להפסיד.' },
       { title: 'הטריק במצב', text: 'כלל האצבע למשיכה: כל קלף שמשפר אתכם, אאוט, שווה בערך 2 אחוז לרחוב אחד ו־4 אחוז לשני רחובות. משיכת צבע עם 9 אאוטים היא בערך 19 אחוז לקלף הבא ובערך 35 אחוז עד הסוף.' },
-      { title: 'טעות נפוצה', text: 'לקרוא כי כבר שמתי כסף בקופה. כסף שכבר שולם לא חוזר; ההחלטה היא רק על המחיר הבא מול הסיכוי הבא.' }
+      { title: 'טעות נפוצה', text: 'להשוות כי כבר שמתי כסף בקופה. כסף שכבר שולם לא חוזר; ההחלטה היא רק על המחיר הבא מול הסיכוי הבא.' }
     ],
     scenes: [
       { cards: 'K♥ Q♥', caption: 'רקע קצר: ארבעה לבבות, חסר אחד לצבע. בקופה היו 60, היריב הימר 20, ועכשיו בקופה 80.' },
@@ -1214,12 +1353,12 @@ const STAGES = [
     ],
     scenario: {
       prompt: 'מצב: בקופה היו 60, היריב הימר 20 (עכשיו בקופה 80), ולך משיכת צבע עם 9 אאוטים ברחוב שלפני האחרון. מה החשבון הנכון?',
-      options: ['קריאה של 20 לקופה סופית 100 דורשת כ־20% סיכוי, והמשיכה נותנת כ־19% לקלף אחד, אז זה גבולי ותלוי בהמשך', 'תמיד קוראים למשיכת צבע בכל מחיר', 'תמיד מקפלים משיכה, כי היא לא יד מוכנה'],
+      options: ['השוואה של 20 לקופה סופית 100 דורשת כ־20% סיכוי, והמשיכה נותנת כ־19% לקלף אחד, אז זה גבולי ותלוי בהמשך', 'תמיד משווים למשיכת צבע בכל מחיר', 'תמיד מקפלים משיכה, כי היא לא יד מוכנה'],
       correct: 0,
-      explain: 'החשבון גבולי: 19 אחוז מול מחיר של 20 אחוז. אם צפוי תשלום נוסף כשתפגעו, הקריאה משתפרת; אם היריב יהמר שוב גדול, היא מחמירה.'
+      explain: 'החשבון גבולי: 19 אחוז מול מחיר של 20 אחוז. אם צפוי תשלום נוסף כשתפגעו, ההשוואה משתפרת; אם היריב יהמר שוב גדול, היא מחמירה.'
     },
     quiz: [
-      { q: 'קריאה של 25 לקופה שתהיה 100 דורשת סיכוי של…', options: ['25%', '50%', '5%'], correct: 0, explain: '25 חלקי 100 הם 25 אחוז.' },
+      { q: 'השוואה של 25 לקופה שתהיה 100 דורשת סיכוי של…', options: ['25%', '50%', '5%'], correct: 0, explain: '25 חלקי 100 הם 25 אחוז.' },
       { q: 'כמה אאוטים יש למשיכת צבע רגילה?', options: ['4', '9', '13'], correct: 1, explain: 'נשארו 9 קלפים מאותה סדרה.' }
     ]
   },
@@ -1228,7 +1367,7 @@ const STAGES = [
     background: 'הרקע לשיעור: שחקנים טובים לא מנחשים קלף מדויק. הם בונים טווח: כל הידיים שהיריב היה משחק ככה עד עכשיו. כל פעולה מצמצמת את הטווח, ובסוף מחליטים מול קבוצת ידיים, לא מול ניחוש אחד. בשיעור הזה מתרגלים חשיבה בטווחים.',
     segments: [
       { title: 'העיקרון', text: 'כל פעולה מספרת סיפור. מי שהעלה לפני הפלופ, הימר בפלופ ועשה צ׳ק בטורן, כנראה לא מחזיק את היד החזקה ביותר, כי איתה היה ממשיך לגבות ערך. הטווח שלו נעשה מוגבל.' },
-      { title: 'הטריק במצב', text: 'כשיד היריב מוגבלת והלוח מפחיד, הימור גדול יכול לקפל ידיים בינוניות רבות. זה המקום שבו בלוף או הימור ערך דק עובדים, כי היריב כמעט לא מחזיק יד שיכולה לקרוא בנוחות.' },
+      { title: 'הטריק במצב', text: 'כשיד היריב מוגבלת והלוח מפחיד, הימור גדול יכול לקפל ידיים בינוניות רבות. זה המקום שבו בלוף או הימור ערך דק עובדים, כי היריב כמעט לא מחזיק יד שיכולה להשוות בנוחות.' },
       { title: 'טעות נפוצה', text: 'להסתמך על סימן גוף אחד. דפוס חוזר לאורך ידיים רבות, כמו גודל הימור קבוע עם יד חזקה, שווה הרבה יותר ממבט או רעד חד־פעמי.' }
     ],
     scenes: [
@@ -1237,7 +1376,7 @@ const STAGES = [
       { cards: 'CAPPED?', caption: 'אם הידיים החזקות ביותר כנראה היו ממשיכות להמר, הטווח מוגבל ואפשר ללחוץ.' }
     ],
     scenario: {
-      prompt: 'מצב: יריב העלה לפני הפלופ, הימר בפלופ, ועשה צ׳ק בטורן על קלף מפחיד. לך אין יד מוכנה אבל יש משיכה. מה הקריאה הנכונה?',
+      prompt: 'מצב: יריב העלה לפני הפלופ, הימר בפלופ, ועשה צ׳ק בטורן על קלף מפחיד. לך אין יד מוכנה אבל יש משיכה. מה ההשוואה הנכונה?',
       options: ['הוא בטוח מחזיק את היד החזקה ביותר', 'הטווח שלו כנראה מוגבל, והימור יכול לקפל ידיים בינוניות רבות', 'אי אפשר לדעת כלום, אז תמיד מקפלים'],
       correct: 1,
       explain: 'צ׳ק אחרי תוקפנות על קלף מפחיד מצמצם את הטווח. עם משיכה, הימור הוא חצי־בלוף מול טווח שיקפל הרבה.'
@@ -1277,10 +1416,10 @@ const GLOSSARY = [
   ['כפתור (Button)', 'המיקום שמדבר אחרון אחרי הפלופ. המיקום החזק ביותר.'],
   ['בליינדים', 'הימורי חובה של שני שחקנים שמתחילים כל יד ויוצרים קופה ראשונית.'],
   ['טווח (Range)', 'כל הידיים שיריב יכול להחזיק בהתאם לפעולות שלו.'],
-  ['הימור ערך', 'הימור שמטרתו לקבל קריאה מיד חלשה יותר.'],
+  ['הימור ערך', 'הימור שמטרתו לקבל השוואה מיד חלשה יותר.'],
   ['חצי־בלוף', 'הימור עם משיכה: מרוויח מקיפול וגם משיפור היד.'],
   ['אאוטים', 'קלפים שנשארו בחפיסה ומשפרים את היד שלכם.'],
-  ['סיכויי קופה', 'היחס בין מחיר הקריאה לגודל הקופה אחרי הקריאה.'],
+  ['סיכויי קופה', 'היחס בין מחיר ההשוואה לגודל הקופה אחרי ההשוואה.'],
   ['לוח יבש / רטוב', 'יבש: מעט משיכות אפשריות. רטוב: משיכות רבות וידיים אפשריות רבות.'],
   ['טווח מוגבל (Capped)', 'טווח שכמעט לא מכיל את הידיים החזקות ביותר.'],
   ['טילט', 'מצב רגשי אחרי הפסד שגורם להחלטות גרועות ורדיפה.'],
@@ -1353,7 +1492,7 @@ const POSITION_LABELS = {
   early: 'מיקום מוקדם', middle: 'מיקום אמצעי', cutoff: 'קאטאוף',
   button: 'כפתור', smallBlind: 'בליינד קטן', bigBlind: 'בליינד גדול'
 };
-let tableSettings = { position: 'button', opponents: 2, pot: 6, bet: 2, showAdvice: true };
+let tableSettings = { position: 'button', opponents: 2, pot: 6, bet: 2, showAdvice: false };
 let table = null;
 /* פאנל העלאה חופשית: נפתח רק אחרי לחיצה על כפתור ההעלאה/הימור,
    והסכום שבו הוא סכום־יעד (להעלות ל־X), לא תוספת. null = סגור. */
@@ -1370,7 +1509,7 @@ const BIG_BLIND = 4;
 const STARTING_STACK = 200;
 /* מצבי משחק משתנים: בכל יד נשלף מצב אחר מחפיסת מצבים מעורבבת,
    בלי חזרה עד שכל המצבים עברו. כך יש גם ידיים שאף אחד לא מעלה בהן,
-   גם שולחן שמקפל הרבה, גם תחנת קריאות שלא מבלפים מולה וגם שולחן תוקפני.
+   גם שולחן שמקפל הרבה, גם תחנת השוואות שלא מבלפים מולה וגם שולחן תוקפני.
    בכל מצב היריבים הם אלופים בסגנון אחר: הם מחליטים לפי הקלפים שלהם,
    המיקום, הלוח, הקופה והערימות — ולא רואים את קלפי הלומד. */
 const TABLE_SCENARIOS = [
@@ -1387,8 +1526,8 @@ const TABLE_SCENARIOS = [
     foldEquity: 0.58, bluffFriendly: true
   },
   {
-    id: 'limped-calling-station', label: 'אף אחד לא העלה · תחנת קריאות',
-    detail: 'אלופים שקוראים רחב מדי בכוונה לתרגול: משווים הרבה, אבל לא משלמים כל מחיר עם כלום. בלוף כאן יקר.',
+    id: 'limped-calling-station', label: 'אף אחד לא העלה · תחנת השוואות',
+    detail: 'אלופים שמשווים רחב מדי בכוונה לתרגול: משווים הרבה, אבל לא משלמים כל מחיר עם כלום. בלוף כאן יקר.',
     preflop: 'limp',
     foldEquity: 0.24, bluffFriendly: false
   },
@@ -1460,7 +1599,7 @@ function seatBadges(seat) {
 }
 /* תווית פעולה לכל שחקן: הפעולה האחרונה של כל כיסא ברחוב הנוכחי
    (בליינד, קיפול, צ׳ק, השוואה/הימור/העלאה עם סכום, אול־אין, או
-   טרם פעל/תורך), כדי שרואים במבט אחד מה כל אחד עשה בלי לקרוא יומן. */
+   טרם פעל/תורך), כדי שרואים במבט אחד מה כל אחד עשה בלי להשוות יומן. */
 function setSeatAction(seat, kind, label) {
   if (!table) return;
   if (!table.seatActions) table.seatActions = {};
@@ -2161,7 +2300,7 @@ function roundChips(value) { return Math.max(2, Math.round(value / 2) * 2); }
    כל אלוף מחליט כמו שחקן חזק: טווח ומחיר, מיקום יחסית לדילר, לוח,
    קופה, ערימה שלו ושל הלומד, SPR, משיכות וחוסמים. הוא משתמש רק
    בקלפים שלו ובמידע גלוי — קלפי הלומד אינם חלק מהחישוב שלו.
-   הסגנון משתנה לפי מצב התרגול (זהיר, תחנת קריאות, תוקפני, טווח חזק),
+   הסגנון משתנה לפי מצב התרגול (זהיר, תחנת השוואות, תוקפני, טווח חזק),
    אבל בתוך כל סגנון ההחלטה מקצועית: לא מקפלים יד חזקה לבלוף קטן,
    לא משלמים מחיר גדול עם כלום, מבלפים מעט ועם חוסם/סיפור, ומעלים
    בחזרה עם ערך, חצי־בלוף ולעיתים בלוף מאוזן. מטרת הפעולה נשמרת
@@ -2577,7 +2716,7 @@ function moneyContextText(money = moneyContext()) {
     `ערימה אפקטיבית ${money.effectiveStack} ו־SPR כ־${money.spr.toFixed(1)}`;
 }
 /* מחיר מותאם־ערימות להשוואה/קיפול: המחיר המיידי מהקופה הוא רק
-   ההתחלה. קריאה שמחייבת חלק גדול מהערימה או משאירה מאחור סכום
+   ההתחלה. השוואה שמחייבת חלק גדול מהערימה או משאירה מאחור סכום
    קטן יחסית לקופה דורשת סיכוי גבוה יותר, כי ההחלטות הבאות כבר
    כמעט כפויות. מנגד, משיכה עם כסף עתידי אמיתי מאחור (שלך ושל
    היריב) מקבלת הנחת סיכויים מרומזים קטנה — ורק אם באמת נשאר
@@ -2618,7 +2757,7 @@ function bluffStackAdjustment(sizing) {
   const maxCallShare = callShares.length ? Math.max(...callShares) : 0;
   let adjustment = 0;
   /* ערימה קצרה יחסית לקופה = יריב מחויב לקופה וקורא רחב יותר.
-     לכן אותו גודל בלוף מקפל פחות כשSPR נמוך או כשהקריאה היא אול־אין. */
+     לכן אותו גודל בלוף מקפל פחות כשSPR נמוך או כשההשוואה היא אול־אין. */
   if (spr < 1) adjustment -= 0.07;
   else if (spr < 2) adjustment -= 0.04;
   else if (spr > 10) adjustment -= 0.01;
@@ -2629,7 +2768,7 @@ function bluffStackAdjustment(sizing) {
   if (heroStack > 0 && risk >= heroStack) {
     adjustment += minCallShare >= 0.3 ? 0.03 : maxCallShare < 0.15 ? -0.03 : 0;
   }
-  /* מחיר הקריאה של היריב: אם הוא צריך רק סיכוי קטן כדי לקרוא
+  /* מחיר ההשוואה של היריב: אם הוא צריך רק סיכוי קטן כדי להשוות
      (למשל ערימה קצרה מול קופה גדולה), הוא מקפל פחות. אם המחיר
      דורש סיכוי גבוה, אותו גודל מקפל יותר. */
   const representativeCall = opponents.length ? Math.max(...opponents.map((o) => o.callAdditional)) : 0;
@@ -2853,8 +2992,8 @@ function bluffSizingPlan(kind, equityWhenCalled = 0) {
    בודקים גדלים חוקיים לפי הקופה והערימות ובוחרים את הטוב ביותר
    אחרי סיכון. החשבון כולל כמה מסכנים מהערימה שלך, כמה נשאר לך,
    כמה היריב צריך לשלם מתוך הערימה שלו, סיכוי שהוא יקרא בגודל
-   הזה, הסיכוי שלך מול טווח הקריאה שמתחזק ככל שהגודל גדל, ו־SPR
-   שיישאר אחרי קריאה. לא מהמרים מעבר למה שיריב יכול לשלם, לא
+   הזה, הסיכוי שלך מול טווח ההשוואה שמתחזק ככל שהגודל גדל, ו־SPR
+   שיישאר אחרי השוואה. לא מהמרים מעבר למה שיריב יכול לשלם, לא
    מנפחים גודל רק כי הערימה עמוקה, ועם ערימה קצרה יחסית לקופה
    אול־אין יכול להיות הגודל הנכון במקום להשאיר מאחור סכום זעיר. */
 function valueSizingPlan(kind, equityWhenCalled = 0.55) {
@@ -3003,7 +3142,7 @@ function opponentBluffAssessment(required = 0) {
     (context.kind === 'raised' || context.kind === 'betIntoHero');
   if (!facingAggression) {
     return {
-      kind: 'none', label: 'מבלפים אותך? אין הימור לקרוא', shortLabel: 'אין הימור מולך',
+      kind: 'none', label: 'מבלפים אותך? אין הימור להשוות', shortLabel: 'אין הימור מולך',
       probability: 0, signals: [], counterSignals: [], equityAdjustment: 0,
       response: 'אין כרגע הימור או העלאה מולך, ולכן אין בלוף של יריב לזהות.',
       reason: 'אין הימור מולך, ולכן אין כרגע בלוף של יריב לזהות.'
@@ -3257,7 +3396,7 @@ function buildEquityBreakdown({ action, opponents, required, adjustedRequired, r
       : table.scenario.id === 'aggressive'
         ? 'שחקן תוקפני מהמר עם ערך וגם עם בלופים, אבל עדיין לא עם כל יד אקראית'
         : table.scenario.id === 'limped-calling-station'
-          ? 'תחנת קריאות מהמרת לעיתים רחוקות יחסית, אז כשהיא מהמרת הטווח שלה חזק מאקראי, אם כי פחות מטווח חזק מוצהר'
+          ? 'תחנת השוואות מהמרת לעיתים רחוקות יחסית, אז כשהיא מהמרת הטווח שלה חזק מאקראי, אם כי פחות מטווח חזק מוצהר'
           : 'מי שהימר או העלה מייצג טווח חזק יותר מיד אקראית לגמרי';
     adjustments.push({ label: 'טווח מהמר', delta: -rangeDiscount });
     lines.push(`התאמת טווח ${equityDeltaText(-rangeDiscount)} נקודות אחוז: ${why}. בלי ההפחתה הזו היינו מניחים שהמהמר מחזיק יד אקראית, וזה מנפח את הסיכוי.`);
@@ -3279,7 +3418,7 @@ function buildEquityBreakdown({ action, opponents, required, adjustedRequired, r
     if (Math.abs(bluffAdjustment) >= 0.001) adjustments.push({ label: 'קריאת בלוף', delta: bluffAdjustment });
     lines.push(
       `התאמת קריאת־בלוף ${equityDeltaText(bluffAdjustment)} נקודות אחוז: כ־${equityPctText(opponentBluff.probability, 0)} מהטווח שמהמר כך עשוי להיות בלוף (${opponentBluff.label}). ` +
-      `${bluffAdjustment > 0 ? 'חלק בלופים גבוה מעלה את הסיכוי האפקטיבי של יד שתופסת בלוף.' : bluffAdjustment < 0 ? 'ההימור נראה יותר כערך, ולכן מורידים מעט מהסיכוי.' : 'הקריאה קרובה לניטרלית, ולכן כמעט לא מזיזה את האחוז.'}`);
+      `${bluffAdjustment > 0 ? 'חלק בלופים גבוה מעלה את הסיכוי האפקטיבי של יד שתופסת בלוף.' : bluffAdjustment < 0 ? 'ההימור נראה יותר כערך, ולכן מורידים מעט מהסיכוי.' : 'ההשוואה קרובה לניטרלית, ולכן כמעט לא מזיזה את האחוז.'}`);
   }
   const unclamped = raw - rangeDiscount - noPairDiscount - multiwayDiscount + bluffAdjustment;
   const clampDelta = effectiveEquity - unclamped;
@@ -3334,7 +3473,7 @@ function buildEquityBreakdown({ action, opponents, required, adjustedRequired, r
    טווח (לא ניחוש יד מדויקת) ← מחיר (סיכוי נדרש/קיפול נדרש/SPR)
    ← מטרה (ערך/בלוף/תפיסת בלוף/שליטה/חיסכון) ← תוכנית לרחוב הבא.
    הסטייה מהבסיס המאוזן נעשית רק לפי התנהגות היריבים במצב:
-   מול תחנת קריאות ערך רחב ובלי בלוף, מול תוקפני הגנה רחבה רק עם
+   מול תחנת השוואות ערך רחב ובלי בלוף, מול תוקפני הגנה רחבה רק עם
    יד שתופסת בלוף, מול טווח חזק קיפול רחב, ומול טווח מוגבל לחץ. */
 function buildDecisionFrame({ action, sizing, bluff, opponentBluff, effectiveEquity, required, opponents, moneyPlan = null, money = moneyContext(), adjustedRequired = required }) {
   const { pot, bet, position } = tableSettings;
@@ -3352,7 +3491,7 @@ function buildDecisionFrame({ action, sizing, bluff, opponentBluff, effectiveEqu
   const rangeByScenario = {
     'strong-range': 'טווח חזק עם הימורים גדולים',
     aggressive: 'טווח תוקפני: ערך וגם בלופים',
-    'limped-calling-station': 'טווח קורא; כשהוא מהמר, מעט בלופים',
+    'limped-calling-station': 'טווח שמשווה רחב; כשהוא מהמר, מעט בלופים',
     'capped-weak': 'טווח מוגבל וחלש יחסית',
     'no-raise-passive': 'טווח פסיבי שלא הראה כוח',
     'folded-to-hero': 'רק הבליינדים נשארו, והם מקפלים הרבה'
@@ -3376,21 +3515,21 @@ function buildDecisionFrame({ action, sizing, bluff, opponentBluff, effectiveEqu
     const effectiveCall = money.callAmount;
     const adjustedText = Math.abs(adjustedRequired - required) >= 0.005
       ? ` אחרי התאמה לערימות המחיר האפקטיבי הוא כ־${pct(adjustedRequired)}%` +
-        `${adjustedRequired > required ? ' (הקריאה מחייבת חלק גדול מהערימה או משאירה מעט מאחור)' : ' (יש כסף עתידי לזכות בו אם המשיכה תושלם)'}.`
+        `${adjustedRequired > required ? ' (ההשוואה מחייבת חלק גדול מהערימה או משאירה מעט מאחור)' : ' (יש כסף עתידי לזכות בו אם המשיכה תושלם)'}.`
       : '';
     price = `${action === 'fold' ? 'קיפול חוסך' : 'משלמים'} ${effectiveCall}` +
       `${effectiveCall < bet ? ' (אול־אין, העודף חוזר למהמר)' : ''} — ${pct(money.callShare)}% מהערימה שלך ${money.heroStack}, ` +
-      `ונשאר לך ${money.heroBehindAfterCall} מאחור. הקופה ${pot} ותהיה ${money.potAfterCall} אחרי קריאה; ` +
+      `ונשאר לך ${money.heroBehindAfterCall} מאחור. הקופה ${pot} ותהיה ${money.potAfterCall} אחרי השוואה; ` +
       `צריך כ־${pct(required)}% סיכוי מיידי, והסיכוי המותאם כ־${pct(effectiveEquity)}%.${adjustedText} ` +
       `ערימות יריבים פעילים ${money.opponentStacks.join('/') || money.heroStack}, ערימה אפקטיבית ${effectiveStack}, ` +
-      `SPR כ־${spr.toFixed(1)} (${sprText}) ויהיה כ־${money.sprAfterCall.toFixed(1)} אחרי קריאה; ` +
+      `SPR כ־${spr.toFixed(1)} (${sprText}) ויהיה כ־${money.sprAfterCall.toFixed(1)} אחרי השוואה; ` +
       `עוד ${money.futureMoney} צ׳יפים יכולים לעבור ביד. הגנה מאוזנת מול הגודל הזה היא כ־${pct(mdf)}% מהטווח, לא כל יד.`;
     priceShort = `קופה ${pot} · תשלום ${effectiveCall} (${pct(money.callShare)}% מהערימה) · נשאר ${money.heroBehindAfterCall} · מחיר ${pct(adjustedRequired)}%`;
   } else if (action === 'raise' && sizingPlanLocal) {
     price = sizingPlanLocal.explanation +
       (['bluff', 'steal', 'squeeze'].includes(bluff.kind)
         ? ` צריך כ־${pct(bluff.neededFoldEquity)}% קיפולים, וההערכה כ־${pct(bluff.estimatedFoldEquity)}%.`
-        : ` מי שקורא צריך כ־${pct(sizingPlanLocal.opponentCall / Math.max(1, pot + sizingPlanLocal.risk + sizingPlanLocal.opponentCall))}% סיכוי.`);
+        : ` מי שמשווה צריך כ־${pct(sizingPlanLocal.opponentCall / Math.max(1, pot + sizingPlanLocal.risk + sizingPlanLocal.opponentCall))}% סיכוי.`);
     priceShort = `${sizingPlanLocal.shortText} · קופה ${pot}` +
       (['bluff', 'steal', 'squeeze'].includes(bluff.kind)
         ? ` · צריך קיפול ${pct(bluff.neededFoldEquity)}%` : '');
@@ -3399,7 +3538,7 @@ function buildDecisionFrame({ action, sizing, bluff, opponentBluff, effectiveEqu
     const opponentPrice = sizing > 0 ? sizing / Math.max(1, pot + sizing * 2) : 0;
     price = `מסכנים ${risk} (${pct(money.heroStack > 0 ? risk / money.heroStack : 1)}% מהערימה שלך ${money.heroStack}) ` +
       `כדי לזכות בקופה ${pot}, ונשאר לך ${Math.max(0, money.heroStack - risk)} מאחור. ` +
-      `${moneyContextText(money)}; מי שקורא צריך כ־${pct(opponentPrice)}% סיכוי.`;
+      `${moneyContextText(money)}; מי שמשווה צריך כ־${pct(opponentPrice)}% סיכוי.`;
     priceShort = `קופה ${pot} · סיכון ${risk} · נשאר ${Math.max(0, money.heroStack - risk)} · SPR ${spr.toFixed(1)}`;
   } else {
     const standardBet = Math.min(money.heroStack, money.deepestOpponent,
@@ -3427,10 +3566,10 @@ function buildDecisionFrame({ action, sizing, bluff, opponentBluff, effectiveEqu
   else { goal = 'לגבות ערך מידיים חלשות יותר ולהגן מפני משיכות.'; goalShort = 'גביית ערך'; }
 
   const deviation = {
-    'limped-calling-station': 'סטייה מנצלת: מול תחנת קריאות גובים ערך רחב יותר וכמעט לא מבלפים.',
+    'limped-calling-station': 'סטייה מנצלת: מול תחנת השוואות גובים ערך רחב יותר וכמעט לא מבלפים.',
     aggressive: 'סטייה מנצלת: מול תוקפני מגנים רחב יותר רק עם יד שתופסת בלוף ובמחיר מתאים.',
     'strong-range': 'סטייה מנצלת: מול טווח חזק מקפלים רחב יותר מהבסיס המאוזן.',
-    'capped-weak': 'סטייה מנצלת: מול טווח מוגבל לוחצים יותר, כי קשה לו לקרוא בנוחות.',
+    'capped-weak': 'סטייה מנצלת: מול טווח מוגבל לוחצים יותר, כי קשה לו להשוות בנוחות.',
     'folded-to-hero': 'סטייה מנצלת: מול בליינים שמקפלים הרבה גונבים רחב יותר מהכפתור/קאטאוף.',
     'no-raise-passive': 'סטייה מנצלת: מול פסיבי לוחצים בגודל מדוד ולא מניחים כוח שלא הוצג.'
   }[scenario.id] || '';
@@ -3483,7 +3622,7 @@ function tableRecommendation() {
   const opponents = activeOpponentSeats().length;
   const a = table.analysis;
   /* מחיר אמיתי: אי אפשר לשלם יותר מהערימה. אם ההימור גדול מהערימה,
-     זו קריאת אול־אין על חלק מההימור והעודף חוזר למהמר, ולכן
+     זו השוואת אול־אין על חלק מההימור והעודף חוזר למהמר, ולכן
      הסיכוי הנדרש מחושב על הסכום שבאמת משלמים ועל הקופה האפקטיבית. */
   const callAmount = bet > 0 ? Math.min(bet, tableSession.heroStack) : 0;
   const required = bet > 0 ? callAmount / Math.max(1, pot - (bet - callAmount) + callAmount) : 0;
@@ -3499,7 +3638,7 @@ function tableRecommendation() {
     : table.scenario.id === 'limped-calling-station' ? 0.04
     : 0.05;
   /* בלי זוג מול הימור, הסיכוי מול יד אקראית מנופח: מי שהימר מחזיק
-     לרוב לפחות זוג. AQ שהחמיץ פלופ הוא לא קריאה נוחה מול הימור
+     לרוב לפחות זוג. AQ שהחמיץ פלופ הוא לא השוואה נוחה מול הימור
      תוקפני רק כי אס־גבוה מנצח יד אקראית. משיכה חזקה מקבלת הנחה קטנה. */
   const noPairDiscount = table.street > 0 && bet > 0 && a.category === 0
     ? (a.draw.outs >= 8 ? 0.04 : 0.16) : 0;
@@ -3541,7 +3680,7 @@ function tableRecommendation() {
     const facingRaise = context.kind === 'raised';
     const noRaise = context.noRaise;
     const assessment = bluffAssessment(roundChips(Math.max(10, pot * 0.8)));
-    if (facingRaise) reasons.push(`המחיר דורש כ־${Math.round(required * 100)}% סיכוי כדי שהקריאה תשתלם מיד, ומי שהעלה מחזיק בדרך כלל טווח חזק מיד אקראית, לכן צריך מרווח מעל המחיר.`);
+    if (facingRaise) reasons.push(`המחיר דורש כ־${Math.round(required * 100)}% סיכוי כדי שההשוואה תשתלם מיד, ומי שהעלה מחזיק בדרך כלל טווח חזק מיד אקראית, לכן צריך מרווח מעל המחיר.`);
     else reasons.push('אף אחד לא העלה לפניך, ולכן זו החלטת פתיחה או לחץ, לא הגנה מול העלאה.');
     const stealPlan = context.kind === 'foldedToHero' ? bluffSizingPlan('steal', a.equity) : null;
     const squeezePlan = context.kind === 'limped' ? bluffSizingPlan('squeeze', a.equity) : null;
@@ -3593,14 +3732,14 @@ function tableRecommendation() {
       reasons.push(bluff.reason);
     } else if (facingRaise && ['likely', 'possible'].includes(opponentBluff.kind) &&
       score >= defendThreshold - 4 && adjustedRequired <= opponentBluff.probability + 0.04) {
-      action = 'call'; sizing = callAmount; title = `לקרוא ${callAmount} — ייתכן שמבלפים אותך`; confidence = 'נמוכה־בינונית';
+      action = 'call'; sizing = callAmount; title = `להשוות ${callAmount} — ייתכן שמבלפים אותך`; confidence = 'נמוכה־בינונית';
       bluff = bluffVerdict('no', 'לא מעלים בחזרה כאן: אם חלק גדול מהטווח הוא בלוף/גניבה, השוואה משאירה את הבלופים ביד.', assessment);
       reasons.push(opponentBluff.response);
       reasons.push(bluff.reason);
     } else if (facingRaise && score >= defendThreshold && effectiveEquity >= adjustedRequired + (late ? 0.02 : 0.05)) {
-      action = 'call'; sizing = callAmount; title = `לקרוא ${callAmount}`; confidence = 'בינונית';
-      bluff = bluffVerdict('no', 'לא לבלף מול העלאה עם יד שיכולה לקרוא בנוחות; שומרים את הבלוף למצב עם יותר קיפולים.', assessment);
-      reasons.push(`אחרי הפחתת טווח המעלה, הסיכוי המותאם כ־${Math.round(effectiveEquity * 100)}% עדיין גבוה מהמחיר במרווח מספיק כדי לקרוא ולא להעלות.`);
+      action = 'call'; sizing = callAmount; title = `להשוות ${callAmount}`; confidence = 'בינונית';
+      bluff = bluffVerdict('no', 'לא לבלף מול העלאה עם יד שיכולה להשוות בנוחות; שומרים את הבלוף למצב עם יותר קיפולים.', assessment);
+      reasons.push(`אחרי הפחתת טווח המעלה, הסיכוי המותאם כ־${Math.round(effectiveEquity * 100)}% עדיין גבוה מהמחיר במרווח מספיק כדי להשוות ולא להעלות.`);
       reasons.push(bluff.reason);
     } else if (noRaise && position === 'bigBlind') {
       action = 'check'; title = 'לעשות צ׳ק ולראות פלופ בלי לשלם עוד'; confidence = 'בינונית';
@@ -3689,7 +3828,7 @@ function tableRecommendation() {
         const story = assessment.scareCard
           ? 'הקלף האחרון מפחיד ומתאים ליד חזקה שאתה מייצג'
           : assessment.dryBoard
-            ? 'הלוח יבש וקשה ליריבים להחזיק יד שיכולה לקרוא בנוחות'
+            ? 'הלוח יבש וקשה ליריבים להחזיק יד שיכולה להשוות בנוחות'
             : context.kind === 'firstToAct'
               ? 'אתה מדבר ראשון והלוח מתאים ליד חזקה שאתה מייצג'
               : 'הצ׳קים לפניך מראים טווח חלש ומוגבל';
@@ -3703,7 +3842,7 @@ function tableRecommendation() {
           opponents >= 3
             ? 'לא לבלף כאן: מול כמה יריבים מישהו כמעט תמיד יקרא, והצ׳ק חינם.'
             : !table.scenario.bluffFriendly
-              ? 'לא לבלף כאן: היריבים במצב הזה קוראים הרבה או מייצגים טווח חזק, אז בלוף יישרף. צ׳ק שומר צ׳יפים.'
+              ? 'לא לבלף כאן: היריבים במצב הזה משווים הרבה או מייצגים טווח חזק, אז בלוף יישרף. צ׳ק שומר צ׳יפים.'
               : someDraw
                 ? 'לא לבלף עכשיו: המשיכה לא חזקה מספיק והסיכוי לקיפול לא מצדיק את המחיר; עדיף קלף חינם.'
                 : 'לא לבלף כאן: אין משיכה, חוסם או סיפור מספיק אמין, והצ׳ק חינם.',
@@ -3712,7 +3851,7 @@ function tableRecommendation() {
       }
     } else if (['likely', 'possible'].includes(opponentBluff.kind) && a.category === 1 && effectiveEquity < 0.8 &&
       opponentBluff.probability >= adjustedRequired + 0.03 && effectiveEquity >= adjustedRequired - 0.04) {
-      action = 'call'; sizing = callAmount; title = `לקרוא ${callAmount} ולתפוס בלוף אפשרי`;
+      action = 'call'; sizing = callAmount; title = `להשוות ${callAmount} ולתפוס בלוף אפשרי`;
       confidence = opponentBluff.kind === 'likely' ? 'בינונית' : 'נמוכה־בינונית';
       bluff = bluffVerdict('no', 'לא מעלים כאן: העלאה תקפל בעיקר את הבלופים שאתה רוצה לתפוס ותיקרא על ידי ערך.', assessment);
       reasons.push(opponentBluff.response);
@@ -3748,26 +3887,26 @@ function tableRecommendation() {
       action = 'raise'; sizing = riverBluffPlan.sizing;
       title = `להעלות כבלוף לכ־${sizing}`; confidence = 'נמוכה';
       bluff = bluffVerdict('bluff',
-        `בלוף ריבר רק כאן: יריב אחד, הימור קטן, קלף מפחיד או חוסם, וטווח שנראה מוגבל. מול הימור גדול או תחנת קריאות זה היה קיפול. ${riverBluffPlan.explanation}`,
+        `בלוף ריבר רק כאן: יריב אחד, הימור קטן, קלף מפחיד או חוסם, וטווח שנראה מוגבל. מול הימור גדול או תחנת השוואות זה היה קיפול. ${riverBluffPlan.explanation}`,
         riverBluffPlan.assessment, riverBluffPlan);
       reasons.push(bluff.reason);
     } else if (effectiveEquity >= adjustedRequired + 0.05) {
-      action = 'call'; sizing = callAmount; title = `לקרוא ${callAmount}`;
+      action = 'call'; sizing = callAmount; title = `להשוות ${callAmount}`;
       confidence = effectiveEquity >= adjustedRequired + 0.12 ? 'בינונית' : 'נמוכה־בינונית';
-      bluff = bluffVerdict('no', 'לא לבלף כאן: היד מספיק טובה לקריאה, והעלאה תקפל בעיקר ידיים שאתה מנצח ותיקרא על ידי ידיים חזקות.', assessment);
+      bluff = bluffVerdict('no', 'לא לבלף כאן: היד מספיק טובה להשוואה, והעלאה תקפל בעיקר ידיים שאתה מנצח ותיקרא על ידי ידיים חזקות.', assessment);
       reasons.push('הסיכוי המותאם לטווח המהמר עדיין גבוה מהמחיר שצריך לשלם.');
       reasons.push(bluff.reason);
     } else if (table.street < 3 && money.callShare < 0.65 &&
       ((a.draw.outs >= 8 && bet <= pot * (money.futureMoney >= callAmount * 3 ? 0.45 : 0.32)) ||
        (a.draw.outs >= 6 && bet <= pot * (money.futureMoney >= callAmount * 3 ? 0.3 : 0.22)))) {
-      action = 'call'; sizing = callAmount; title = `לקרוא ${callAmount} בגלל המשיכה`; confidence = 'נמוכה';
+      action = 'call'; sizing = callAmount; title = `להשוות ${callAmount} בגלל המשיכה`; confidence = 'נמוכה';
       bluff = bluffVerdict('no', 'לא לבלף בהעלאה כאן: היריב לא מקפל מספיק במצב הזה, אבל המחיר קטן מספיק לראות עוד קלף עם המשיכה.', assessment);
       reasons.push(bluff.reason);
     } else {
       action = 'fold'; title = 'לקפל'; confidence = effectiveEquity < adjustedRequired - 0.08 ? 'גבוהה' : 'בינונית';
       bluff = bluffVerdict('no',
         !table.scenario.bluffFriendly
-          ? 'לא לבלף כאן: מי שהימר במצב הזה קורא הרבה או מייצג כוח, ואין מרווח מספיק מעל המחיר. קיפול חוסך צ׳יפים.'
+          ? 'לא לבלף כאן: מי שהימר במצב הזה משווה הרבה או מייצג כוח, ואין מרווח מספיק מעל המחיר. קיפול חוסך צ׳יפים.'
           : opponents >= 3
             ? 'לא לבלף מול כמה יריבים אחרי הימור; מישהו יקרא. הסיכוי נמוך מהמחיר, אז מקפלים.'
             : 'לא לבלף כאן: ההימור והסיפור של היריב חזקים מדי, ואין לך משיכה או חוסם שמצדיקים העלאה.',
@@ -3782,7 +3921,7 @@ function tableRecommendation() {
        השוואת אול־אין על מה שיש — או צ׳ק אם אין הימור לפניך. */
     action = bet > 0 ? 'call' : 'check';
     sizing = bet > 0 ? callAmount : 0;
-    title = bet > 0 ? `לקרוא ${callAmount} · אול־אין` : 'לעשות צ׳ק';
+    title = bet > 0 ? `להשוות ${callAmount} · אול־אין` : 'לעשות צ׳ק';
     moneyPlan = null;
     reasons.push('הערימה שלך קצרה מכדי להעלות מעל ההימור הנוכחי, ולכן הפעולה האמיתית היא השוואת אול־אין על כל מה שנשאר.');
   }
@@ -3804,7 +3943,7 @@ function tableRecommendation() {
   if (action === 'call' && sizing > callAmount) {
     title = title.replace(String(sizing), String(callAmount)) + ' · אול־אין';
     sizing = callAmount;
-    reasons.push('זו קריאת אול־אין על חלק מההימור: העודף שלא כוסה חוזר למהמר, ופותחים את כל הקלפים עד הצגה.');
+    reasons.push('זו השוואת אול־אין על חלק מההימור: העודף שלא כוסה חוזר למהמר, ופותחים את כל הקלפים עד הצגה.');
   }
   const equityDetail = buildEquityBreakdown({ action, opponents, required, adjustedRequired, rangeDiscount, noPairDiscount, multiwayDiscount, opponentBluff, effectiveEquity });
   const frame = buildDecisionFrame({ action, sizing, bluff, opponentBluff, effectiveEquity, required, opponents, moneyPlan, money, adjustedRequired });
@@ -3890,7 +4029,7 @@ function aggressiveAmount(rec) {
 }
 /* גבולות העלאה חופשית חוקיים: מינימום לפי גודל ההימור/ההעלאה שלפניך,
    מקסימום הוא כל הערימה שלך. אם הערימה לא עוברת את ההימור הנוכחי
-   אי אפשר להעלות — זו רק קריאת אול־אין, והכפתור מבצע אותה ישירות.
+   אי אפשר להעלות — זו רק השוואת אול־אין, והכפתור מבצע אותה ישירות.
    אם המינימום החוקי מעל הערימה, אול־אין מתחת למינימום מותר. */
 function raiseBounds() {
   const heroCommitted = table ? (table.heroCommitted || 0) : 0;
@@ -4062,7 +4201,7 @@ function advanceTable(chosenAction, chosenRaiseAmount = null) {
     tableSettings.pot += paid;
     table.heroCommitted = (table.heroCommitted || 0) + paid;
     if (paid < tableSettings.bet && bettorSeat) {
-      /* קריאת אול־אין על חלק מההימור: העודף שלא כוסה חוזר למהמר,
+      /* השוואת אול־אין על חלק מההימור: העודף שלא כוסה חוזר למהמר,
          הוא לא נשאר בקופה ככסף שאף אחד לא יכול לזכות בו ביושר. */
       const excess = tableSettings.bet - paid;
       tableSettings.pot -= excess;
@@ -4088,14 +4227,14 @@ function advanceTable(chosenAction, chosenRaiseAmount = null) {
     tableSettings.pot += heroPaid;
     table.heroCommitted = (table.heroCommitted || 0) + heroPaid;
     if (table.heroCommitted <= previousCurrentBet) {
-      /* כפתור העלאה עם ערימה קטנה מההימור הוא בעצם קריאת אול־אין
+      /* כפתור העלאה עם ערימה קטנה מההימור הוא בעצם השוואת אול־אין
          על חלק מההימור, לא העלאה: העודף חוזר למהמר ופותחים הכול. */
       const bettorSeat = table.bettorSeat;
       const excess = previousCurrentBet - table.heroCommitted;
       if (excess > 0 && bettorSeat) {
         tableSettings.pot -= excess;
         addToStack(bettorSeat, excess);
-        table.feedback += ` זו קריאת אול־אין על ${table.heroCommitted}, לא העלאה; עודף ${excess} חזר ל${seatName(bettorSeat)}.`;
+        table.feedback += ` זו השוואת אול־אין על ${table.heroCommitted}, לא העלאה; עודף ${excess} חזר ל${seatName(bettorSeat)}.`;
       }
       setSeatAction(0, 'call', `השוואה אול־אין ל־${table.heroCommitted}`);
       if (excess > 0 && bettorSeat) setSeatAction(bettorSeat, 'bet', `הימור ${table.heroCommitted}`);
@@ -4322,7 +4461,7 @@ function renderTable() {
   const aggressiveDefault = clampRaiseAmount(aggressiveAmount(rec));
   /* לחיצה על העלאה/הימור לא מבצעת מיד: היא פותחת בחירת סכום חופשית
      עם ההמלצה בתוכה, ורק אישור מבצע. בלי יכולת להעלות (ערימה לא
-     עוברת את ההימור) הכפתור הוא קריאת אול־אין ישירה. */
+     עוברת את ההימור) הכפתור הוא השוואת אול־אין ישירה. */
   const aggressiveLabel = !bounds.canRaise ? 'אול־אין'
     : (table.street === 0 || tableSettings.bet > 0) ? 'העלאה חופשית' : 'הימור חופשי';
   const adviceText = !tableSettings.showAdvice
@@ -4350,17 +4489,11 @@ function renderTable() {
       ${distributionText ? `<p class="result-distribution">חלוקת הקופה: ${esc(distributionText)}</p>` : ''}
       <p class="result-reason">${esc(result.text)}</p>
     </aside>`
-    : !tableSettings.showAdvice ? `<aside class="advice-rail table-advice advice-hidden" aria-live="polite">
-      <p class="rail-kicker">חבובה ליד השולחן</p>
-      <h2>ההמלצה מוסתרת</h2>
-      <p class="advice-main-reason">אותה יד ממשיכה. בחר פעולה, והמשוב יחשוף את ההמלצה.</p>
-    </aside>`
+    : !tableSettings.showAdvice ? ''
     : `<aside class="advice-rail table-advice recommendation${spectating ? ' spectator-advice' : ''}" aria-live="polite">
       <p class="rail-kicker">${spectating ? 'חבובה · אילו נשארת' : 'המלצת חבובה'}</p>
       <h2>${esc(rec.title)}</h2>
-      <p class="advice-meta"><span class="bluff-chip bluff-${esc(rec.bluff.kind)}">${esc(rec.bluff.label)}</span>${rec.opponentBluff.kind !== 'none' ? ` <span class="opponent-bluff-chip opponent-bluff-${esc(rec.opponentBluff.kind)}" title="${esc(rec.opponentBluff.reason)}">${esc(rec.opponentBluff.shortLabel)}</span>` : ''} ${esc(rec.equityDetail.short)}${tableSettings.bet > 0 && rec.action !== 'raise' ? ` · מחיר דורש כ־${Math.round((rec.adjustedRequired ?? rec.required) * 100)}%` : tableSettings.bet === 0 ? ' · אין מחיר לשלם' : ''}${['bluff','semi','steal','squeeze'].includes(rec.bluff.kind) ? ` · צריך קיפול כ־${Math.round(rec.bluff.neededFoldEquity * 100)}% · משוער כ־${Math.round(rec.bluff.estimatedFoldEquity * 100)}%` : ''}${rec.moneyPlan ? ` · ${esc(rec.moneyPlan.shortText)}` : rec.bluffSizing ? ` · ${esc(rec.bluffSizing.shortText)}` : ''}${table.analysis.draw.labels.length ? ` · כ־${table.analysis.draw.outs} אאוטים` : ''}</p>
-      <p class="advice-main-reason" title="${esc(rec.reasons.join(' '))}">${esc(rec.bluff.reason || '')}</p>
-      <p class="decision-frame" title="${esc(rec.frame.text)}"><strong>טווח</strong> ${esc(rec.frame.rangeShort)} · <strong>מחיר</strong> ${esc(rec.frame.priceShort)} · <strong>מטרה</strong> ${esc(rec.frame.goalShort)} · <strong>תוכנית</strong> ${esc(rec.frame.planShort)}</p>
+      <p class="advice-meta"><span class="bluff-chip bluff-${esc(rec.bluff.kind)}">${esc(rec.bluff.label)}</span>${rec.opponentBluff.kind !== 'none' ? ` <span class="opponent-bluff-chip opponent-bluff-${esc(rec.opponentBluff.kind)}" title="${esc(rec.opponentBluff.reason)}">${esc(rec.opponentBluff.shortLabel)}</span>` : ''} ${esc(rec.equityDetail.short)}${tableSettings.bet > 0 && rec.action !== 'raise' ? ` · מחיר דורש כ־${Math.round((rec.adjustedRequired ?? rec.required) * 100)}%` : tableSettings.bet === 0 ? ' · אין מחיר לשלם' : ''}</p>
     </aside>`;
 
   /* כל כפתורי המשחק על השולחן עצמו: סרגל עליון (משחק מחדש, המלצה, קריינות),
@@ -4368,8 +4501,7 @@ function renderTable() {
      שום כפתור משחק לא קבור בתוך "אפשרויות והסבר". */
   const tableToolbar = `<div class="table-toolbar" aria-label="כפתורי משחק על השולחן">
       <button type="button" class="restart-game-btn" data-restart-game aria-label="משחק מחדש: איפוס ערימות, סבב דילר ויד ראשונה" title="איפוס ערימות וסבב דילר">↻ משחק מחדש</button>
-      <button type="button" data-toggle-advice>${tableSettings.showAdvice ? 'הסתר המלצה' : 'הצג המלצה'}</button>
-      <button type="button" class="narrate" data-narrate="${esc(adviceText)}" aria-label="קריינות ההמלצה">🔊 המלצה</button>
+      <button type="button" data-toggle-advice aria-pressed="${tableSettings.showAdvice}">${tableSettings.showAdvice ? 'הסתר המלצה' : '💡 המלצה'}</button>
     </div>`;
   const pickerOpen = Boolean(raisePicker && !decisionOver && bounds.canRaise);
   const pickerAmount = pickerOpen ? clampRaiseAmount(raisePicker.amount) : aggressiveDefault;
@@ -4427,8 +4559,6 @@ function renderTable() {
       <span>אתה: ${POSITION_LABELS[tableSettings.position]}</span>
       <span class="game-dealer">דילר: ${seatName(tableSession.dealerSeat)}</span>
       <span>ערימה: ${tableSession.heroStack}</span>
-      <span class="game-next">ביד הבאה: ${POSITION_LABELS[nextHeroPosition()]}</span>
-      <span class="rotate-hint">↻ לרוחב נוח יותר</span>
     </div>
 
     <div class="game-layout">
@@ -4451,7 +4581,6 @@ function renderTable() {
           </div>
           <div class="compare-zone" aria-label="השוואת קלפים: הלוח למעלה, היד שלך מיד מתחתיו">
           <div class="board-area">
-            <div class="scenario-badge" aria-label="מצב המשחק ביד הזו"><strong>מצב:</strong> ${esc(table.scenario.label)} · ${esc(table.actionContext.label)}</div>
             <div class="street-badge">${spectating ? 'צופה אחרי קיפול · ' : ''}${STREET_NAMES[table.street]} · קופה ${tableSettings.pot}${tableSettings.bet ? ` · ${spectating ? 'הימור היפותטי' : 'לתשלום'} ${tableSettings.bet}` : ' · אין הימור לפניך'}</div>
             <div class="card-row board-cards" aria-label="קלפים משותפים">
               ${Array.from({ length: 5 }, (_, i) => board[i] ? cardHtml(board[i]) : emptyCardHtml(i < 3 ? 'פלופ טרם נפתח' : i === 3 ? 'טרן טרם נפתח' : 'ריבר טרם נפתח')).join('')}
@@ -4484,7 +4613,6 @@ function renderTable() {
               : `
               <button type="button" data-deal-hand class="game-action call-action next-hand-action" aria-label="היד הבאה, הדילר זז"><span class="action-label">היד הבאה</span><span class="action-sub">הדילר זז</span></button>`}
           </div>
-            ${secondaryActions}
           </div>
         </div>
       </div>
@@ -4495,15 +4623,18 @@ function renderTable() {
       <div class="game-more-body">
         <div class="game-options">
           <label>שחקנים <select id="table-opponents" aria-label="מספר שחקנים בשולחן, כולל אותך">${[1, 2, 3, 4, 5].map((n) => `<option value="${n}" ${tableSettings.opponents === n ? 'selected' : ''}>${n + 1}</option>`).join('')}</select></label>
-          <span class="muted">כפתורי המשחק, ההמלצה ומשחק מחדש נמצאים על השולחן עצמו.</span>
+          <span class="muted">ההמלצה מופיעה רק אחרי לחיצה על כפתור "💡 המלצה" שעל השולחן.</span>
+          ${secondaryActions}
+          <button type="button" class="narrate" data-narrate="${esc(adviceText)}">🔊 קריינות ההמלצה</button>
         </div>
         ${tableSettings.showAdvice && !result ? `<div class="decision-frame-full"><h2>טווח · מחיר · מטרה · תוכנית</h2><ol><li><strong>טווח:</strong> ${esc(rec.frame.range)}</li><li><strong>מחיר:</strong> ${esc(rec.frame.price)}</li><li><strong>מטרה:</strong> ${esc(rec.frame.goal)}</li><li><strong>תוכנית:</strong> ${esc(rec.frame.plan)}</li></ol><div class="equity-detail-full"><h2>סיכוי — למה בפירוט</h2><p class="equity-equation">${esc(rec.equityDetail.equation)}</p><ol>${rec.equityDetail.lines.map((line) => `<li>${esc(line)}</li>`).join('')}</ol></div><p><strong>למה?</strong> ${rec.reasons.slice(0, -1).map(esc).join(' ')}</p></div>` : ''}
+        <p><strong>המצב ביד הזו:</strong> ${esc(table.scenario.label)} · ${esc(table.actionContext.label)}</p>
         <p><strong>רקע קצר:</strong> זה משחק רציף. בכל יד כפתור הדילר עובר כיסא אחד, הפוזיציה שלך משתנה, הבליינדים זזים איתו, והערימות ממשיכות ליד הבאה. חבובה מחלקת לך יד, פותחת פלופ, טרן וריבר, ובכל שלב מסבירה מה היד שלך שווה מול מה שנפתח על השולחן. היריבים הם אלופים בסגנונות שונים: הם מחליטים לפי הקלפים שלהם, המיקום, הלוח, הקופה והערימות, בלי לראות את הקלפים שלך. לפעמים אף אחד לא מעלה, לפעמים אלוף פותח או מעלה בחזרה, אחרי צ׳ק שלך הוא יכול להמר, ובלוף שלך לא יקפל יד חזקה. כל המלצה בנויה כמו חשיבת אלופים: טווח, מחיר, מטרה ותוכנית לרחוב הבא, עם סטייה מהבסיס רק לפי התנהגות היריבים. חבובה אומרת במפורש מתי לבלף, מתי זה חצי־בלוף, מתי לא לבלף, וגם מעריכה אם מבלפים אותך לפי גודל ההימור והקופה, המיקום יחסית לדילר, הלוח והתנהגות היריבים. בכל מצב אתה מחליט: לקפל, להשוות או לעלות. גם אחרי קיפול אפשר להמשיך כצופה עד סוף היד ולקבל בכל רחוב המלצה היפותטית והסבר. זו המלצת לימוד, לא הבטחת ניצחון ולא ייעוץ להימור בכסף אמיתי.</p>
         ${narrateBtn('שולחן תרגול ומשחק רציף. בכל יד כפתור הדילר עובר כיסא אחד, הפוזיציה שלך משתנה, והבליינדים והערימות ממשיכים ליד הבאה. מקבלים שני קלפים, אחר כך נפתחים פלופ, טרן וריבר. בכל שלב מחליטים לקפל, להשוות או לעלות, ויש המלצה במסגרת טווח, מחיר, מטרה ותוכנית, לפי היד, הלוח, המיקום, הקופה והתנהגות היריבים. גם אחרי קיפול אפשר להמשיך כצופה עד הסוף.', 'שולחן תרגול')}
         <p class="muted">הקופה והמחיר לתשלום נגזרים מהבליינדים ומהמהלכים ביד, לא מוקלדים ידנית. שינוי מספר השחקנים מתחיל משחק חדש וסבב דילר חדש. סדר הפוזיציות: הדילר עובר כיסא אחד בכל יד; אתה נשאר באותו כיסא, אבל התפקיד שלך מתחלף.</p>
         ${tableSession.sequence.length ? `<h2>רצף המשחק</h2><ol class="hand-history">${tableSession.sequence.map((h) => `<li>יד ${h.handNumber}: דילר ${h.dealerSeat === 0 ? 'אצלך' : `אצל אלוף ${h.dealerSeat}`}, הפוזיציה שלך ${POSITION_LABELS[h.heroPosition]}${h.scenario ? ` · ${esc(h.scenario)}` : ''}. ${esc(h.result)}</li>`).join('')}</ol>` : ''}
         ${table.history.length ? `<h2>יומן היד</h2><ol class="hand-history">${table.history.map((h) => {
-          const actionLabel = { fold: 'קיפול', check: 'צ׳ק', call: 'קריאה', raise: 'הימור או העלאה', spectator: 'צפייה אחרי קיפול', skip: 'פתיחה בלי החלטה' }[h.chosenAction] || h.chosenAction;
+          const actionLabel = { fold: 'קיפול', check: 'צ׳ק', call: 'השוואה', raise: 'הימור או העלאה', spectator: 'צפייה אחרי קיפול', skip: 'פתיחה בלי החלטה' }[h.chosenAction] || h.chosenAction;
           const verdict = h.matched === null || h.matched === undefined ? '' : h.matched ? ' ✓' : ' — שונה מההמלצה';
           const recommendationLabel = h.chosenAction === 'spectator' ? 'ההמלצה ההיפותטית אילו נשארת' : 'ההמלצה הייתה';
           return `<li><strong>${esc(h.streetName)}</strong> (${esc(h.boardText)})${h.situation ? ` · ${esc(h.situation)}` : ''}: ${esc(actionLabel)}${h.chosenAmount ? ` ל־${h.chosenAmount}` : ''}, ${recommendationLabel}: ${esc(h.recommended)}${h.bluff ? ` · ${esc(h.bluff)}` : ''}${h.opponentBluff ? ` · ${esc(h.opponentBluff)}` : ''}${h.frame ? `<br><span class="muted">${esc(h.frame)}</span>` : ''}${verdict}${h.explanation ? `<br><span class="muted">הסבר: ${esc(h.explanation)}</span>` : ''}</li>`;
@@ -4547,7 +4678,7 @@ function bindTable() {
     button.addEventListener('click', () => {
       /* העלאה/הימור: הלחיצה פותחת בחירת סכום חופשית עם ההמלצה
          בתוכה; רק אישור מבצע את הסכום שנבחר. בלי יכולת להעלות
-         מעל ההימור זו קריאת אול־אין ומבוצעת ישירות. */
+         מעל ההימור זו השוואת אול־אין ומבוצעת ישירות. */
       if (button.dataset.tableAction === 'raise' && raiseBounds().canRaise) {
         callPicker = null;
         raisePicker = { amount: clampRaiseAmount(aggressiveAmount(tableRecommendation())) };
