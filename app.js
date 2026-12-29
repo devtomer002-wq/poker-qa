@@ -1627,12 +1627,12 @@ function bluffAssessment(candidateSizing = 0) {
 }
 function bluffVerdict(kind, reason, assessment, sizingPlan = null) {
   const labels = {
-    bluff: 'בלוף: כן, עכשיו',
-    semi: 'בלוף: כן, חצי־בלוף',
-    steal: 'בלוף: כן, גניבת בליינדים',
-    squeeze: 'בלוף: כן, לחץ על לימפרים',
-    value: 'לא בלוף: הימור ערך',
-    thin: 'לא בלוף טהור: ערך דק / לחץ',
+    bluff: 'העלאת בלוף: שיקפלו',
+    semi: 'חצי־בלוף: שיקפלו או תשתפר',
+    steal: 'העלאת בלוף: שיקפלו את הבליינדים',
+    squeeze: 'העלאת בלוף: שיקפלו הלימפרים',
+    value: 'העלאת ערך: שישוו',
+    thin: 'ערך דק: שישוו, וקיפול גם טוב',
     no: 'בלוף: לא כאן',
     none: 'בלוף: לא רלוונטי'
   };
@@ -1820,9 +1820,21 @@ function valueSizingPlan(kind, equityWhenCalled = 0.55) {
     preferred = Math.max(currentBet * 2.6, pot * (equity >= 0.75 ? 0.8 : 0.65));
     raw = [currentBet * 2.2, currentBet * 2.6, currentBet * 3, pot * 0.85];
   } else {
-    const preferredFraction = (kind === 'thin' ? 0.4 : equity >= 0.78 ? 0.7 : equity >= 0.66 ? 0.56 : 0.46) +
+    /* ערך: לוח רטוב ויד חזקה מצדיקים יותר כדי לגבות ממשיכות;
+       לוח יבש וערך דק צריכים מחיר שיד חלשה עוד תשווה. כמה
+       משווים אפשריים ומיקום מאוחר מאפשרים מעט יותר; רחוב אחרון
+       אין כסף עתידי, אז לא משאירים ערך על השולחן. */
+    const board = visibleBoard();
+    const suitMax = board.length ? Math.max(...SUITS.map((suit) => board.filter((c) => c.suit === suit).length)) : 0;
+    const paired = board.length > 1 && new Set(board.map((c) => c.rank)).size < board.length;
+    const wet = suitMax >= 3 || (board.length >= 3 && board.filter((c) => c.rank >= 10).length >= 2 && !paired);
+    const latePosition = ['button', 'cutoff'].includes(tableSettings.position);
+    const preferredFraction = (kind === 'thin' ? 0.38 : equity >= 0.78 ? 0.7 : equity >= 0.66 ? 0.56 : 0.46) +
       (scenario.id === 'limped-calling-station' ? 0.1 : scenario.id === 'strong-range' ? -0.06 : 0) +
-      (table.street === 3 ? 0.05 : 0);
+      (wet && kind !== 'thin' ? 0.08 : !wet && board.length >= 3 ? -0.05 : 0) +
+      (opponentInfo.length >= 3 && kind !== 'thin' ? 0.04 : 0) +
+      (latePosition ? 0.02 : -0.02) +
+      (table.street === 3 ? 0.05 : money.spr > 6 && kind === 'thin' ? -0.04 : 0);
     preferred = pot * preferredFraction;
     raw = [pot * 0.33, pot * 0.5, pot * 0.66, pot * 0.8, pot];
   }
@@ -1860,7 +1872,9 @@ function valueSizingPlan(kind, equityWhenCalled = 0.55) {
     if (opponentCallShare >= 0.65) callProbability -= 0.14;
     else if (opponentCallShare >= 0.4) callProbability -= 0.07;
     else if (opponentCallShare > 0 && opponentCallShare < 0.1) callProbability += 0.04;
-    if (callers.length >= 3) callProbability += 0.08;
+    if (callers.length >= 3) callProbability += kind === 'thin' ? 0.03 : 0.08;
+    if (scenario.id === 'limped-calling-station') callProbability += 0.1;
+    if (scenario.id === 'strong-range') callProbability -= 0.06;
     callProbability = Math.max(0.06, Math.min(0.9, callProbability));
     const equityAdjusted = Math.max(0.03, equity -
       Math.max(0, risk / pot - 0.45) * 0.07 - (kind === 'thin' ? 0.025 : 0));
@@ -2268,6 +2282,71 @@ function buildEquityBreakdown({ action, opponents, required, adjustedRequired, r
    הסטייה מהבסיס המאוזן נעשית רק לפי התנהגות היריבים במצב:
    מול תחנת השוואות ערך רחב ובלי בלוף, מול תוקפני הגנה רחבה רק עם
    יד שתופסת בלוף, מול טווח חזק קיפול רחב, ומול טווח מוגבל לחץ. */
+
+/* הפרדה מפורשת של מטרת ההעלאה: ערך רוצה השוואה מיד חלשה,
+   בלוף רוצה קיפול, חצי־בלוף מרוויח משניהם, וערך דק לא מתחזה
+   לערך מלא. אותו אובייקט משמש כותרת, מסגרת ופאנל סכום חופשי. */
+function raiseIntentFor({ action, sizing, bluff, moneyPlan = null, money = moneyContext() }) {
+  if (action !== 'raise' || !sizing) return null;
+  const kind = bluff.kind === 'semi' ? 'semi'
+    : ['bluff', 'steal', 'squeeze'].includes(bluff.kind) ? 'bluff'
+    : bluff.kind === 'thin' ? 'thin' : 'value';
+  const plan = moneyPlan || bluff.sizingPlan || null;
+  const risk = plan ? plan.risk : Math.max(0, sizing - money.heroCommitted);
+  const heroBehindAfter = plan ? plan.heroBehindAfter : Math.max(0, money.heroStack - risk);
+  const opponents = activeOpponentStackInfo(sizing);
+  const opponentStacks = plan && plan.opponentStacks && plan.opponentStacks.length
+    ? plan.opponentStacks : opponents.map((o) => o.stackBehind);
+  const opponentCall = plan ? plan.opponentCall
+    : opponents.length ? Math.max(...opponents.map((o) => o.callAdditional)) : 0;
+  const effectiveStack = plan ? plan.effectiveStack : money.effectiveStack;
+  const sprBefore = plan && plan.sprBefore !== undefined ? plan.sprBefore : money.spr;
+  const finalPot = money.pot + risk + opponentCall;
+  const sprAfterCall = plan && plan.sprAfterCall !== undefined ? plan.sprAfterCall
+    : finalPot > 0 ? Math.min(heroBehindAfter, Math.max(0, effectiveStack - opponentCall)) / finalPot : 0;
+  const labels = {
+    value: 'העלאת ערך — המטרה שישוו',
+    thin: 'ערך דק — המטרה שישוו, וקיפול גם טוב',
+    bluff: 'העלאת בלוף — המטרה שיקפלו',
+    semi: 'חצי־בלוף — המטרה שיקפלו, ואם ישוו תשתפר'
+  };
+  const reasons = {
+    value: 'הסכום נבחר כדי שיד חלשה יותר עוד תשווה ותשלם, בלי להבריח אותה ובלי להשאיר כסף על השולחן.',
+    thin: 'זו לא יד חזקה מאוד: הסכום קטן יותר כדי שיד חלשה תשווה, וקיפול של יד עם סיכוי גם טוב לך.',
+    bluff: 'הסכום הוא הקטן שמפעיל לחץ מספיק לקיפולים, בלי לסכן יותר מהנדרש מהערימה.',
+    semi: 'אם יקפלו זכית עכשיו; אם ישוו, המשיכה עוד יכולה להשתפר ולזכות בקופה גדולה יותר.'
+  };
+  const shortText = `${labels[kind]} · ל־${sizing} · קופה ${money.pot} · נשאר לך ${heroBehindAfter} · יריב מוסיף עד ${opponentCall} · SPR ${sprBefore.toFixed(1)}→${sprAfterCall.toFixed(1)}`;
+  const detailText = `${labels[kind]} ל־${sizing}. ${reasons[kind]} קופה ${money.pot}, מסכן עוד ${risk}, נשאר לך ${heroBehindAfter} מאחור. ` +
+    `ערימות יריבים פעילים ${opponentStacks.join('/') || money.heroStack}, ערימה אפקטיבית ${effectiveStack}, ` +
+    `יריב שמשווה מוסיף עד ${opponentCall}, SPR כ־${sprBefore.toFixed(1)} ויהיה כ־${sprAfterCall.toFixed(1)} אחרי השוואה.` +
+    (kind === 'bluff' || kind === 'semi'
+      ? ` צריך כ־${Math.round((bluff.neededFoldEquity || 0) * 100)}% קיפולים וההערכה כ־${Math.round((bluff.estimatedFoldEquity || 0) * 100)}%.`
+      : '');
+  return {
+    kind, label: labels[kind], goal: kind === 'bluff' ? 'שיקפלו' : kind === 'semi' ? 'שיקפלו או תשתפר' : 'שישוו',
+    sizing, risk, pot: money.pot, heroBehindAfter, opponentStacks, opponentCall,
+    effectiveStack, sprBefore, sprAfterCall, shortText, detailText, reason: reasons[kind]
+  };
+}
+function raiseAmountFitText(amount, rec) {
+  if (!rec || rec.action !== 'raise' || !rec.raiseIntent) return '';
+  const intent = rec.raiseIntent;
+  const total = clampRaiseAmount(amount);
+  const ratio = intent.sizing > 0 ? total / intent.sizing : 1;
+  if (ratio >= 0.85 && ratio <= 1.18) return `הסכום מתאים למטרה: ${intent.label}.`;
+  if (ratio < 0.85) {
+    return intent.kind === 'value' || intent.kind === 'thin'
+      ? 'קטן מהמומלץ: יד חלשה תשווה בקלות, אבל תגבה פחות ותיתן מחיר טוב למשיכות.'
+      : 'קטן מהמומלץ: עלול לא לקפל מספיק, ואז שילמת בלי להשיג את הקיפול.';
+  }
+  return intent.kind === 'value'
+    ? 'גדול מהמומלץ: עלול להבריח ידיים חלשות שרצית שישוו, ורק ידיים חזקות יישארו.'
+    : intent.kind === 'thin'
+      ? 'גדול מדי לערך דק: יד חלשה תברח, ויד חזקה תישאר — בדיוק ההפך מהמטרה.'
+      : 'גדול מהמומלץ: מסכן יותר מהערימה בלי תוספת קיפולים שמצדיקה את זה.';
+}
+
 function buildDecisionFrame({ action, sizing, bluff, opponentBluff, effectiveEquity, required, opponents, moneyPlan = null, money = moneyContext(), adjustedRequired = required }) {
   const { pot, bet, position } = tableSettings;
   const a = table.analysis;
@@ -2304,6 +2383,7 @@ function buildDecisionFrame({ action, sizing, bluff, opponentBluff, effectiveEqu
   let price;
   let priceShort;
   const sizingPlanLocal = moneyPlan || bluff.sizingPlan;
+  const raiseIntent = raiseIntentFor({ action, sizing, bluff, moneyPlan, money });
   if (bet > 0 && action !== 'raise') {
     const effectiveCall = money.callAmount;
     const adjustedText = Math.abs(adjustedRequired - required) >= 0.005
@@ -2325,7 +2405,7 @@ function buildDecisionFrame({ action, sizing, bluff, opponentBluff, effectiveEqu
       (['bluff', 'steal', 'squeeze'].includes(bluff.kind)
         ? ` צריך כ־${pct(bluff.neededFoldEquity)}% קיפולים, וההערכה כ־${pct(bluff.estimatedFoldEquity)}%.`
         : ` מי שמשווה צריך כ־${pct(sizingPlanLocal.opponentCall / Math.max(1, pot + sizingPlanLocal.risk + sizingPlanLocal.opponentCall))}% סיכוי.`);
-    priceShort = `${sizingPlanLocal.shortText} · קופה ${pot}` +
+    priceShort = `${raiseIntent ? raiseIntent.shortText : sizingPlanLocal.shortText}` +
       (['bluff', 'steal', 'squeeze'].includes(bluff.kind)
         ? ` · צריך קיפול ${pct(bluff.neededFoldEquity)}%` : '');
   } else if (action === 'raise') {
@@ -2354,11 +2434,11 @@ function buildDecisionFrame({ action, sizing, bluff, opponentBluff, effectiveEqu
   else if (action === 'call' && opponentBluff && ['likely', 'possible'].includes(opponentBluff.kind)) {
     goal = 'לתפוס בלוף אפשרי ולהשאיר את הבלופים ביד, לא להעלות ולקפל אותם.'; goalShort = 'תפיסת בלוף';
   } else if (action === 'call') { goal = 'לממש סיכוי במחיר משתלם בלי לנפח את הקופה.'; goalShort = 'מימוש סיכוי'; }
-  else if (bluff.kind === 'semi') { goal = 'לזכות מקיפולים עכשיו, וגם להשתפר אם ישוו.'; goalShort = 'קיפולים + שיפור'; }
-  else if (['bluff', 'steal', 'squeeze'].includes(bluff.kind)) { goal = 'לזכות בקופה מיד מקיפולים, עם סיפור שמתאים לטווח שאתה מייצג.'; goalShort = 'זכייה מקיפולים'; }
-  else if (bluff.kind === 'thin') { goal = 'ערך דק ולחץ: יד סבירה שמרוויחה גם מקיפולים וגם מהשוואות של ידיים חלשות, לא יד חזקה מאוד.'; goalShort = 'ערך דק / לחץ'; }
+  else if (bluff.kind === 'semi') { goal = 'חצי־בלוף: שיקפלו עכשיו, ואם ישוו המשיכה יכולה להשתפר.'; goalShort = 'חצי־בלוף: קיפול או שיפור'; }
+  else if (['bluff', 'steal', 'squeeze'].includes(bluff.kind)) { goal = 'העלאת בלוף: שיקפלו ותזכה בקופה מיד, עם סיפור שמתאים לטווח שאתה מייצג.'; goalShort = 'בלוף: שיקפלו'; }
+  else if (bluff.kind === 'thin') { goal = 'ערך דק: שישוו ידיים חלשות, וקיפול של יד עם סיכוי גם טוב. זו לא יד חזקה מאוד.'; goalShort = 'ערך דק: שישוו'; }
   else if (table.street === 0) { goal = late ? 'לקחת יוזמה ממיקום מאוחר ולבנות קופה עם יתרון מיקום.' : 'לבנות קופה עם יד חזקה מהטווח של המיקום הזה.'; goalShort = 'יוזמה וערך'; }
-  else { goal = 'לגבות ערך מידיים חלשות יותר ולהגן מפני משיכות.'; goalShort = 'גביית ערך'; }
+  else { goal = 'העלאת ערך: שישוו ידיים חלשות יותר וישלמו, וגם להגן מפני משיכות.'; goalShort = 'ערך: שישוו'; }
 
   const deviation = {
     'limped-calling-station': 'סטייה מנצלת: מול תחנת השוואות גובים ערך רחב יותר וכמעט לא מבלפים.',
@@ -2481,13 +2561,13 @@ function tableRecommendation() {
     if (score >= 86) {
       moneyPlan = valueSizingPlan('premium', Math.max(a.equity, 0.72));
       action = 'raise'; sizing = moneyPlan.sizing;
-      title = `להעלות לכ־${sizing} לערך`; confidence = 'גבוהה';
+      title = `העלאת ערך לכ־${sizing} — שישוו`; confidence = 'גבוהה';
       bluff = bluffVerdict('value', `זו יד פרימיום; מעלים כדי לבנות קופה, לא כדי לבלף. ${moneyPlan.explanation}`, assessment);
       reasons.push(bluff.reason);
     } else if (noRaise && score >= openThreshold) {
       moneyPlan = valueSizingPlan(score >= 72 ? 'open' : 'thin', a.equity);
       action = 'raise'; sizing = moneyPlan.sizing;
-      title = context.kind === 'limped' ? `להעלות לכ־${sizing} על הלימפרים` : `לפתוח בהעלאה לכ־${sizing}`;
+      title = score >= 72 ? `העלאת ערך לכ־${sizing} — שישוו` : `ערך דק לכ־${sizing} — שישוו, וקיפול גם טוב`;
       confidence = score >= 72 ? 'גבוהה' : 'בינונית';
       bluff = score >= 72
         ? bluffVerdict('value', `היד מספיק חזקה לפתיחה מהמיקום הזה; זו לא גניבה בלבד. ${moneyPlan.explanation}`, assessment)
@@ -2499,7 +2579,7 @@ function tableRecommendation() {
          הבליינדים. הגודל נבחר לפי קופה וערימות הבליינדים, לא קבוע. */
       moneyPlan = stealPlan;
       action = 'raise'; sizing = stealPlan.sizing;
-      title = `לגנוב את הבליינדים בהעלאה ל־${sizing}`; confidence = 'בינונית';
+      title = `העלאת בלוף ל־${sizing} — שיקפלו את הבליינדים`; confidence = 'בינונית';
       bluff = bluffVerdict('steal',
         `כן לבלף כאן: כולם קיפלו עד אליך, נשארו רק הבליינדים, והם במצב הזה מקפלים הרבה. ${stealPlan.explanation}`,
         stealPlan.assessment, stealPlan);
@@ -2508,7 +2588,7 @@ function tableRecommendation() {
       squeezePlan && squeezePlan.viable) {
       moneyPlan = squeezePlan;
       action = 'raise'; sizing = squeezePlan.sizing;
-      title = `ללחוץ על הלימפרים בהעלאה לכ־${sizing}`; confidence = 'נמוכה־בינונית';
+      title = `העלאת בלוף לכ־${sizing} — שיקפלו הלימפרים`; confidence = 'נמוכה־בינונית';
       bluff = bluffVerdict('squeeze',
         `אפשר לבלף בלחץ: אף אחד לא העלה, הטווח של הלימפרים חלש ומוגבל, ואתה מדבר מאוחר. אם ישוו, עדיין יש ליד סיכוי להשתפר. ${squeezePlan.explanation}`,
         squeezePlan.assessment, squeezePlan);
@@ -2521,7 +2601,7 @@ function tableRecommendation() {
          AQ רק משווה, ורק AK ומעלה מעלה בחזרה. */
       moneyPlan = valueSizingPlan('threeBet', Math.max(a.equity, 0.58));
       action = 'raise'; sizing = moneyPlan.sizing;
-      title = `להעלות בחזרה לכ־${sizing}`; confidence = 'בינונית';
+      title = `העלאת ערך בחזרה לכ־${sizing} — שישוו`; confidence = 'בינונית';
       bluff = bluffVerdict('value', `היד חזקה מספיק להעלות בחזרה מהמיקום הזה, לא רק להשוות ולתת ליריב להוביל את היד. ${moneyPlan.explanation}`, assessment);
       reasons.push(bluff.reason);
     } else if (facingRaise && ['likely', 'possible'].includes(opponentBluff.kind) &&
@@ -2592,7 +2672,7 @@ function tableRecommendation() {
            זה עדיין חצי־בלוף, לא הימור ערך עם יד מוכנה. */
         moneyPlan = semiPlan;
         action = 'raise'; sizing = semiPlan.sizing;
-        title = `חצי־בלוף של ${sizing}`; confidence = 'בינונית';
+        title = `חצי־בלוף של ${sizing} — שיקפלו או תשתפר`; confidence = 'בינונית';
         bluff = bluffVerdict('semi',
           `כן לבלף כחצי־בלוף: ${context.kind === 'checkedToHero' ? 'כולם עשו צ׳ק עד אליך' : 'אין הימור לפניך'}, יש משיכה עם כ־${a.draw.outs} אאוטים, והיריבים במצב הזה מקפלים מספיק. גם אם ישוו, אפשר להשתפר. ${semiPlan.explanation}`,
           semiPlan.assessment, semiPlan);
@@ -2603,7 +2683,7 @@ function tableRecommendation() {
           : valueSizingPlan(a.equity < 0.64 ? 'thin' : 'value', a.equity);
         action = 'raise';
         sizing = moneyPlan.sizing;
-        title = strongDraw && a.equity < 0.72 ? `חצי־בלוף של ${sizing}` : `להמר ${sizing} לערך`;
+        title = strongDraw && a.equity < 0.72 ? `חצי־בלוף של ${sizing} — שיקפלו או תשתפר` : a.equity < 0.64 ? `ערך דק של ${sizing} — שישוו, וקיפול גם טוב` : `הימור ערך של ${sizing} — שישוו`;
         confidence = a.equity >= 0.72 ? 'גבוהה' : 'בינונית';
         bluff = strongDraw && a.equity < 0.72
           ? bluffVerdict('semi', `חצי־בלוף: ההימור מרוויח מקיפולים, וגם אם ישוו המשיכה יכולה להשתפר. זה לא הימור ערך של יד מוכנה.${semiPlan && semiPlan.viable ? ` ${semiPlan.explanation}` : ''}`, semiPlan && semiPlan.viable ? semiPlan.assessment : bluffAssessment(sizing), semiPlan && semiPlan.viable ? semiPlan : null)
@@ -2617,7 +2697,7 @@ function tableRecommendation() {
         (assessment.scareCard || (assessment.dryBoard && context.kind === 'checkedToHero') || assessment.blockers.length)) {
         moneyPlan = pureBluffPlan;
         action = 'raise'; sizing = pureBluffPlan.sizing;
-        title = `לבלף בהימור של ${sizing}`; confidence = 'נמוכה־בינונית';
+        title = `הימור בלוף של ${sizing} — שיקפלו`; confidence = 'נמוכה־בינונית';
         const story = assessment.scareCard
           ? 'הקלף האחרון מפחיד ומתאים ליד חזקה שאתה מייצג'
           : assessment.dryBoard
@@ -2654,7 +2734,7 @@ function tableRecommendation() {
         : valueSizingPlan(effectiveEquity < 0.7 ? 'thin' : 'value', effectiveEquity);
       action = 'raise';
       sizing = moneyPlan.sizing;
-      title = strongDraw && effectiveEquity < 0.72 ? `להעלות כחצי־בלוף לכ־${sizing}` : `להעלות לכ־${sizing} לערך`;
+      title = strongDraw && effectiveEquity < 0.72 ? `חצי־בלוף לכ־${sizing} — שיקפלו או תשתפר` : effectiveEquity < 0.7 ? `ערך דק לכ־${sizing} — שישוו, וקיפול גם טוב` : `העלאת ערך לכ־${sizing} — שישוו`;
       confidence = effectiveEquity >= 0.78 ? 'גבוהה' : 'בינונית';
       bluff = strongDraw && effectiveEquity < 0.72
         ? bluffVerdict('semi', `חצי־בלוף בהעלאה: מרוויח מקיפולים, ואם ישוו המשיכה עדיין יכולה להשתפר.${semiPlan && semiPlan.viable ? ` ${semiPlan.explanation}` : ''}`, semiPlan && semiPlan.viable ? semiPlan.assessment : bluffAssessment(sizing), semiPlan && semiPlan.viable ? semiPlan : null)
@@ -2666,7 +2746,7 @@ function tableRecommendation() {
       semiPlan && semiPlan.viable) {
       moneyPlan = semiPlan;
       action = 'raise'; sizing = semiPlan.sizing;
-      title = `להעלות כחצי־בלוף לכ־${sizing}`; confidence = 'נמוכה־בינונית';
+      title = `חצי־בלוף לכ־${sizing} — שיקפלו או תשתפר`; confidence = 'נמוכה־בינונית';
       bluff = bluffVerdict('semi',
         `כן לחצי־בלוף בהעלאה: ההימור לפניך קטן יחסית, יש משיכה חזקה, והיריב במצב הזה יכול לקפל ידיים בינוניות. אם ישווה, עדיין יש אאוטים. ${semiPlan.explanation}`,
         semiPlan.assessment, semiPlan);
@@ -2677,7 +2757,7 @@ function tableRecommendation() {
       /* בדיקת הבלוף נעשית על הגודל האמיתי שיומלץ, לפי קופה וערימות. */
       moneyPlan = riverBluffPlan;
       action = 'raise'; sizing = riverBluffPlan.sizing;
-      title = `להעלות כבלוף לכ־${sizing}`; confidence = 'נמוכה';
+      title = `העלאת בלוף לכ־${sizing} — שיקפלו`; confidence = 'נמוכה';
       bluff = bluffVerdict('bluff',
         `בלוף ריבר רק כאן: יריב אחד, הימור קטן, קלף מפחיד או חוסם, וטווח שנראה מוגבל. מול הימור גדול או תחנת השוואות זה היה קיפול. ${riverBluffPlan.explanation}`,
         riverBluffPlan.assessment, riverBluffPlan);
@@ -2737,6 +2817,8 @@ function tableRecommendation() {
     sizing = callAmount;
     reasons.push('זו השוואת אול־אין על חלק מההימור: העודף שלא כוסה חוזר למהמר, ופותחים את כל הקלפים עד הצגה.');
   }
+  const raiseIntent = raiseIntentFor({ action, sizing, bluff, moneyPlan, money });
+  if (raiseIntent) reasons.push(raiseIntent.detailText);
   const equityDetail = buildEquityBreakdown({ action, opponents, required, adjustedRequired, rangeDiscount, noPairDiscount, multiwayDiscount, opponentBluff, effectiveEquity });
   const frame = buildDecisionFrame({ action, sizing, bluff, opponentBluff, effectiveEquity, required, opponents, moneyPlan, money, adjustedRequired });
   reasons.push(frame.text);
@@ -2751,7 +2833,7 @@ function tableRecommendation() {
     if (kept.length) reasons[i] = kept.join('. ');
     else { reasons.splice(i, 1); i -= 1; }
   }
-  return { action, sizing, title, confidence, reasons, required, adjustedRequired, money, moneyPlan, bluff, bluffSizing: bluff.sizingPlan || null, opponentBluff, effectiveEquity, equityDetail, activeOpponents: opponents, frame };
+  return { action, sizing, title, confidence, reasons, required, adjustedRequired, money, moneyPlan, raiseIntent, bluff, bluffSizing: bluff.sizingPlan || null, opponentBluff, effectiveEquity, equityDetail, activeOpponents: opponents, frame };
 }
 function actionFamily(action) {
   return action === 'raise' ? 'aggressive' : action === 'fold' ? 'fold' : 'passive';
@@ -2862,7 +2944,7 @@ function clampRaiseAmount(amount) {
 /* תצוגה מקדימה חיה של הסכום החופשי: כל פעולה מתחשבת בקופה ובכסף
    שיש לך וליריבים — כמה מסכנים, כמה נשאר, כמה יריב צריך להוסיף,
    וסיכוי קיפול נדרש מול משוער לאותו גודל בדיוק. */
-function raisePreviewText(amount) {
+function raisePreviewText(amount, rec = null) {
   const bounds = raiseBounds();
   const total = clampRaiseAmount(amount);
   const risk = Math.max(0, total - bounds.heroCommitted);
@@ -2872,7 +2954,9 @@ function raisePreviewText(amount) {
   const opponentCall = opponents.length ? Math.max(...opponents.map((o) => o.callAdditional)) : 0;
   const assessment = bluffAssessment(total);
   const allIn = total >= bounds.maxTotal && bounds.heroStack > 0;
-  return `${allIn ? 'אול־אין · ' : ''}מסכן עוד ${risk} (${Math.round(risk / pot * 100)}% מהקופה ${tableSettings.pot} · ${bounds.heroStack ? Math.round(risk / bounds.heroStack * 100) : 0}% מהערימה שלך) · נשאר לך ${behind} · יריב צריך להוסיף עד ${opponentCall} · צריך קיפול כ־${Math.round(assessment.neededFoldEquity * 100)}% · משוער כ־${Math.round(assessment.estimatedFoldEquity * 100)}%`;
+  const fit = tableSettings.showAdvice ? raiseAmountFitText(total, rec) : '';
+  const intent = tableSettings.showAdvice && rec && rec.raiseIntent ? ` · ${rec.raiseIntent.label}` : '';
+  return `${allIn ? 'אול־אין · ' : ''}מסכן עוד ${risk} (${Math.round(risk / pot * 100)}% מהקופה ${tableSettings.pot} · ${bounds.heroStack ? Math.round(risk / bounds.heroStack * 100) : 0}% מהערימה שלך) · נשאר לך ${behind} · ערימות יריבים ${opponents.map((o) => o.stackBehind).join('/') || bounds.heroStack} · יריב צריך להוסיף עד ${opponentCall} · צריך קיפול כ־${Math.round(assessment.neededFoldEquity * 100)}% · משוער כ־${Math.round(assessment.estimatedFoldEquity * 100)}%${intent}${fit ? ` · ${fit}` : ''}`;
 }
 /* תצוגת מחיר ההשוואה בפאנל האישור: כל פעולה מתחשבת בקופה ובכסף
    שיש לך וליריבים — כמה משווים, אחוז מהקופה ומהערימה שלך, כמה
@@ -3296,6 +3380,7 @@ function renderTable() {
     : !tableSettings.showAdvice ? ''
     : `<aside class="advice-rail table-advice recommendation${spectating ? ' spectator-advice' : ''}" aria-live="polite">
       <h2>💡 ${esc(rec.title)}</h2>
+      ${rec.raiseIntent ? `<p class="raise-intent raise-intent-${esc(rec.raiseIntent.kind)}">${esc(rec.raiseIntent.shortText)}</p>` : ''}
       <p class="advice-meta"><span class="bluff-chip bluff-${esc(rec.bluff.kind)}">${esc(rec.bluff.label)}</span>${rec.opponentBluff.kind !== 'none' ? ` <span class="opponent-bluff-chip opponent-bluff-${esc(rec.opponentBluff.kind)}" title="${esc(rec.opponentBluff.reason)}">${esc(rec.opponentBluff.shortLabel)}</span>` : ''} <span>סיכוי לנצח: בערך ${Math.round(rec.effectiveEquity * 100)}%${tableSettings.bet > 0 && rec.action !== 'raise' ? ` · צריך בערך ${Math.round((rec.adjustedRequired ?? rec.required) * 100)}% כדי להשוות` : ''}</span></p>
     </aside>`;
 
@@ -3322,7 +3407,7 @@ function renderTable() {
     pickerPresetsAll.findIndex((other) => other.amount === preset.amount) === i);
   const raisePickerHtml = pickerOpen ? `<div class="raise-picker" role="group" aria-label="בחירת סכום ${pickerVerb}">
               <p class="raise-picker-rec">${tableSettings.showAdvice
-                ? `💡 <strong>${esc(rec.title)}</strong>${rec.action !== 'raise' ? ' (לא העלאה)' : ''} · ${esc(rec.equityDetail.short)}`
+                ? `💡 <strong>${esc(rec.title)}</strong>${rec.action !== 'raise' ? ' (לא העלאה)' : ''}${rec.raiseIntent ? ` · ${esc(rec.raiseIntent.detailText)}` : ''} · ${esc(rec.equityDetail.short)}`
                 : 'המלצה מוסתרת'}</p>
               <div class="raise-presets">${pickerPresets.map((preset) => `<button type="button" data-raise-preset="${preset.amount}" aria-pressed="${preset.amount === pickerAmount}">${preset.label} ${preset.amount}</button>`).join('')}</div>
               <div class="raise-slider-row">
@@ -3330,7 +3415,7 @@ function renderTable() {
                 <input id="raise-amount-input" type="number" inputmode="numeric" min="${bounds.minTotal}" max="${bounds.maxTotal}" step="1" value="${pickerAmount}" aria-label="סכום ${pickerVerb} חופשי, בין ${bounds.minTotal} ל־${bounds.maxTotal}">
                 <input id="raise-amount-range" type="range" min="${bounds.minTotal}" max="${bounds.maxTotal}" step="1" value="${pickerAmount}" aria-label="מחוון סכום ${pickerVerb}">
               </div>
-              <p id="raise-preview" class="raise-preview" aria-live="polite">${esc(raisePreviewText(pickerAmount))}</p>
+              <p id="raise-preview" class="raise-preview" aria-live="polite">${esc(raisePreviewText(pickerAmount, rec))}</p>
               <div class="raise-picker-actions">
                 <button type="button" data-raise-cancel>ביטול</button>
                 <button type="button" class="raise-confirm" data-raise-confirm>אשר ${pickerVerb} ל־<span id="raise-confirm-amount">${pickerAmount}</span></button>
@@ -3514,7 +3599,7 @@ function bindTable() {
     const confirmAmount = document.getElementById('raise-confirm-amount');
     if (input && source !== input) input.value = raisePicker.amount;
     if (range && source !== range) range.value = raisePicker.amount;
-    if (preview) preview.textContent = raisePreviewText(raisePicker.amount);
+    if (preview) preview.textContent = raisePreviewText(raisePicker.amount, tableRecommendation());
     if (confirmAmount) confirmAmount.textContent = raisePicker.amount;
     document.querySelectorAll('[data-raise-preset]').forEach((preset) => {
       preset.setAttribute('aria-pressed', String(Number(preset.dataset.raisePreset) === raisePicker.amount));

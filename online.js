@@ -654,10 +654,23 @@ function actionsHtml() {
             <input type="range" id="raise-slider" min="${minRaiseTo}" max="${maxRaiseTo}" step="1" value="${raiseAmount}" aria-label="סכום העלאה" ${busy ? 'disabled' : ''}>
             <input type="number" id="raise-number" min="${minRaiseTo}" max="${maxRaiseTo}" step="1" value="${raiseAmount}" aria-label="סכום העלאה במספר" ${busy ? 'disabled' : ''}>
           </div>
+          <p class="raise-fit" id="raise-fit" aria-live="polite">${esc(raiseFitText(raiseAmount))}</p>
           <button type="button" class="btn-raise btn-big" id="raise-button" data-action="act-raise" style="width:100%" ${busy ? 'disabled' : ''}>העלאה ל־${num(raiseAmount)}</button>
         </div>` : ''}
       </div>
     </section>`;
+}
+
+function raiseFitText(amount) {
+  // רק מארח עם המלצה פתוחה רואה התאמה למטרה; חבר בלי המלצות בכלל.
+  if (!isHostView() || !advice || !advice.raiseIntent) return '';
+  const intent = advice.raiseIntent;
+  const ratio = intent.sizing > 0 ? amount / intent.sizing : 1;
+  const behind = Math.max(0, (state.you.stack || 0) - Math.max(0, amount - (state.currentBet - state.toCall)));
+  const base = `${intent.label} · מומלץ ל־${num(intent.sizing)} · קופה ${num(intent.pot)} · נשאר לך ${num(behind)} · ערימות יריבים ${(intent.opponentStacks || []).join('/')}`;
+  if (ratio >= 0.85 && ratio <= 1.18) return `${base} · הסכום מתאים למטרה.`;
+  if (ratio < 0.85) return `${base} · קטן מהמומלץ: ${intent.kind === 'value' || intent.kind === 'thin' ? 'תגבה פחות ותיתן מחיר טוב למשיכות.' : 'עלול לא לקפל מספיק.'}`;
+  return `${base} · גדול מהמומלץ: ${intent.kind === 'value' ? 'עלול להבריח ידיים חלשות שרצית שישוו.' : intent.kind === 'thin' ? 'גדול מדי לערך דק — יד חלשה תברח ויד חזקה תישאר.' : 'מסכן יותר בלי תוספת קיפולים שמצדיקה את זה.'}`;
 }
 
 function adviceHtml() {
@@ -675,6 +688,7 @@ function adviceHtml() {
   return `
     <section class="panel advice-panel">
       <p class="headline">${esc(advice.headline || 'המלצה')}</p>
+      ${advice.raiseIntent ? `<p class="raise-intent raise-intent-${esc(advice.raiseIntent.kind)}">${esc(advice.raiseIntent.shortText)}</p>` : ''}
       ${advice.detail ? `<p>${esc(advice.detail)}</p>` : ''}
       <div class="advice-nums">
         ${equity ? `<span class="num">סיכוי לנצח: ${equity}</span>` : ''}
@@ -766,6 +780,8 @@ appEl.addEventListener('input', (event) => {
     raiseAmount = value;
     if (label) label.textContent = num(value);
     if (button) button.textContent = `העלאה ל־${num(value)}`;
+    const fit = document.getElementById('raise-fit');
+    if (fit) fit.textContent = raiseFitText(value);
     return;
   }
   syncFormValues();

@@ -1675,3 +1675,20 @@ body.table-view .seat-action,body.table-view .hero-hand-label{overflow-wrap:brea
   body.table-view .raise-picker>*,body.table-view .call-picker>*{flex:none}
   body.table-view .raise-picker-actions,body.table-view .call-picker-actions{position:static;margin-top:auto}
 }
+
+
+/* v0.30.0 — כותרת אחת: קישור עם חבר באותה שורת טאבים, בלי גלישה
+   לשורה שנייה מתחת לכותרת; מטרת העלאה בולטת בהמלצה. */
+.topbar{display:flex;align-items:center;gap:.7rem;flex-wrap:nowrap}
+.topbar .brand{flex:none;min-width:0}
+.topbar .tabs{flex:1 1 auto;min-width:0;display:flex;flex-wrap:nowrap;overflow-x:auto;margin:0;padding-bottom:.12rem;scrollbar-width:thin}
+.topbar .tab{flex:none;white-space:nowrap}
+.raise-intent{flex-basis:100%;margin:.15rem 0;font-weight:900;line-height:1.35;overflow-wrap:break-word}
+.raise-intent-value{color:#14532d}.raise-intent-thin{color:#7c2d12}
+.raise-intent-bluff{color:#7f1d1d}.raise-intent-semi{color:#4c1d95}
+@media (max-width:760px){
+  .topbar{gap:.45rem;padding-inline:max(.7rem,env(safe-area-inset-right)) max(.7rem,env(safe-area-inset-left))}
+  .topbar .brand small{display:none}
+  .topbar .brand strong{font-size:.9rem;white-space:nowrap}
+  .topbar .tabs button,.topbar a.tab{min-height:38px;padding:.32rem .55rem;font-size:.9rem}
+}
