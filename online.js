@@ -1,7 +1,8 @@
 // ממשק לקוח לחדר פוקר ללמידה עם חבר — בלי כסף.
 // שני מצבים:
 // 1) functionUrl ריק ב-online-config.js — הדגמה מקומית עם PokerRoomService בתוך הדף.
-// 2) functionUrl מלא — fetch POST JSON {op, ...} לשרת, עם polling כל 4 שניות.
+// 2) functionUrl מלא — fetch POST JSON {op, ...} לשרת, polling חכם (1.5–4 שניות לפי מצב)
+//    + האזנת Realtime broadcast {v} בלבד אם אפשר; polling תמיד נשאר גיבוי.
 
 const config = window.POKER_ONLINE_CONFIG || {};
 const FUNCTION_URL = (config.functionUrl || '').trim();
@@ -21,6 +22,12 @@ let activeRole = null;               // 'host' | 'friend' — איזו תצוג�
 let state = null;                    // ה-state האחרון מהשירות
 let busy = false;
 let pollTimer = null;
+let pollInFlight = false;
+let pollQueued = false;
+let pollFailures = 0;
+let realtimeWs = null;
+let realtimeRoomId = null;
+let realtimeHeartbeat = null;
 let advice = null;                   // המלצה פתוחה (מארח בלבד)
 let adviceContextKey = null;
 let raiseAmount = null;              // נשמר בין רינדורים כדי לא לאפס סליידר
@@ -64,7 +71,7 @@ function isExpiryError(err) {
 function handleExpired(err) {
   const wasHost = activeRole === 'host';
   const roomId = (activeCred() && activeCred().roomId) || (joinParams && joinParams.roomId) || null;
-  if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+  stopPolling();
   if (roomId) clearStoredSeat(roomId);
   creds.host = null;
   creds.friend = null;
@@ -301,36 +308,113 @@ function applyState(newState) {
   managePolling();
 }
 
+function pollIntervalMs() {
+  if (!state) return 2000;
+  if (state.phase === 'lobby' || state.phase === 'hand_over') return 1500;
+  if (state.phase === 'playing' && !isMyTurn()) return 2000;
+  return 4000; // התור שלי: רק חילוץ/שינויים חיצוניים, לא מעמיסים
+}
+function stopPolling() {
+  if (pollTimer) { clearTimeout(pollTimer); pollTimer = null; }
+  pollQueued = false;
+  stopRealtime();
+}
+function schedulePoll(delayMs) {
+  if (DEMO || !activeCred() || !state) return;
+  if (pollTimer) clearTimeout(pollTimer);
+  pollTimer = setTimeout(() => { pollTimer = null; pollOnce(); }, delayMs ?? pollIntervalMs());
+}
 function managePolling() {
   const shouldPoll = !DEMO && !!activeCred() && !!state;
-  if (shouldPoll && !pollTimer) {
-    pollTimer = setInterval(pollOnce, 4000);
-  } else if (!shouldPoll && pollTimer) {
-    clearInterval(pollTimer);
-    pollTimer = null;
-  }
+  if (!shouldPoll) { stopPolling(); return; }
+  ensureRealtime();
+  if (!pollTimer && !pollInFlight) schedulePoll();
+}
+
+// Realtime: האזנה ל-broadcast {v} בלבד דרך WebSocket גולמי (בלי ספרייה, בלי סודות —
+// רק המפתח הציבורי). כל הודעה רק מפעילה רענון state רגיל ומסונן מהשרת.
+// אם החיבור נכשל, polling החכם ממשיך כרגיל.
+function stopRealtime() {
+  if (realtimeHeartbeat) { clearInterval(realtimeHeartbeat); realtimeHeartbeat = null; }
+  if (realtimeWs) { try { realtimeWs.close(); } catch { /* ignore */ } realtimeWs = null; }
+  realtimeRoomId = null;
+}
+function ensureRealtime() {
+  const cred = activeCred();
+  const supabaseUrl = (config.supabaseUrl || '').trim();
+  if (DEMO || !cred || !supabaseUrl || !ANON_KEY || typeof WebSocket === 'undefined') return;
+  if (realtimeWs && realtimeRoomId === cred.roomId &&
+      (realtimeWs.readyState === WebSocket.OPEN || realtimeWs.readyState === WebSocket.CONNECTING)) return;
+  stopRealtime();
+  realtimeRoomId = cred.roomId;
+  let ws;
+  try {
+    const wsBase = supabaseUrl.replace(/^http/, 'ws').replace(/\/$/, '');
+    ws = new WebSocket(`${wsBase}/realtime/v1/websocket?apikey=${encodeURIComponent(ANON_KEY)}&vsn=1.0.0`);
+  } catch { realtimeRoomId = null; return; }
+  realtimeWs = ws;
+  ws.onopen = () => {
+    try {
+      ws.send(JSON.stringify({
+        topic: `realtime:poker-room-${cred.roomId}`,
+        event: 'phx_join',
+        payload: { config: { broadcast: { self: false }, presence: { key: '' }, private: false } },
+        ref: '1'
+      }));
+    } catch { /* polling covers */ }
+    realtimeHeartbeat = setInterval(() => {
+      try { ws.send(JSON.stringify({ topic: 'phoenix', event: 'heartbeat', payload: {}, ref: String(Date.now()) })); } catch { /* ignore */ }
+    }, 25000);
+  };
+  ws.onmessage = (event) => {
+    try {
+      const msg = JSON.parse(event.data);
+      if (msg && msg.event === 'broadcast' && msg.payload && msg.payload.event === 'v') pollOnce();
+    } catch { /* ignore */ }
+  };
+  ws.onclose = () => {
+    if (realtimeWs === ws) { realtimeWs = null; realtimeRoomId = null; }
+    if (realtimeHeartbeat) { clearInterval(realtimeHeartbeat); realtimeHeartbeat = null; }
+  };
+  ws.onerror = () => { try { ws.close(); } catch { /* ignore */ } };
 }
 
 async function pollOnce() {
-  if (busy || document.hidden) return;
   const cred = activeCred();
-  if (!cred) return;
+  if (DEMO || !cred || !state) return;
+  if (pollInFlight || busy) { pollQueued = true; return; }
+  if (document.hidden) { schedulePoll(2000); return; }
+  pollInFlight = true;
   try {
     const fresh = await api.getState({ roomId: cred.roomId, seatToken: cred.seatToken });
-    if (activeCred() !== cred) return; // התצוגה התחלפה בינתיים
+    pollFailures = 0;
+    if (activeCred() !== cred) return;
     if (!state || fresh.v !== state.v) {
       clearError();
       applyState(fresh);
+      schedulePoll(); // לפי המצב החדש (לובי/המתנה מהיר, התור שלי איטי)
+      return;
     }
+    schedulePoll();
   } catch (err) {
     if (isExpiryError(err)) {
       handleExpired(err);
-    } else if (err && (err.status === 401 || err.status === 403 || err.status === 404)) {
-      clearInterval(pollTimer);
-      pollTimer = null;
-      showError(err);
+      return;
     }
-    // שגיאת רשת חולפת: לא מציפים, הניסיון הבא בעוד 4 שניות.
+    if (err && (err.status === 401 || err.status === 403 || err.status === 404)) {
+      stopPolling();
+      showError(err);
+      return;
+    }
+    // כשל רשת: ניסיון חוזר מהיר, עם האטה הדרגתית עד 4 שניות.
+    pollFailures += 1;
+    schedulePoll(Math.min(4000, 800 * pollFailures));
+  } finally {
+    pollInFlight = false;
+    if (pollQueued) {
+      pollQueued = false;
+      if (!busy && activeCred() && state && !document.hidden) pollOnce();
+    }
   }
 }
 
@@ -361,6 +445,7 @@ async function run(fn, { refreshOnError = false } = {}) {
   } finally {
     busy = false;
     render();
+    if (pollQueued) { pollQueued = false; pollOnce(); }
   }
 }
 
@@ -880,6 +965,12 @@ window.addEventListener('hashchange', () => {
   }
 });
 
+// חזרה ללשונית/לרשת = רענון מיידי, בלי לחכות ל-poll הבא (לשונית לא פעילה נחנקת בדפדפן).
+document.addEventListener('visibilitychange', () => { if (!document.hidden) pollOnce(); });
+window.addEventListener('focus', () => pollOnce());
+window.addEventListener('pageshow', () => pollOnce());
+window.addEventListener('online', () => pollOnce());
+
 // ---------- אתחול ----------
 async function init() {
   render();
@@ -912,6 +1003,7 @@ async function init() {
   } finally {
     busy = false;
     render();
+    if (pollQueued) { pollQueued = false; pollOnce(); }
   }
 }
 
