@@ -4,7 +4,8 @@
 import { makeDeck, shuffled, bestHand, awardPots, equityMonteCarlo, rankOf } from './engine.mjs';
 
 export const START_STACK = 200, SMALL_BLIND = 2, BIG_BLIND = 4;
-const INVITE_TTL_MS = 2 * 60 * 60 * 1000;
+export const INVITE_TTL_MS = 2 * 60 * 60 * 1000; // invite link: 2 hours, one-time
+export const ROOM_TTL_MS = 2 * 60 * 60 * 1000; // table closes after 2 hours with no activity
 const TURN_TIMEOUT_MS = 90 * 1000;
 
 export class RoomError extends Error {
@@ -60,6 +61,18 @@ export class PokerRoomService {
     return seat;
   }
 
+  #lastActivityAt(room) {
+    // Rooms created before this field existed fall back to their creation time.
+    return Number(room.lastActivityAt ?? room.createdAt) || this.now();
+  }
+  #roomExpiresAt(room) { return this.#lastActivityAt(room) + ROOM_TTL_MS; }
+  #assertRoomAlive(room) {
+    if (this.now() >= this.#roomExpiresAt(room)) {
+      throw err(410, 'room_expired', 'השולחן פג אחרי שעתיים בלי פעילות. צריך שולחן חדש וקישור הזמנה חדש מהמארח.');
+    }
+  }
+  #touch(room) { room.lastActivityAt = this.now(); }
+
   async createRoom({ hostName, totalSeats } = {}) {
     const total = Math.min(6, Math.max(3, Number(totalSeats) || 6));
     const hostToken = randomToken(), inviteToken = randomToken();
@@ -73,7 +86,7 @@ export class PokerRoomService {
       id: randomToken(9), version: 0, phase: 'lobby', totalSeats: total, seats,
       inviteHash: await hashToken(inviteToken), inviteExpiresAt: this.now() + INVITE_TTL_MS,
       board: [], deck: [], street: 0, dealer: -1, turn: null, currentBet: 0, minRaise: BIG_BLIND,
-      winners: [], message: 'מחכים לחבר', handNo: 0, processed: {}, createdAt: this.now(),
+      winners: [], message: 'מחכים לחבר', handNo: 0, processed: {}, createdAt: this.now(), lastActivityAt: this.now(),
     };
     await this.#save(room, null);
     return { roomId: room.id, hostSeatToken: hostToken, inviteToken, state: this.#project(room, seats[0]) };
@@ -86,13 +99,15 @@ export class PokerRoomService {
     const friend = room.seats[1];
     if (friend.tokenHash) throw err(409, 'seat_taken', 'הכיסא כבר תפוס');
     if (!room.inviteHash || room.inviteHash !== await hashToken(inviteToken || '')) throw err(403, 'bad_invite', 'קישור ההזמנה לא תקף');
-    if (this.now() > room.inviteExpiresAt) throw err(410, 'invite_expired', 'קישור ההזמנה פג');
+    if (this.now() >= room.inviteExpiresAt) throw err(410, 'invite_expired', 'קישור ההזמנה פג. הוא תקף שעתיים וחד־פעמי; בקש מהמארח קישור חדש.');
+    this.#assertRoomAlive(room);
     const seatToken = randomToken();
     friend.tokenHash = await hashToken(seatToken);
     friend.name = cleanName(name, 'חבר');
     friend.lastSeen = this.now();
     room.inviteHash = null; // one-time invite
     room.message = 'החבר הצטרף';
+    this.#touch(room);
     await this.#save(room, prev);
     return { roomId: room.id, seatToken, state: this.#project(room, friend) };
   }
@@ -100,6 +115,7 @@ export class PokerRoomService {
   async getState({ roomId, seatToken } = {}) {
     const room = await this.#load(roomId);
     const seat = await this.#seatFor(room, seatToken);
+    this.#assertRoomAlive(room); // polling/heartbeat does NOT extend the table
     const prev = room.version;
     seat.lastSeen = this.now();
     const rescued = this.#timeoutRescue(room);
@@ -111,12 +127,14 @@ export class PokerRoomService {
   async start({ roomId, seatToken } = {}) {
     const room = await this.#load(roomId);
     const seat = await this.#seatFor(room, seatToken);
+    this.#assertRoomAlive(room);
     if (seat.role !== 'host') throw err(403, 'host_only', 'רק המארח מתחיל');
     if (!room.seats[1].tokenHash) throw err(409, 'no_friend', 'החבר עוד לא הצטרף');
     if (room.phase === 'playing') throw err(409, 'already_playing', 'היד כבר משוחקת');
     const prev = room.version;
     this.#deal(room);
     this.#championsAct(room);
+    this.#touch(room);
     await this.#save(room, prev);
     return this.#project(room, seat);
   }
@@ -124,6 +142,7 @@ export class PokerRoomService {
   async resetSeat({ roomId, seatToken } = {}) {
     const room = await this.#load(roomId);
     const seat = await this.#seatFor(room, seatToken);
+    this.#assertRoomAlive(room);
     if (seat.role !== 'host') throw err(403, 'host_only', 'רק המארח מאפס כיסא');
     const prev = room.version;
     const friend = room.seats[1];
@@ -133,6 +152,7 @@ export class PokerRoomService {
     room.inviteHash = await hashToken(inviteToken);
     room.inviteExpiresAt = this.now() + INVITE_TTL_MS;
     room.message = 'כיסא החבר אופס, נשלח קישור חדש';
+    this.#touch(room);
     await this.#save(room, prev);
     return { inviteToken, state: this.#project(room, seat) };
   }
@@ -140,6 +160,7 @@ export class PokerRoomService {
   async act({ roomId, seatToken, actionId, expectedVersion, type, amount } = {}) {
     const room = await this.#load(roomId);
     const seat = await this.#seatFor(room, seatToken);
+    this.#assertRoomAlive(room);
     if (actionId && room.processed[actionId]) return this.#project(room, seat); // idempotent replay
     if (expectedVersion !== room.version) throw err(409, 'stale_version', 'המצב השתנה, רענן ונסה שוב');
     if (room.phase !== 'playing') throw err(409, 'not_playing', 'אין יד פעילה');
@@ -154,6 +175,7 @@ export class PokerRoomService {
     }
     this.#advance(room);
     this.#championsAct(room);
+    this.#touch(room);
     await this.#save(room, prev);
     return this.#project(room, seat);
   }
@@ -161,6 +183,7 @@ export class PokerRoomService {
   async advice({ roomId, seatToken } = {}) {
     const room = await this.#load(roomId);
     const seat = await this.#seatFor(room, seatToken);
+    this.#assertRoomAlive(room); // advice alone does not extend the table
     if (seat.role !== 'host') throw err(403, 'advice_host_only', 'המלצות רק למארח');
     if (room.phase !== 'playing' || room.turn !== seat.seat) throw err(409, 'not_your_turn', 'המלצה רק בתורך');
     const board = room.board.slice(0, [0, 3, 4, 5][room.street]);
@@ -432,6 +455,9 @@ export class PokerRoomService {
       turn: room.turn, dealer: room.dealer, winners: room.winners, message: room.message,
       canStart: you.role === 'host' && !!room.seats[1].tokenHash && room.phase !== 'playing',
       friendJoined: !!room.seats[1].tokenHash,
+      serverNow: this.now(),
+      roomExpiresAt: this.#roomExpiresAt(room),
+      inviteExpiresAt: you.role === 'host' && room.inviteHash ? room.inviteExpiresAt : null,
     };
   }
 }
