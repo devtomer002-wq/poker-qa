@@ -657,9 +657,25 @@ function startScreenHtml() {
   return `${notice}<div class="start-grid">${joinFirst ? joinCard + createCard : createCard + joinCard}</div>`;
 }
 
+/* מי הבא בתור אחרי השחקן שבתורו: הבא בסדר המושבים שעוד ביד ולא בכל הערימה.
+   רק סימון חזותי מהמצב המסונן שכבר הגיע מהשרת — לא חושף שום מידע חדש. */
+function nextTurnSeat() {
+  if (!state || state.phase !== 'playing' || state.turn == null) return null;
+  const seats = [...(state.seats || [])].sort((a, b) => a.seat - b.seat);
+  const idx = seats.findIndex((s) => s.seat === state.turn);
+  if (idx < 0) return null;
+  for (let i = 1; i <= seats.length; i++) {
+    const s = seats[(idx + i) % seats.length];
+    if (s.seat !== state.turn && !s.folded && !s.allin) return s.seat;
+  }
+  return null;
+}
+
 function seatHtml(seat) {
   const you = state.you;
   const isYou = you && seat.seat === you.seat;
+  const isTurn = Boolean(seat.isTurn && state.phase === 'playing');
+  const isNext = !isTurn && state.phase === 'playing' && seat.seat === nextTurnSeat();
   let cards = '';
   if (isYou && you.hole && you.hole.length && state.phase !== 'lobby') {
     cards = you.hole.map((c) => cardHtml(c, true)).join('');
@@ -671,7 +687,8 @@ function seatHtml(seat) {
   const badges = [];
   if (isYou) badges.push('<span class="badge you-b">אתה</span>');
   if (seat.isDealer) badges.push('<span class="badge dealer">דילר</span>');
-  if (seat.isTurn && state.phase === 'playing') badges.push('<span class="badge turn">תורו</span>');
+  if (isTurn) badges.push(`<span class="badge turn">▶ ${isYou ? 'התור שלך' : 'התור שלו'}</span>`);
+  if (isNext) badges.push('<span class="badge next-b">⏭ הבא בתור</span>');
   if (seat.folded) badges.push('<span class="badge folded-b">קיפל</span>');
   if (seat.allin) badges.push('<span class="badge allin-b">כל הערימה</span>');
   const meta = [];
@@ -679,7 +696,7 @@ function seatHtml(seat) {
   if (seat.contributed > 0 && seat.contributed !== seat.bet) meta.push(`סך ביד ${num(seat.contributed)}`);
   if (seat.lastAction) meta.push(esc(actionLabel(seat.lastAction)));
   return `
-    <div class="seat ${seat.isTurn && state.phase === 'playing' ? 'is-turn' : ''} ${isYou ? 'is-you' : ''} ${seat.folded ? 'folded' : ''}">
+    <div class="seat ${isTurn ? 'is-turn' : ''} ${isNext ? 'is-next' : ''} ${isYou ? 'is-you' : ''} ${seat.folded ? 'folded' : ''}"${isTurn ? ` aria-label="${esc(seat.name || ('כיסא ' + seat.seat))} — ${isYou ? 'התור שלך' : 'התור שלו'}"` : ''}>
       <div class="seat-name">${esc(seat.name || ('כיסא ' + seat.seat))}</div>
       <div class="seat-role">${esc(ROLE_LABELS[seat.role] || seat.role || '')}</div>
       <div class="seat-cards">${cards}</div>

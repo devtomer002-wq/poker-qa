@@ -3474,7 +3474,7 @@ function renderTable() {
               ${Array.from({ length: 5 }, (_, i) => board[i] ? cardHtml(board[i]) : emptyCardHtml(i < 3 ? 'פלופ טרם נפתח' : i === 3 ? 'טרן טרם נפתח' : 'ריבר טרם נפתח')).join('')}
             </div>
           </div>
-          <div class="hero-seat${table.folded ? ' folded-hero' : ''}${tableSession.dealerSeat === 0 ? ' dealer-seat' : ''}${winnerSeatClass(0)}">
+          <div class="hero-seat${table.folded ? ' folded-hero' : ''}${!decisionOver ? ' turn-seat' : ''}${tableSession.dealerSeat === 0 ? ' dealer-seat' : ''}${winnerSeatClass(0)}">
             <span class="seat-label"><span class="seat-name">אתה · ${POSITION_LABELS[tableSettings.position]}${tableSession.dealerSeat === 0 ? ' · D' : ''}${winnerBadge(0)}</span>${seatStackHtml(0)}${seatActionHtml(0)}</span>
             <div class="card-row">${table.hero.map((card) => cardHtml(card)).join('')}</div>
             <strong class="hero-hand-label">${esc(table.analysis.handLabel)}${table.folded ? ' (מחוץ ליד)' : ''}</strong>
