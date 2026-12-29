@@ -547,7 +547,7 @@ export class PokerRoomService {
   #project(room, you) {
     const boardCount = room.phase === 'lobby' ? 0 : [0, 3, 4, 5, 5][room.street];
     return {
-      v: room.version, phase: room.phase, roomId: room.id,
+      v: room.version, phase: room.phase, roomId: room.id, handNo: room.handNo,
       you: { seat: you.seat, role: you.role, name: you.name, hole: room.phase === 'lobby' ? [] : [...you.hole], stack: you.stack },
       seats: room.seats.map((s) => ({
         seat: s.seat, role: s.role, name: s.name, stack: s.stack, folded: s.folded, allin: s.allin,
