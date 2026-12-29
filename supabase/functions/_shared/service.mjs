@@ -6,6 +6,7 @@ import { makeDeck, shuffled, bestHand, awardPots, equityMonteCarlo, rankOf } fro
 export const START_STACK = 200, SMALL_BLIND = 2, BIG_BLIND = 4;
 export const INVITE_TTL_MS = 2 * 60 * 60 * 1000; // invite link: 2 hours, one-time
 export const ROOM_TTL_MS = 2 * 60 * 60 * 1000; // table closes after 2 hours with no activity
+export const NEXT_HAND_DELAY_MS = 3000; // exactly 3 seconds between friend hands
 const TURN_TIMEOUT_MS = 90 * 1000;
 
 export class RoomError extends Error {
@@ -62,6 +63,9 @@ export class PokerRoomService {
     if (!Number.isFinite(room.invitedFriendSeats)) room.invitedFriendSeats = Math.max(1, friends.length);
     room.friendSeats = friends.length;
     room.botSeats = room.seats.filter((s) => s.role === 'champion').length;
+    if (room.nextHandAt === undefined) room.nextHandAt = null;
+    if (room.nextHandPaused === undefined) room.nextHandPaused = false;
+    if (room.nextHandCancelled === undefined) room.nextHandCancelled = false;
     for (const seat of friends) {
       if (seat.inviteHash === undefined) seat.inviteHash = null;
       if (seat.inviteExpiresAt === undefined) seat.inviteExpiresAt = null;
@@ -98,6 +102,34 @@ export class PokerRoomService {
     }
   }
   #touch(room) { room.lastActivityAt = this.now(); }
+  #scheduleNextHand(room) {
+    room.nextHandPaused = false;
+    room.nextHandCancelled = false;
+    room.nextHandAt = this.#waitingFriends(room).length ? null : this.now() + NEXT_HAND_DELAY_MS;
+  }
+  #clearNextHand(room) {
+    room.nextHandAt = null;
+    room.nextHandPaused = false;
+    room.nextHandCancelled = false;
+  }
+  // Server-side deadline: any participant's state/act request after the
+  // deadline deals exactly one next hand, even if the host tab is backgrounded.
+  // Polling itself still does not count as activity for room expiry.
+  #maybeAutoStartNextHand(room) {
+    if (room.phase !== 'hand_over' || room.nextHandPaused || room.nextHandCancelled) return false;
+    if (this.#waitingFriends(room).length) return false;
+    if (!room.nextHandAt) {
+      // Rooms already at hand_over when this version deploys get a fresh,
+      // visible 3-second deadline instead of starting without warning.
+      room.nextHandAt = this.now() + NEXT_HAND_DELAY_MS;
+      return 'scheduled';
+    }
+    if (this.now() < room.nextHandAt) return false;
+    this.#clearNextHand(room);
+    this.#deal(room);
+    this.#championsAct(room);
+    return 'started';
+  }
 
   async createRoom({ hostName, totalSeats, friendSeats, humanFriends, friendCount } = {}) {
     const total = Math.min(6, Math.max(3, Math.floor(Number(totalSeats) || 6)));
@@ -126,7 +158,7 @@ export class PokerRoomService {
       id: randomToken(9), version: 0, phase: 'lobby', totalSeats: total,
       friendSeats: friends, invitedFriendSeats: friends, botSeats: bots, seats,
       board: [], deck: [], street: 0, dealer: -1, turn: null, currentBet: 0, minRaise: BIG_BLIND,
-      winners: [], message: friends === 1 ? 'מחכים לחבר' : `מחכים ל־${friends} חברים`, handNo: 0, processed: {}, createdAt: this.now(), lastActivityAt: this.now(),
+      winners: [], nextHandAt: null, nextHandPaused: false, nextHandCancelled: false, message: friends === 1 ? 'מחכים לחבר' : `מחכים ל־${friends} חברים`, handNo: 0, processed: {}, createdAt: this.now(), lastActivityAt: this.now(),
     };
     await this.#save(room, null);
     return {
@@ -171,6 +203,9 @@ export class PokerRoomService {
       friend.contributed = 0;
       friend.lastAction = '';
     }
+    if (room.phase === 'hand_over' && !room.nextHandPaused && !room.nextHandCancelled && !this.#waitingFriends(room).length) {
+      room.nextHandAt = this.now() + NEXT_HAND_DELAY_MS;
+    }
     const joined = this.#joinedFriends(room).length;
     const waiting = this.#waitingFriends(room).length;
     room.message = waiting ? `${friend.name} הצטרף · ${joined} מתוך ${joined + waiting} חברים` : 'כל החברים הצטרפו';
@@ -185,10 +220,13 @@ export class PokerRoomService {
     this.#assertRoomAlive(room); // polling/heartbeat does NOT extend the table
     const prev = room.version;
     seat.lastSeen = this.now();
-    const rescued = this.#timeoutRescue(room);
-    if (rescued) await this.#save(room, prev);
+    const autoNextHand = this.#maybeAutoStartNextHand(room);
+    const rescued = !autoNextHand && this.#timeoutRescue(room);
+    if (autoNextHand || rescued) await this.#save(room, prev);
     else await this.store.put(room, prev); // heartbeat lastSeen only, no version bump; lost race is fine
-    return this.#project(room, seat);
+    const projected = this.#project(room, seat);
+    if (autoNextHand === 'started') projected.autoStartedNextHand = true;
+    return projected;
   }
 
   async start({ roomId, seatToken, replaceWaitingWithBots, fillWaitingWithBots } = {}) {
@@ -217,8 +255,29 @@ export class PokerRoomService {
       }
       this.#normalizeRoom(room);
     }
+    this.#clearNextHand(room);
     this.#deal(room);
     this.#championsAct(room);
+    this.#touch(room);
+    await this.#save(room, prev);
+    return this.#project(room, seat);
+  }
+
+  async controlNextHand({ roomId, seatToken, action } = {}) {
+    const room = await this.#load(roomId);
+    const seat = await this.#seatFor(room, seatToken);
+    this.#assertRoomAlive(room);
+    if (seat.role !== 'host') throw err(403, 'host_only', 'רק המארח שולט ביד הבאה');
+    if (room.phase !== 'hand_over') throw err(409, 'not_hand_over', 'אין ספירה ליד הבאה עכשיו');
+    if (!['pause', 'resume', 'cancel'].includes(action)) throw err(400, 'bad_next_hand_action', 'פעולת טיימר לא מוכרת');
+    const prev = room.version;
+    if (action === 'pause') { room.nextHandPaused = true; room.nextHandCancelled = false; room.nextHandAt = null; }
+    if (action === 'cancel') { room.nextHandPaused = false; room.nextHandCancelled = true; room.nextHandAt = null; }
+    if (action === 'resume') {
+      room.nextHandPaused = false;
+      room.nextHandCancelled = false;
+      room.nextHandAt = this.#waitingFriends(room).length ? null : this.now() + NEXT_HAND_DELAY_MS;
+    }
     this.#touch(room);
     await this.#save(room, prev);
     return this.#project(room, seat);
@@ -253,6 +312,7 @@ export class PokerRoomService {
       friend.contributed = 0;
       friend.lastAction = '';
     }
+    if (room.phase === 'hand_over') room.nextHandAt = null;
     const inviteToken = randomToken();
     friend.inviteHash = await hashToken(inviteToken);
     friend.inviteExpiresAt = this.now() + INVITE_TTL_MS;
@@ -270,6 +330,8 @@ export class PokerRoomService {
     const room = await this.#load(roomId);
     const seat = await this.#seatFor(room, seatToken);
     this.#assertRoomAlive(room);
+    const autoPrev = room.version;
+    if (this.#maybeAutoStartNextHand(room)) await this.#save(room, autoPrev);
     if (actionId && room.processed[actionId]) return this.#project(room, seat); // idempotent replay
     if (expectedVersion !== room.version) throw err(409, 'stale_version', 'המצב השתנה, רענן ונסה שוב');
     if (room.phase !== 'playing') throw err(409, 'not_playing', 'אין יד פעילה');
@@ -504,6 +566,7 @@ export class PokerRoomService {
     for (const w of room.winners) room.seats[w.seat].stack += w.amount;
     const names = room.winners.map((w) => `${room.seats[w.seat].name} זכה ${w.amount}${w.hand ? ` (${w.hand})` : ''}`);
     room.message = names.join(' · ') || 'היד הסתיימה';
+    this.#scheduleNextHand(room);
   }
   #championsAct(room) {
     let guard = 0;
@@ -577,6 +640,10 @@ export class PokerRoomService {
       canStartWithBots: you.role === 'host' && this.#waitingFriends(room).length > 0 && room.phase !== 'playing',
       friendJoined: this.#joinedFriends(room).length > 0,
       serverNow: this.now(),
+      nextHandAt: room.phase === 'hand_over' ? room.nextHandAt : null,
+      nextHandInMs: room.phase === 'hand_over' && room.nextHandAt ? Math.max(0, room.nextHandAt - this.now()) : null,
+      nextHandPaused: room.phase === 'hand_over' && !!room.nextHandPaused,
+      nextHandCancelled: room.phase === 'hand_over' && !!room.nextHandCancelled,
       roomExpiresAt: this.#roomExpiresAt(room),
       inviteExpiresAt: you.role === 'host'
         ? (this.#waitingFriends(room).map((s) => s.inviteExpiresAt).filter(Boolean).sort((a, b) => a - b)[0] ?? null)
