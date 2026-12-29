@@ -2,7 +2,7 @@
 // Deploy in a SEPARATE free Supabase project (never Tishrei):
 //   supabase functions deploy poker-room --no-verify-jwt
 // Secrets come from the platform: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY.
-// Clients send POST JSON {op, ...}; ops: create/join/state/act/advice/start/reset-seat.
+// Clients send POST JSON {op, ...}; ops: create/join/state/act/advice/start/reset-seat/next-hand.
 // Realtime broadcast after each mutation carries ONLY {v: number} — no cards/names/amounts.
 // @ts-nocheck Deno runtime
 import { PokerRoomService, RoomError } from '../_shared/service.mjs';
@@ -79,12 +79,13 @@ Deno.serve(async (req) => {
     advice: () => svc.advice(body),
     start: () => svc.start(body),
     'reset-seat': () => svc.resetSeat(body),
+    'next-hand': () => svc.controlNextHand(body),
   };
   if (!ops[body.op]) return json({ error: 'unknown op' }, 400);
   try {
     const result = await ops[body.op]();
     const state = result.state || result;
-    if (state?.roomId && typeof state.v === 'number' && body.op !== 'state' && body.op !== 'advice') {
+    if (state?.roomId && typeof state.v === 'number' && body.op !== 'advice' && (body.op !== 'state' || state.autoStartedNextHand)) {
       await broadcastVersion(state.roomId, state.v);
     }
     return json(result);
