@@ -164,18 +164,113 @@ export class PokerRoomService {
     if (seat.role !== 'host') throw err(403, 'advice_host_only', 'המלצות רק למארח');
     if (room.phase !== 'playing' || room.turn !== seat.seat) throw err(409, 'not_your_turn', 'המלצה רק בתורך');
     const board = room.board.slice(0, [0, 3, 4, 5][room.street]);
-    const opponents = room.seats.filter((s) => s.seat !== seat.seat && !s.folded).length;
-    const equity = equityMonteCarlo(seat.hole, board, Math.max(1, opponents), 400, this.rng);
+    const active = room.seats.filter((x) => x.seat !== seat.seat && !x.folded);
+    const opponents = active.length;
+    const equity = equityMonteCarlo(seat.hole, board, Math.max(1, opponents), 500, this.rng);
     const pot = this.#pot(room);
     const toCall = Math.max(0, room.currentBet - seat.bet);
     const required = toCall ? toCall / (pot + toCall) : 0;
-    let headline, detail;
-    if (!toCall && equity > 0.62) { headline = `להמר ${Math.min(seat.stack, Math.max(BIG_BLIND, Math.round(pot * 0.6)))}`; detail = 'יד חזקה מהטווח שלהם, גובה תשלום מיד חלשה יותר.'; }
-    else if (!toCall) { headline = 'צ׳ק'; detail = 'אין מחיר לשלם, שמור על הקופה קטנה.'; }
-    else if (equity > required + 0.18) { headline = `להעלות ל־${Math.min(seat.bet + seat.stack, room.currentBet + Math.max(room.minRaise, Math.round(pot * 0.7)))}`; detail = 'הסיכוי גבוה בהרבה מהמחיר, בנה קופה.'; }
-    else if (equity >= required) { headline = `להשוות ${toCall}`; detail = 'המחיר הוגן מול הסיכוי.'; }
-    else { headline = 'קיפול'; detail = 'המחיר גבוה מהסיכוי, שמור ז׳טונים למצב טוב יותר.'; }
-    return { headline, detail, equityPct: Math.round(equity * 100), requiredPct: Math.round(required * 100) };
+    const opponentStacks = active.map((x) => x.stack);
+    const effectiveStack = Math.min(seat.stack, opponentStacks.length ? Math.min(...opponentStacks) : seat.stack);
+    const spr = pot > 0 ? effectiveStack / pot : 0;
+    const maxTo = seat.bet + seat.stack;
+    const minTo = Math.min(maxTo, room.currentBet + room.minRaise);
+    const usefulMaxTo = Math.min(maxTo, Math.max(room.currentBet, ...active.map((x) => x.bet + x.stack), room.currentBet));
+    const late = [0, 1, room.totalSeats - 1].includes((seat.seat - room.dealer + room.totalSeats) % room.totalSeats);
+    // Draws from own cards + board only.
+    const known = [...seat.hole, ...board];
+    const suitCounts = {};
+    for (const c of known) suitCounts[c[1]] = (suitCounts[c[1]] || 0) + 1;
+    const flushDraw = board.length >= 3 && board.length < 5 && Math.max(...Object.values(suitCounts)) === 4;
+    const ranks = new Set(known.map(rankOf));
+    if (ranks.has(14)) ranks.add(1);
+    let straightDraw = false;
+    if (board.length >= 3 && board.length < 5) {
+      for (let lo = 1; lo <= 10; lo++) {
+        let n = 0;
+        for (let r = lo; r < lo + 5; r++) if (ranks.has(r)) n++;
+        if (n === 4) straightDraw = true;
+      }
+    }
+    const strongDraw = flushDraw || straightDraw;
+    const madeCategory = board.length >= 3 ? bestHand(known).score[0] : (rankOf(seat.hole[0]) === rankOf(seat.hole[1]) ? 1 : 0);
+    const blocker = seat.hole.some((c) => rankOf(c) >= 13);
+    const wet = board.length >= 3 && (Math.max(...Object.values(board.reduce((a, c) => (a[c[1]] = (a[c[1]] || 0) + 1, a), {}))) >= 3 ||
+      board.filter((c) => rankOf(c) >= 10).length >= 2);
+    const clampTo = (value) => Math.max(minTo, Math.min(usefulMaxTo, Math.round(value)));
+    const intentFor = (kind, to, reason) => {
+      const risk = Math.max(0, to - seat.bet);
+      const heroBehindAfter = Math.max(0, seat.stack - risk);
+      const opponentCall = active.length ? Math.max(...active.map((x) => Math.max(0, Math.min(to - x.bet, x.stack)))) : 0;
+      const sprAfterCall = (pot + risk + opponentCall) > 0
+        ? Math.min(heroBehindAfter, Math.max(0, effectiveStack - opponentCall)) / (pot + risk + opponentCall) : 0;
+      const labels = {
+        value: 'העלאת ערך — המטרה שישוו',
+        thin: 'ערך דק — המטרה שישוו, וקיפול גם טוב',
+        bluff: 'העלאת בלוף — המטרה שיקפלו',
+        semi: 'חצי־בלוף — המטרה שיקפלו, ואם ישוו תשתפר'
+      };
+      const neededFoldEquity = risk / Math.max(1, pot + risk);
+      return {
+        kind, label: labels[kind], goal: kind === 'bluff' ? 'שיקפלו' : kind === 'semi' ? 'שיקפלו או תשתפר' : 'שישוו',
+        sizing: to, risk, pot, heroBehindAfter, opponentStacks, opponentCall, effectiveStack,
+        sprBefore: Number(spr.toFixed(1)), sprAfterCall: Number(sprAfterCall.toFixed(1)),
+        neededFoldEquityPct: Math.round(neededFoldEquity * 100), reason,
+        shortText: `${labels[kind]} · ל־${to} · קופה ${pot} · נשאר לך ${heroBehindAfter} · יריב מוסיף עד ${opponentCall} · SPR ${spr.toFixed(1)}→${sprAfterCall.toFixed(1)}`,
+        detailText: `${labels[kind]} ל־${to}. ${reason} קופה ${pot}, מסכן עוד ${risk}, נשאר לך ${heroBehindAfter} מאחור. ` +
+          `ערימות יריבים פעילים ${opponentStacks.join('/') || seat.stack}, ערימה אפקטיבית ${effectiveStack}, ` +
+          `יריב שמשווה מוסיף עד ${opponentCall}, SPR כ־${spr.toFixed(1)} ויהיה כ־${sprAfterCall.toFixed(1)} אחרי השוואה.` +
+          (kind === 'bluff' || kind === 'semi' ? ` צריך כ־${Math.round(neededFoldEquity * 100)}% קיפולים.` : '')
+      };
+    };
+    const valueTo = (thin = false) => {
+      let fraction = thin ? 0.38 : equity >= 0.78 ? 0.7 : equity >= 0.66 ? 0.56 : 0.46;
+      if (wet && !thin) fraction += 0.08;
+      if (!wet && board.length >= 3) fraction -= 0.05;
+      if (opponents >= 3 && !thin) fraction += 0.04;
+      if (room.street === 3) fraction += 0.05;
+      if (spr > 6 && thin) fraction -= 0.04;
+      const target = toCall > 0
+        ? Math.max(room.currentBet * (thin ? 2.3 : 2.6), room.currentBet + pot * fraction)
+        : Math.max(BIG_BLIND, pot * fraction);
+      return clampTo(target);
+    };
+    const bluffTo = () => clampTo(toCall > 0
+      ? Math.max(room.currentBet * 2.3, room.currentBet + pot * 0.55)
+      : Math.max(BIG_BLIND, pot * (room.street === 3 ? 0.62 : 0.5)));
+    let headline, detail, raiseIntent = null, action = 'check';
+    const canRaise = usefulMaxTo > room.currentBet && seat.stack > toCall;
+    if (canRaise && strongDraw && equity < 0.72 && equity >= 0.28 && opponents <= 2 && late && room.street < 3) {
+      const to = bluffTo();
+      raiseIntent = intentFor('semi', to, 'אם יקפלו זכית עכשיו; אם ישוו, המשיכה עוד יכולה להשתפר.');
+      action = 'raise'; headline = `חצי־בלוף ל־${to} — שיקפלו או תשתפר`; detail = raiseIntent.detailText;
+    } else if (canRaise && equity >= 0.78 && equity >= required + 0.14) {
+      const to = valueTo(false);
+      raiseIntent = intentFor('value', to, 'הסכום נבחר כדי שיד חלשה יותר עוד תשווה ותשלם, בלי להבריח אותה.');
+      action = 'raise'; headline = `${toCall ? 'העלאת ערך' : 'הימור ערך'} ל־${to} — שישוו`; detail = raiseIntent.detailText;
+    } else if (canRaise && equity >= 0.58 && equity >= required + 0.08 && madeCategory >= 1) {
+      const to = valueTo(true);
+      raiseIntent = intentFor('thin', to, 'זו לא יד חזקה מאוד: סכום קטן יותר כדי שיד חלשה תשווה, וקיפול של יד עם סיכוי גם טוב.');
+      action = 'raise'; headline = `ערך דק ל־${to} — שישוו, וקיפול גם טוב`; detail = raiseIntent.detailText;
+    } else if (canRaise && equity <= 0.36 && opponents === 1 && late && board.length >= 3 &&
+      (blocker || wet) && seat.stack > pot * 0.8) {
+      const to = bluffTo();
+      const needed = (to - seat.bet) / Math.max(1, pot + (to - seat.bet));
+      if (needed <= 0.42) {
+        raiseIntent = intentFor('bluff', to, 'הסכום הוא הקטן שמפעיל לחץ מספיק לקיפול, בלי לסכן יותר מהנדרש.');
+        action = 'raise'; headline = `${toCall ? 'העלאת בלוף' : 'הימור בלוף'} ל־${to} — שיקפלו`; detail = raiseIntent.detailText;
+      }
+    }
+    if (!headline) {
+      if (!toCall) { action = 'check'; headline = 'צ׳ק'; detail = equity >= 0.45 ? 'יד בינונית: שליטה בקופה בלי לנפח אותה בלי יתרון ברור.' : 'אין מחיר לשלם ואין סיפור בלוף מספיק טוב; שמור צ׳יפים.'; }
+      else if (equity >= required + 0.03) { action = 'call'; headline = `להשוות ${toCall}`; detail = 'המחיר הוגן מול הסיכוי; העלאה הייתה מקפלת בעיקר ידיים חלשות.'; }
+      else { action = 'fold'; headline = 'קיפול'; detail = 'המחיר גבוה מהסיכוי ואין מספיק קיפולים לבלוף; שמור ז׳טונים למצב טוב יותר.'; }
+    }
+    return {
+      headline, detail, action, raiseIntent,
+      equityPct: Math.round(equity * 100), requiredPct: Math.round(required * 100),
+      pot, heroStack: seat.stack, opponentStacks, effectiveStack, spr: Number(spr.toFixed(1))
+    };
   }
 
   // ---- internals ----
