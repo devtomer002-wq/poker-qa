@@ -1,0 +1,828 @@
+// ממשק לקוח לחדר פוקר ללמידה עם חבר — בלי כסף.
+// שני מצבים:
+// 1) functionUrl ריק ב-online-config.js — הדגמה מקומית עם PokerRoomService בתוך הדף.
+// 2) functionUrl מלא — fetch POST JSON {op, ...} לשרת, עם polling כל 4 שניות.
+
+const config = window.POKER_ONLINE_CONFIG || {};
+const FUNCTION_URL = (config.functionUrl || '').trim();
+const ANON_KEY = (config.anonKey || '').trim();
+const DEMO = !FUNCTION_URL;
+
+const appEl = document.getElementById('app');
+const errorEl = document.getElementById('error-box');
+const noticeEl = document.getElementById('notice-box');
+const demoBannerEl = document.getElementById('demo-banner');
+const modeChipEl = document.getElementById('mode-chip');
+
+// ---------- מצב מקומי ----------
+let demoService = null;              // מופע PokerRoomService במצב הדגמה
+const creds = { host: null, friend: null }; // {roomId, seatToken, inviteToken?}
+let activeRole = null;               // 'host' | 'friend' — איזו תצוגה פעילה
+let state = null;                    // ה-state האחרון מהשירות
+let busy = false;
+let pollTimer = null;
+let advice = null;                   // המלצה פתוחה (מארח בלבד)
+let adviceContextKey = null;
+let raiseAmount = null;              // נשמר בין רינדורים כדי לא לאפס סליידר
+let joinParams = parseJoinHash();    // {roomId, inviteToken} מהקישור, אם יש
+const formValues = { hostName: 'תומר', totalSeats: 4, joinName: '', ageConfirmed: false, manualRoomId: '', manualInviteToken: '' };
+
+// ---------- עזרי תצוגה ----------
+function esc(value) {
+  return String(value ?? '')
+    .replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;').replaceAll("'", '&#39;');
+}
+function num(value) {
+  const n = Number(value);
+  return Number.isFinite(n) ? n.toLocaleString('he-IL') : esc(value);
+}
+function pct(value) {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return null;
+  return (Math.round(n * 10) / 10).toLocaleString('he-IL') + '%';
+}
+function showError(err) {
+  const message = (err && err.message) ? err.message : 'משהו השתבש. נסה שוב.';
+  errorEl.textContent = message;
+  errorEl.hidden = false;
+}
+function clearError() { errorEl.hidden = true; errorEl.textContent = ''; }
+let noticeTimer = null;
+function showNotice(text) {
+  noticeEl.textContent = text;
+  noticeEl.hidden = false;
+  clearTimeout(noticeTimer);
+  noticeTimer = setTimeout(() => { noticeEl.hidden = true; }, 3500);
+}
+
+const SUITS = {
+  s: { symbol: '♠', name: 'עלה', red: false },
+  h: { symbol: '♥', name: 'לב', red: true },
+  d: { symbol: '♦', name: 'יהלום', red: true },
+  c: { symbol: '♣', name: 'תלתן', red: false }
+};
+const RANKS = { A: 'אס', K: 'מלך', Q: 'מלכה', J: 'נסיך', T: '10' };
+
+function cardHtml(code, mini) {
+  const cls = mini ? 'card mini' : 'card';
+  if (!code) return `<div class="${cls} empty" aria-hidden="true"></div>`;
+  const m = /^([2-9TJQKA])([shdc])$/.exec(String(code));
+  if (!m) return `<div class="${cls} black"><span class="rank">${esc(code)}</span></div>`;
+  const rankLabel = m[1] === 'T' ? '10' : m[1];
+  const rankName = RANKS[m[1]] || m[1];
+  const suit = SUITS[m[2]];
+  const label = `${rankName} ${suit.name}`;
+  return `<div class="${cls} ${suit.red ? 'red' : 'black'}" role="img" aria-label="${esc(label)}" title="${esc(label)}"><span class="rank">${rankLabel}</span><span class="suit">${suit.symbol}</span></div>`;
+}
+function cardBackHtml() {
+  return '<div class="card mini back" role="img" aria-label="קלף סגור"></div>';
+}
+
+const ROLE_LABELS = { host: 'מארח', friend: 'חבר', champion: 'אלוף' };
+const STREET_LABELS = {
+  preflop: 'לפני הפלופ', flop: 'פלופ', turn: 'טרן', river: 'ריבר', showdown: 'חשיפת קלפים'
+};
+const ACTION_LABELS = {
+  fold: 'קיפל', check: 'צ׳ק', call: 'השווה', raise: 'העלה', bet: 'הימר',
+  allin: 'כל הערימה', 'all-in': 'כל הערימה', blind: 'בליינד', small_blind: 'בליינד קטן', big_blind: 'בליינד גדול'
+};
+function actionLabel(raw) {
+  if (!raw) return '';
+  return ACTION_LABELS[String(raw).toLowerCase()] || String(raw);
+}
+
+// ---------- sessionStorage ----------
+function seatStorageKey(roomId) { return `poker-online:seat:${roomId}`; }
+function storeSeat(roomId, seatToken, inviteToken) {
+  try {
+    sessionStorage.setItem(seatStorageKey(roomId), JSON.stringify({ seatToken, inviteToken: inviteToken || null }));
+    sessionStorage.setItem('poker-online:last-room', roomId);
+  } catch { /* אחסון חסום — ממשיכים בלי שמירה */ }
+}
+function readStoredSeat(roomId) {
+  try {
+    const raw = sessionStorage.getItem(seatStorageKey(roomId));
+    return raw ? JSON.parse(raw) : null;
+  } catch { return null; }
+}
+function clearStoredSeat(roomId) {
+  try {
+    sessionStorage.removeItem(seatStorageKey(roomId));
+    if (sessionStorage.getItem('poker-online:last-room') === roomId) {
+      sessionStorage.removeItem('poker-online:last-room');
+    }
+  } catch { /* ignore */ }
+}
+
+// ---------- קישור הזמנה ----------
+function parseJoinHash() {
+  const m = /^#join=(.+)$/.exec(window.location.hash || '');
+  if (!m) return null;
+  const raw = m[1];
+  const dot = raw.indexOf('.');
+  if (dot <= 0 || dot === raw.length - 1) return null;
+  try {
+    return {
+      roomId: decodeURIComponent(raw.slice(0, dot)),
+      inviteToken: decodeURIComponent(raw.slice(dot + 1))
+    };
+  } catch { return null; }
+}
+function inviteUrl(roomId, inviteToken) {
+  const base = window.location.href.split('#')[0];
+  return `${base}#join=${encodeURIComponent(roomId)}.${encodeURIComponent(inviteToken)}`;
+}
+function setHashToInvite(roomId, inviteToken) {
+  try {
+    history.replaceState(null, '', `#join=${encodeURIComponent(roomId)}.${encodeURIComponent(inviteToken)}`);
+  } catch { /* ignore */ }
+  joinParams = { roomId, inviteToken };
+}
+
+// ---------- שכבת שירות: הדגמה מקומית או שרת ----------
+async function ensureDemoService() {
+  if (demoService) return demoService;
+  let mod;
+  try {
+    mod = await import('./online/service.mjs');
+  } catch {
+    const err = new Error('שירות ההדגמה המקומי (online/service.mjs) עדיין לא זמין בדף הזה. צריך לפתוח את הדף דרך שרת מקומי, אחרי שהשירות נוסף.');
+    err.code = 'demo_service_missing';
+    throw err;
+  }
+  if (!mod || typeof mod.PokerRoomService !== 'function') {
+    throw new Error('שירות ההדגמה המקומי לא נטען כראוי (חסר PokerRoomService).');
+  }
+  demoService = new mod.PokerRoomService();
+  return demoService;
+}
+
+async function remoteCall(op, payload) {
+  const headers = { 'Content-Type': 'application/json' };
+  if (ANON_KEY) {
+    headers.apikey = ANON_KEY;
+    headers.Authorization = `Bearer ${ANON_KEY}`;
+  }
+  let res;
+  try {
+    res = await fetch(FUNCTION_URL, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ op, ...payload })
+    });
+  } catch {
+    throw new Error('אין חיבור לשרת. בדוק את האינטרנט ונסה שוב.');
+  }
+  let data = null;
+  try { data = await res.json(); } catch { /* תשובה לא-JSON */ }
+  if (!res.ok) {
+    const message = (data && (data.message || data.error)) || 'השרת החזיר שגיאה. נסה שוב.';
+    const err = new Error(message);
+    err.status = res.status;
+    err.code = (data && data.code) || null;
+    throw err;
+  }
+  if (data && data.data && !data.state && data.v === undefined) return data.data;
+  return data;
+}
+
+const api = {
+  async createRoom(args) {
+    if (DEMO) return (await ensureDemoService()).createRoom(args);
+    return remoteCall('create', args);
+  },
+  async joinRoom(args) {
+    if (DEMO) return (await ensureDemoService()).joinRoom(args);
+    return remoteCall('join', args);
+  },
+  async getState(args) {
+    if (DEMO) return (await ensureDemoService()).getState(args);
+    return remoteCall('state', args);
+  },
+  async act(args) {
+    if (DEMO) return (await ensureDemoService()).act(args);
+    return remoteCall('act', args);
+  },
+  async advice(args) {
+    if (DEMO) return (await ensureDemoService()).advice(args);
+    return remoteCall('advice', args);
+  },
+  async start(args) {
+    if (DEMO) return (await ensureDemoService()).start(args);
+    return remoteCall('start', args);
+  },
+  async resetSeat(args) {
+    if (DEMO) return (await ensureDemoService()).resetSeat(args);
+    return remoteCall('reset-seat', args);
+  }
+};
+
+function activeCred() { return activeRole ? creds[activeRole] : null; }
+function isHostView() { return state && state.you && state.you.role === 'host'; }
+function isMyTurn() {
+  return state && state.phase === 'playing' && state.you && state.turn === state.you.seat;
+}
+function adviceKeyFor(s) {
+  if (!s) return null;
+  const hole = (s.you && s.you.hole) ? s.you.hole.join(',') : '';
+  return [s.phase, s.street || '', (s.board || []).join(','), hole, s.turn ?? ''].join('|');
+}
+
+// ---------- עדכון מצב ----------
+function applyState(newState) {
+  if (!newState || typeof newState !== 'object') {
+    throw new Error('התקבל מצב לא תקין מהשירות.');
+  }
+  state = newState;
+  // המלצה נסגרת ביד/תור חדש, ולא מוצגת לחבר בשום מקרה.
+  if (advice && (!isHostView() || adviceKeyFor(state) !== adviceContextKey)) {
+    advice = null;
+    adviceContextKey = null;
+  }
+  render();
+  managePolling();
+}
+
+function managePolling() {
+  const shouldPoll = !DEMO && !!activeCred() && !!state;
+  if (shouldPoll && !pollTimer) {
+    pollTimer = setInterval(pollOnce, 4000);
+  } else if (!shouldPoll && pollTimer) {
+    clearInterval(pollTimer);
+    pollTimer = null;
+  }
+}
+
+async function pollOnce() {
+  if (busy || document.hidden) return;
+  const cred = activeCred();
+  if (!cred) return;
+  try {
+    const fresh = await api.getState({ roomId: cred.roomId, seatToken: cred.seatToken });
+    if (activeCred() !== cred) return; // התצוגה התחלפה בינתיים
+    if (!state || fresh.v !== state.v) {
+      clearError();
+      applyState(fresh);
+    }
+  } catch (err) {
+    if (err && (err.status === 401 || err.status === 403 || err.status === 404)) {
+      clearInterval(pollTimer);
+      pollTimer = null;
+      showError(err);
+    }
+    // שגיאת רשת חולפת: לא מציפים, הניסיון הבא בעוד 4 שניות.
+  }
+}
+
+async function refreshState() {
+  const cred = activeCred();
+  if (!cred) return;
+  const fresh = await api.getState({ roomId: cred.roomId, seatToken: cred.seatToken });
+  applyState(fresh);
+}
+
+// מריץ פעולה עם נעילת כפתורים וטיפול בשגיאות בעברית מהשירות.
+async function run(fn, { refreshOnError = false } = {}) {
+  if (busy) return;
+  busy = true;
+  render();
+  try {
+    clearError();
+    await fn();
+  } catch (err) {
+    showError(err);
+    if (refreshOnError) {
+      try { await refreshState(); } catch { /* נשארים עם ההודעה המקורית */ }
+    }
+  } finally {
+    busy = false;
+    render();
+  }
+}
+
+function newActionId() {
+  if (window.crypto && typeof crypto.randomUUID === 'function') return crypto.randomUUID();
+  return 'act-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 12);
+}
+
+// ---------- פעולות ----------
+async function doCreate() {
+  const hostName = formValues.hostName.trim();
+  if (!hostName) throw new Error('צריך לכתוב שם למארח.');
+  const totalSeats = Number(formValues.totalSeats);
+  const result = await api.createRoom({ hostName, totalSeats });
+  creds.host = { roomId: result.roomId, seatToken: result.hostSeatToken, inviteToken: result.inviteToken };
+  creds.friend = null;
+  activeRole = 'host';
+  advice = null;
+  storeSeat(result.roomId, result.hostSeatToken, result.inviteToken);
+  setHashToInvite(result.roomId, result.inviteToken);
+  applyState(result.state);
+  showNotice(DEMO ? 'החדר נוצר בהדגמה המקומית. אפשר לצרף חבר מדומה.' : 'החדר נוצר. שלח לחבר את קישור ההזמנה.');
+}
+
+async function doJoin() {
+  const name = formValues.joinName.trim();
+  if (!name) throw new Error('צריך לכתוב שם.');
+  if (!formValues.ageConfirmed) throw new Error('צריך לאשר שאתה בן 18 ומעלה.');
+  const roomId = joinParams ? joinParams.roomId : formValues.manualRoomId.trim();
+  const inviteToken = joinParams ? joinParams.inviteToken : formValues.manualInviteToken.trim();
+  if (!roomId || !inviteToken) throw new Error('חסר קישור הזמנה תקין. פתח את הקישור שהמארח שלח לך.');
+  const result = await api.joinRoom({ roomId, inviteToken, name, ageConfirmed: true });
+  const role = (result.state && result.state.you && result.state.you.role) || 'friend';
+  creds[role] = { roomId: result.roomId, seatToken: result.seatToken, inviteToken: null };
+  activeRole = role;
+  advice = null;
+  storeSeat(result.roomId, result.seatToken, null);
+  applyState(result.state);
+  showNotice('הצטרפת לחדר. ממתין שהמארח יתחיל.');
+}
+
+async function doSimulateFriend() {
+  const host = creds.host;
+  if (!host || !host.inviteToken) throw new Error('אין קישור הזמנה זמין להדגמה.');
+  const result = await api.joinRoom({
+    roomId: host.roomId,
+    inviteToken: host.inviteToken,
+    name: 'חבר מדומה',
+    ageConfirmed: true
+  });
+  creds.friend = { roomId: result.roomId, seatToken: result.seatToken, inviteToken: null };
+  showNotice('החבר המדומה הצטרף. אפשר לעבור לתצוגת חבר במתג שלמעלה.');
+  await refreshState(); // מרענן את תצוגת המארח
+}
+
+async function doToggleView(role) {
+  if (!creds[role] || role === activeRole) return;
+  activeRole = role;
+  advice = null;
+  adviceContextKey = null;
+  const cred = creds[role];
+  storeSeat(cred.roomId, cred.seatToken, cred.inviteToken);
+  const fresh = await api.getState({ roomId: cred.roomId, seatToken: cred.seatToken });
+  applyState(fresh);
+}
+
+async function doStart() {
+  const cred = activeCred();
+  const fresh = await api.start({ roomId: cred.roomId, seatToken: cred.seatToken });
+  advice = null;
+  applyState(fresh);
+}
+
+async function doResetSeat() {
+  const cred = activeCred();
+  if (!window.confirm('לאפס את כיסא החבר? החבר הנוכחי ינותק וייווצר קישור הזמנה חדש.')) return;
+  const result = await api.resetSeat({ roomId: cred.roomId, seatToken: cred.seatToken });
+  cred.inviteToken = result.inviteToken;
+  if (DEMO) creds.friend = null; // החבר המדומה הישן כבר לא תקף
+  storeSeat(cred.roomId, cred.seatToken, result.inviteToken);
+  setHashToInvite(cred.roomId, result.inviteToken);
+  advice = null;
+  applyState(result.state);
+  showNotice('כיסא החבר אופס. שלח את קישור ההזמנה החדש.');
+}
+
+async function doAct(type) {
+  const cred = activeCred();
+  if (!cred || !state) return;
+  const payload = {
+    roomId: cred.roomId,
+    seatToken: cred.seatToken,
+    actionId: newActionId(),
+    expectedVersion: state.v,
+    type
+  };
+  if (type === 'raise') {
+    const amount = Math.round(Number(raiseAmount));
+    if (!Number.isFinite(amount)) throw new Error('צריך לבחור סכום העלאה.');
+    payload.amount = amount;
+  }
+  advice = null;
+  adviceContextKey = null;
+  const fresh = await api.act(payload);
+  applyState(fresh);
+}
+
+async function doAdvice() {
+  const cred = activeCred();
+  const result = await api.advice({ roomId: cred.roomId, seatToken: cred.seatToken });
+  advice = result;
+  adviceContextKey = adviceKeyFor(state);
+  render();
+}
+
+async function doCopyInvite() {
+  const cred = creds.host;
+  if (!cred || !cred.inviteToken) throw new Error('אין קישור הזמנה להעתקה.');
+  const url = inviteUrl(cred.roomId, cred.inviteToken);
+  try {
+    await navigator.clipboard.writeText(url);
+    showNotice('קישור ההזמנה הועתק. שלח אותו לחבר.');
+  } catch {
+    const input = document.getElementById('invite-url');
+    if (input) {
+      input.focus();
+      input.select();
+      showNotice('העתקה אוטומטית לא עבדה — הקישור מסומן, אפשר להעתיק ידנית.');
+    } else {
+      showNotice('הקישור: ' + url);
+    }
+  }
+}
+
+function doLeave() {
+  const cred = activeCred();
+  if (cred) clearStoredSeat(cred.roomId);
+  creds.host = null;
+  creds.friend = null;
+  activeRole = null;
+  state = null;
+  advice = null;
+  raiseAmount = null;
+  joinParams = null;
+  try { history.replaceState(null, '', window.location.pathname + window.location.search); } catch { /* ignore */ }
+  managePolling();
+  clearError();
+  render();
+}
+
+// ---------- רינדור ----------
+function render() {
+  demoBannerEl.hidden = !DEMO;
+  modeChipEl.hidden = false;
+  modeChipEl.textContent = DEMO ? 'הדגמה מקומית' : 'משחק מרחוק';
+  if (!state || !activeCred()) {
+    appEl.innerHTML = startScreenHtml();
+  } else {
+    appEl.innerHTML = roomHtml();
+  }
+}
+
+function startScreenHtml() {
+  const joinFirst = !!joinParams;
+  const createCard = `
+    <section class="panel">
+      <h2>יצירת חדר חדש</h2>
+      <p class="hint">אתה המארח. החבר מצטרף מהקישור שתשלח לו, ושאר הכיסאות מתמלאים באלופים.</p>
+      <form data-form="create">
+        <label class="field">השם שלך
+          <input type="text" id="host-name" maxlength="30" autocomplete="name" value="${esc(formValues.hostName)}">
+        </label>
+        <label class="field">סך כיסאות בשולחן
+          <select id="total-seats">
+            ${[3, 4, 5, 6].map((n) => `<option value="${n}" ${Number(formValues.totalSeats) === n ? 'selected' : ''}>${n} כיסאות</option>`).join('')}
+          </select>
+        </label>
+        <button type="submit" class="btn-primary btn-big" ${busy ? 'disabled' : ''}>צור חדר</button>
+      </form>
+    </section>`;
+  const joinCard = `
+    <section class="panel">
+      <h2>הצטרפות לחדר של חבר</h2>
+      ${joinParams
+        ? '<p class="hint">הגעת מקישור הזמנה. רק שם ואישור גיל — וזהו.</p>'
+        : `<p class="hint">בדרך כלל מצטרפים מהקישור שהמארח שולח. אם יש לך קוד חדר וקוד הזמנה, אפשר להזין כאן.</p>
+           <label class="field">קוד חדר
+             <input type="text" id="manual-room" dir="ltr" value="${esc(formValues.manualRoomId)}">
+           </label>
+           <label class="field">קוד הזמנה
+             <input type="text" id="manual-token" dir="ltr" value="${esc(formValues.manualInviteToken)}">
+           </label>`}
+      <form data-form="join">
+        <label class="field">השם שלך
+          <input type="text" id="join-name" maxlength="30" autocomplete="name" value="${esc(formValues.joinName)}">
+        </label>
+        <label class="check-field">
+          <input type="checkbox" id="age-confirm" ${formValues.ageConfirmed ? 'checked' : ''}>
+          אני בן 18 ומעלה
+        </label>
+        <button type="submit" class="btn-primary btn-big" ${busy ? 'disabled' : ''}>הצטרף לחדר</button>
+      </form>
+    </section>`;
+  return `<div class="start-grid">${joinFirst ? joinCard + createCard : createCard + joinCard}</div>`;
+}
+
+function seatHtml(seat) {
+  const you = state.you;
+  const isYou = you && seat.seat === you.seat;
+  let cards = '';
+  if (isYou && you.hole && you.hole.length && state.phase !== 'lobby') {
+    cards = you.hole.map((c) => cardHtml(c, true)).join('');
+  } else if (Array.isArray(seat.cards) && seat.cards.length) {
+    cards = seat.cards.map((c) => cardHtml(c, true)).join('');
+  } else if (state.phase === 'playing' && !seat.folded) {
+    cards = cardBackHtml() + cardBackHtml();
+  }
+  const badges = [];
+  if (isYou) badges.push('<span class="badge you-b">אתה</span>');
+  if (seat.isDealer) badges.push('<span class="badge dealer">דילר</span>');
+  if (seat.isTurn && state.phase === 'playing') badges.push('<span class="badge turn">תורו</span>');
+  if (seat.folded) badges.push('<span class="badge folded-b">קיפל</span>');
+  if (seat.allin) badges.push('<span class="badge allin-b">כל הערימה</span>');
+  const meta = [];
+  if (seat.bet > 0) meta.push(`הימר ${num(seat.bet)}`);
+  if (seat.contributed > 0 && seat.contributed !== seat.bet) meta.push(`סך ביד ${num(seat.contributed)}`);
+  if (seat.lastAction) meta.push(esc(actionLabel(seat.lastAction)));
+  return `
+    <div class="seat ${seat.isTurn && state.phase === 'playing' ? 'is-turn' : ''} ${isYou ? 'is-you' : ''} ${seat.folded ? 'folded' : ''}">
+      <div class="seat-name">${esc(seat.name || ('כיסא ' + seat.seat))}</div>
+      <div class="seat-role">${esc(ROLE_LABELS[seat.role] || seat.role || '')}</div>
+      <div class="seat-cards">${cards}</div>
+      <div class="seat-stack">${num(seat.stack)} נק׳</div>
+      <div class="seat-meta">${meta.join(' · ')}</div>
+      ${badges.length ? `<div class="badges">${badges.join('')}</div>` : ''}
+    </div>`;
+}
+
+function boardHtml() {
+  const board = Array.isArray(state.board) ? state.board : [];
+  const slots = [];
+  for (let i = 0; i < 5; i++) slots.push(cardHtml(board[i] || null, false));
+  return `<div class="board" aria-label="קלפי השולחן">${slots.join('')}</div>`;
+}
+
+function winnersHtml() {
+  if (state.phase !== 'hand_over' || !Array.isArray(state.winners) || !state.winners.length) return '';
+  const nameOf = (seatNum) => {
+    const s = (state.seats || []).find((x) => x.seat === seatNum);
+    return s ? s.name : ('כיסא ' + seatNum);
+  };
+  const lines = state.winners.map((w) =>
+    `<div>🏆 ${esc(nameOf(w.seat))} זכה ב-${num(w.amount)} נקודות${w.hand ? ' — ' + esc(w.hand) : ''}</div>`
+  ).join('');
+  return `<div class="winners">${lines}</div>`;
+}
+
+function infoBarHtml() {
+  if (state.phase === 'lobby') {
+    return `<div class="info-bar"><span>${state.friendJoined ? 'החבר הצטרף ✓' : 'ממתין לחבר…'}</span></div>`;
+  }
+  const parts = [`<span class="pot">קופה: ${num(state.pot)} נק׳</span>`];
+  if (state.street) parts.push(`<span>${esc(STREET_LABELS[state.street] || state.street)}</span>`);
+  if (state.phase === 'playing') {
+    if (state.currentBet > 0) parts.push(`<span>הימור נוכחי: ${num(state.currentBet)}</span>`);
+    if (isMyTurn() && state.toCall > 0) parts.push(`<span>להשוות: ${num(state.toCall)}</span>`);
+  }
+  return `<div class="info-bar">${parts.join('')}</div>`;
+}
+
+function inviteHtml() {
+  const host = creds.host;
+  if (!isHostView() || !host || !host.inviteToken) return '';
+  if (state.phase === 'playing') return '';
+  const url = inviteUrl(host.roomId, host.inviteToken);
+  return `
+    <section class="panel">
+      <h2>קישור הזמנה לחבר</h2>
+      <p class="hint">${DEMO
+        ? 'בהדגמה המקומית הקישור לא יעבוד במכשיר אחר — השתמש ב״צרף חבר מדומה״. במשחק מרחוק זה הקישור ששולחים לחבר.'
+        : 'שלח את הקישור לחבר. הוא יכתוב שם, יאשר 18+, וייכנס.'}</p>
+      <div class="invite-row">
+        <input id="invite-url" type="text" readonly value="${esc(url)}" aria-label="קישור הזמנה">
+        <button type="button" data-action="copy-invite" ${busy ? 'disabled' : ''}>העתק קישור</button>
+      </div>
+    </section>`;
+}
+
+function demoToggleHtml() {
+  if (!DEMO || !creds.host) return '';
+  return `
+    <section class="panel">
+      <h2>מתג תצוגה (הדגמה)</h2>
+      <div class="toggle-row" role="group" aria-label="מתג תצוגה">
+        <button type="button" data-action="view-host" class="${activeRole === 'host' ? 'active' : ''}" ${busy ? 'disabled' : ''}>תצוגת תומר</button>
+        <button type="button" data-action="view-friend" class="${activeRole === 'friend' ? 'active' : ''}" ${busy || !creds.friend ? 'disabled' : ''}>תצוגת חבר</button>
+      </div>
+      ${creds.friend ? '<p class="hint">עוברים בין התצוגות כדי לבדוק את הזרימה משני הצדדים.</p>' : '<p class="hint">קודם צריך לצרף חבר מדומה מהלובי.</p>'}
+    </section>`;
+}
+
+function lobbyPanelHtml() {
+  const host = isHostView();
+  const parts = [];
+  if (host) {
+    if (DEMO && !state.friendJoined && !creds.friend) {
+      parts.push(`<button type="button" class="btn-primary btn-big" data-action="simulate-friend" ${busy ? 'disabled' : ''}>צרף חבר מדומה</button>`);
+    }
+    parts.push(`
+      <button type="button" class="btn-primary btn-big" data-action="start" ${busy || !state.canStart ? 'disabled' : ''}>
+        ${state.phase === 'hand_over' ? 'יד חדשה' : 'התחל משחק'}
+      </button>
+      ${!state.canStart && state.phase === 'lobby' ? '<p class="hint">ההתחלה תתאפשר אחרי שהחבר יצטרף.</p>' : ''}
+      <div class="row-buttons">
+        <button type="button" data-action="reset-seat" ${busy ? 'disabled' : ''}>איפוס כיסא חבר</button>
+      </div>`);
+  } else {
+    parts.push(`<p class="waiting">${state.phase === 'hand_over' ? 'ממתין שהמארח יתחיל יד חדשה…' : 'ממתין שהמארח יתחיל את המשחק…'}</p>`);
+  }
+  return `<section class="panel"><h2>${state.phase === 'hand_over' ? 'היד הסתיימה' : 'לובי'}</h2>${parts.join('')}</section>`;
+}
+
+function actionsHtml() {
+  if (!isMyTurn()) {
+    const turnSeat = (state.seats || []).find((s) => s.seat === state.turn);
+    const who = turnSeat ? turnSeat.name : 'שחקן אחר';
+    return `<section class="panel"><p class="waiting">התור של ${esc(who)}…</p></section>`;
+  }
+  const you = state.you;
+  const toCall = Number(state.toCall) || 0;
+  const maxRaiseTo = Number(state.maxRaiseTo) || 0;
+  const minRaiseTo = Math.min(Number(state.minRaiseTo) || 0, maxRaiseTo);
+  const canRaise = maxRaiseTo > (Number(state.currentBet) || 0) && you.stack > toCall;
+  if (canRaise) {
+    if (raiseAmount === null || raiseAmount < minRaiseTo || raiseAmount > maxRaiseTo) {
+      raiseAmount = minRaiseTo;
+    }
+  }
+  const callLabel = toCall >= you.stack
+    ? `להשוות ${num(you.stack)} (כל הערימה)`
+    : `להשוות ${num(toCall)}`;
+  return `
+    <section class="panel">
+      <h2>התור שלך</h2>
+      <div class="actions">
+        <button type="button" class="btn-fold btn-big" data-action="act-fold" ${busy ? 'disabled' : ''}>קיפול</button>
+        ${toCall === 0
+          ? `<button type="button" class="btn-call btn-big" data-action="act-check" ${busy ? 'disabled' : ''}>צ׳ק</button>`
+          : `<button type="button" class="btn-call btn-big" data-action="act-call" ${busy ? 'disabled' : ''}>${esc(callLabel)}</button>`}
+        ${canRaise ? `
+        <div class="btn-raise-wrap">
+          <p class="raise-label">העלאה ל־<span id="raise-amount-label">${num(raiseAmount)}</span> נקודות</p>
+          <div class="raise-controls">
+            <input type="range" id="raise-slider" min="${minRaiseTo}" max="${maxRaiseTo}" step="1" value="${raiseAmount}" aria-label="סכום העלאה" ${busy ? 'disabled' : ''}>
+            <input type="number" id="raise-number" min="${minRaiseTo}" max="${maxRaiseTo}" step="1" value="${raiseAmount}" aria-label="סכום העלאה במספר" ${busy ? 'disabled' : ''}>
+          </div>
+          <button type="button" class="btn-raise btn-big" id="raise-button" data-action="act-raise" style="width:100%" ${busy ? 'disabled' : ''}>העלאה ל־${num(raiseAmount)}</button>
+        </div>` : ''}
+      </div>
+    </section>`;
+}
+
+function adviceHtml() {
+  // חבר לא רואה כפתור המלצה, סיכויים או משוב — בכלל לא מרונדר.
+  if (!isHostView() || state.phase !== 'playing') return '';
+  if (!advice) {
+    return `
+      <section class="panel">
+        <button type="button" class="btn-primary" data-action="advice" ${busy ? 'disabled' : ''}>הצג המלצה</button>
+        <p class="hint">ההמלצה מופיעה רק בלחיצה, ונסגרת בתור או ביד חדשים.</p>
+      </section>`;
+  }
+  const equity = pct(advice.equityPct);
+  const required = pct(advice.requiredPct);
+  return `
+    <section class="panel advice-panel">
+      <p class="headline">${esc(advice.headline || 'המלצה')}</p>
+      ${advice.detail ? `<p>${esc(advice.detail)}</p>` : ''}
+      <div class="advice-nums">
+        ${equity ? `<span class="num">סיכוי לנצח: ${equity}</span>` : ''}
+        ${required ? `<span class="num">סיכוי נדרש להשוות: ${required}</span>` : ''}
+      </div>
+      <div class="row-buttons">
+        <button type="button" class="btn-small" data-action="advice-close">סגור המלצה</button>
+      </div>
+    </section>`;
+}
+
+function roomHtml() {
+  const cred = activeCred();
+  const seats = [...(state.seats || [])].sort((a, b) => a.seat - b.seat);
+  const sideParts = [];
+  sideParts.push(demoToggleHtml());
+  sideParts.push(inviteHtml());
+  if (state.phase === 'playing') {
+    sideParts.push(actionsHtml());
+    sideParts.push(adviceHtml());
+  } else {
+    sideParts.push(lobbyPanelHtml());
+  }
+  return `
+    <div class="room-line">
+      <span class="room-id">חדר: ${esc(state.roomId || cred.roomId)}</span>
+      <span>
+        ${isHostView() && creds.host && creds.host.inviteToken && state.phase === 'playing'
+          ? `<button type="button" class="btn-ghost" data-action="copy-invite" ${busy ? 'disabled' : ''}>העתק קישור הזמנה</button>` : ''}
+        <button type="button" class="btn-ghost" data-action="leave" ${busy ? 'disabled' : ''}>צא מהחדר</button>
+      </span>
+    </div>
+    <div class="layout">
+      <section class="table-panel" aria-label="שולחן">
+        ${infoBarHtml()}
+        <p class="message-line" aria-live="polite">${esc(state.message || '')}</p>
+        ${boardHtml()}
+        <div class="seats">${seats.map(seatHtml).join('')}</div>
+        ${winnersHtml()}
+      </section>
+      <div class="side-panel">${sideParts.join('')}</div>
+    </div>`;
+}
+
+// ---------- אירועים (delegation, שורד רינדורים) ----------
+appEl.addEventListener('submit', (event) => {
+  const form = event.target.closest('form[data-form]');
+  if (!form) return;
+  event.preventDefault();
+  syncFormValues();
+  if (form.dataset.form === 'create') run(doCreate);
+  if (form.dataset.form === 'join') run(doJoin);
+});
+
+appEl.addEventListener('click', (event) => {
+  const btn = event.target.closest('button[data-action]');
+  if (!btn || btn.disabled) return;
+  const action = btn.dataset.action;
+  if (action === 'simulate-friend') run(doSimulateFriend);
+  else if (action === 'view-host') run(() => doToggleView('host'));
+  else if (action === 'view-friend') run(() => doToggleView('friend'));
+  else if (action === 'start') run(doStart, { refreshOnError: true });
+  else if (action === 'reset-seat') run(doResetSeat, { refreshOnError: true });
+  else if (action === 'act-fold') run(() => doAct('fold'), { refreshOnError: true });
+  else if (action === 'act-check') run(() => doAct('check'), { refreshOnError: true });
+  else if (action === 'act-call') run(() => doAct('call'), { refreshOnError: true });
+  else if (action === 'act-raise') run(() => doAct('raise'), { refreshOnError: true });
+  else if (action === 'advice') run(doAdvice);
+  else if (action === 'advice-close') { advice = null; adviceContextKey = null; render(); }
+  else if (action === 'copy-invite') run(doCopyInvite);
+  else if (action === 'leave') doLeave();
+});
+
+appEl.addEventListener('input', (event) => {
+  const id = event.target.id;
+  if (id === 'raise-slider' || id === 'raise-number') {
+    const slider = document.getElementById('raise-slider');
+    const number = document.getElementById('raise-number');
+    const label = document.getElementById('raise-amount-label');
+    const button = document.getElementById('raise-button');
+    let value = Math.round(Number(event.target.value));
+    if (!Number.isFinite(value)) return;
+    if (slider) {
+      const min = Number(slider.min), max = Number(slider.max);
+      if (id === 'raise-number') value = Math.max(min, Math.min(max, value));
+      slider.value = value;
+    }
+    if (number && id === 'raise-slider') number.value = value;
+    raiseAmount = value;
+    if (label) label.textContent = num(value);
+    if (button) button.textContent = `העלאה ל־${num(value)}`;
+    return;
+  }
+  syncFormValues();
+});
+appEl.addEventListener('change', syncFormValues);
+
+function syncFormValues() {
+  const hostName = document.getElementById('host-name');
+  if (hostName) formValues.hostName = hostName.value;
+  const totalSeats = document.getElementById('total-seats');
+  if (totalSeats) formValues.totalSeats = Number(totalSeats.value);
+  const joinName = document.getElementById('join-name');
+  if (joinName) formValues.joinName = joinName.value;
+  const age = document.getElementById('age-confirm');
+  if (age) formValues.ageConfirmed = age.checked;
+  const manualRoom = document.getElementById('manual-room');
+  if (manualRoom) formValues.manualRoomId = manualRoom.value;
+  const manualToken = document.getElementById('manual-token');
+  if (manualToken) formValues.manualInviteToken = manualToken.value;
+}
+
+window.addEventListener('hashchange', () => {
+  const parsed = parseJoinHash();
+  if (parsed && !state) {
+    joinParams = parsed;
+    render();
+  }
+});
+
+// ---------- אתחול ----------
+async function init() {
+  render();
+  if (DEMO) return; // בהדגמה החדר חי רק בדף; רענון מתחיל מחדש.
+  // משחק מרחוק: ניסיון חזרה לחדר קיים מה-sessionStorage (לפי חדר).
+  let roomId = joinParams ? joinParams.roomId : null;
+  if (!roomId) {
+    try { roomId = sessionStorage.getItem('poker-online:last-room'); } catch { roomId = null; }
+  }
+  if (!roomId) return;
+  const stored = readStoredSeat(roomId);
+  if (!stored || !stored.seatToken) return;
+  busy = true;
+  render();
+  try {
+    const fresh = await api.getState({ roomId, seatToken: stored.seatToken });
+    const role = (fresh.you && fresh.you.role) || 'friend';
+    creds[role] = { roomId, seatToken: stored.seatToken, inviteToken: stored.inviteToken || null };
+    activeRole = role;
+    applyState(fresh);
+  } catch (err) {
+    // טוקן ישן/לא תקף: נשארים במסך הפתיחה (הצטרפות מהקישור אם יש).
+    clearStoredSeat(roomId);
+    if (joinParams) showError(new Error('לא הצלחנו לחזור לחדר הקודם. אפשר להצטרף שוב מהקישור.'));
+  } finally {
+    busy = false;
+    render();
+  }
+}
+
+init();
