@@ -1692,3 +1692,48 @@ body.table-view .seat-action,body.table-view .hero-hand-label{overflow-wrap:brea
   .topbar .brand strong{font-size:.9rem;white-space:nowrap}
   .topbar .tabs button,.topbar a.tab{min-height:38px;padding:.32rem .55rem;font-size:.9rem}
 }
+
+/* v0.30.1 — שבעה פריטי ניווט (כולל "עם חבר") בשורת ניווט אחת.
+   הסיבה לגלישה במסך המשחק: גריד ישן של 6 עמודות במסך table-view,
+   ולכן הפריט השביעי ירד לשורה שנייה. כאן כל הטאבים והקישור
+   חולקים 7 עמודות שוות, בלי חיתוך ובלי גלילה אופקית. */
+.topbar .tabs,
+body.table-view .topbar .tabs{
+  display:grid;
+  grid-template-columns:repeat(7,minmax(0,1fr));
+  gap:.3rem;
+  overflow:visible;
+}
+.topbar .tabs .tab,
+body.table-view .topbar .tabs .tab{
+  min-width:0;
+  justify-content:center;
+  text-align:center;
+  white-space:normal;
+  overflow-wrap:break-word;
+  line-height:1.15;
+}
+body.table-view .topbar .tabs a.tab{
+  min-height:32px;
+  padding:.15rem .2rem;
+  font-size:.86rem;
+}
+@media (max-width:760px){
+  /* צר: הכותרת נשארת שלמה בשורת המותג, והניווט עצמו שורה אחת
+     מלאה של 7 פריטים מתחתיה — הקישור לא יורד לשורת ניווט שנייה. */
+  .topbar{flex-wrap:wrap;row-gap:.35rem}
+  .topbar .brand{flex:1 1 100%}
+  .topbar .tabs{flex:1 1 100%;gap:.22rem}
+  .topbar .tabs .tab,
+  body.table-view .topbar .tabs .tab{
+    min-height:38px;
+    padding:.22rem .08rem;
+    font-size:.8rem;
+  }
+  body.table-view .topbar{flex-wrap:nowrap}
+  body.table-view .topbar .tabs{flex:1 1 auto}
+}
+@media (max-width:420px){
+  .topbar .tabs .tab,
+  body.table-view .topbar .tabs .tab{font-size:.76rem;padding-inline:.04rem}
+}
