@@ -25,6 +25,8 @@ let advice = null;                   // המלצה פתוחה (מארח בלבד
 let adviceContextKey = null;
 let raiseAmount = null;              // נשמר בין רינדורים כדי לא לאפס סליידר
 let joinParams = parseJoinHash();    // {roomId, inviteToken} מהקישור, אם יש
+let expiredNotice = null;            // הודעת פג תוקף במסך הפתיחה (מארח יוצר חדש / חבר מבקש קישור)
+let stateReceivedAt = 0;             // לחישוב זמן נותר מול שעון השרת
 const formValues = { hostName: 'תומר', totalSeats: 4, joinName: '', ageConfirmed: false, manualRoomId: '', manualInviteToken: '' };
 
 // ---------- עזרי תצוגה ----------
@@ -55,6 +57,60 @@ function showNotice(text) {
   clearTimeout(noticeTimer);
   noticeTimer = setTimeout(() => { noticeEl.hidden = true; }, 3500);
 }
+
+function isExpiryError(err) {
+  return !!err && (err.code === 'room_expired' || err.code === 'invite_expired' || err.status === 410);
+}
+function handleExpired(err) {
+  const wasHost = activeRole === 'host';
+  const roomId = (activeCred() && activeCred().roomId) || (joinParams && joinParams.roomId) || null;
+  if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+  if (roomId) clearStoredSeat(roomId);
+  creds.host = null;
+  creds.friend = null;
+  activeRole = null;
+  state = null;
+  advice = null;
+  adviceContextKey = null;
+  raiseAmount = null;
+  joinParams = null;
+  expiredNotice = err && err.code === 'invite_expired'
+    ? 'קישור ההזמנה פג. הוא תקף שעתיים וחד־פעמי — בקש מהמארח ליצור קישור חדש ולשלוח לך אותו.'
+    : wasHost
+      ? 'השולחן פג אחרי שעתיים בלי פעילות. אפשר ליצור כאן חדר חדש וקישור הזמנה חדש.'
+      : 'השולחן פג אחרי שעתיים בלי פעילות. בקש מהמארח ליצור שולחן חדש ולשלוח לך קישור הזמנה חדש.';
+  try { history.replaceState(null, '', window.location.pathname + window.location.search); } catch { /* ignore */ }
+  clearError();
+  render();
+}
+function remainingMs(expiresAt) {
+  if (!expiresAt || !state) return null;
+  const serverNow = Number(state.serverNow) || Date.now();
+  return expiresAt - (serverNow + (Date.now() - stateReceivedAt));
+}
+function remainingText(expiresAt) {
+  const ms = remainingMs(expiresAt);
+  if (ms === null) return '';
+  if (ms <= 0) return 'פג';
+  const mins = Math.ceil(ms / 60000);
+  if (mins < 60) return `עוד ${mins} דק׳`;
+  const h = Math.floor(mins / 60), m = mins % 60;
+  return m ? `עוד ${h} ש׳ ו־${m} דק׳` : `עוד ${h} ש׳`;
+}
+function expiryLineHtml() {
+  // למארח בלבד, שורה אחת קטנה: זמן נותר לקישור ולשולחן.
+  if (!isHostView() || !state) return '';
+  const parts = [];
+  if (state.inviteExpiresAt) parts.push(`קישור הזמנה: <span data-expiry="invite">${esc(remainingText(state.inviteExpiresAt))}</span>`);
+  if (state.roomExpiresAt) parts.push(`שולחן נסגר בלי פעילות: <span data-expiry="room">${esc(remainingText(state.roomExpiresAt))}</span>`);
+  return parts.length ? `<p class="expiry-line" aria-live="off">${parts.join(' · ')}</p>` : '';
+}
+setInterval(() => {
+  if (!state) return;
+  document.querySelectorAll('[data-expiry]').forEach((el) => {
+    el.textContent = remainingText(el.dataset.expiry === 'invite' ? state.inviteExpiresAt : state.roomExpiresAt);
+  });
+}, 30000);
 
 const SUITS = {
   s: { symbol: '♠', name: 'עלה', red: false },
@@ -235,6 +291,7 @@ function applyState(newState) {
     throw new Error('התקבל מצב לא תקין מהשירות.');
   }
   state = newState;
+  stateReceivedAt = Date.now();
   // המלצה נסגרת ביד/תור חדש, ולא מוצגת לחבר בשום מקרה.
   if (advice && (!isHostView() || adviceKeyFor(state) !== adviceContextKey)) {
     advice = null;
@@ -266,7 +323,9 @@ async function pollOnce() {
       applyState(fresh);
     }
   } catch (err) {
-    if (err && (err.status === 401 || err.status === 403 || err.status === 404)) {
+    if (isExpiryError(err)) {
+      handleExpired(err);
+    } else if (err && (err.status === 401 || err.status === 403 || err.status === 404)) {
       clearInterval(pollTimer);
       pollTimer = null;
       showError(err);
@@ -291,8 +350,12 @@ async function run(fn, { refreshOnError = false } = {}) {
     clearError();
     await fn();
   } catch (err) {
-    showError(err);
-    if (refreshOnError) {
+    if (isExpiryError(err)) {
+      handleExpired(err);
+    } else {
+      showError(err);
+    }
+    if (refreshOnError && !isExpiryError(err)) {
       try { await refreshState(); } catch { /* נשארים עם ההודעה המקורית */ }
     }
   } finally {
@@ -312,6 +375,7 @@ async function doCreate() {
   if (!hostName) throw new Error('צריך לכתוב שם למארח.');
   const totalSeats = Number(formValues.totalSeats);
   const result = await api.createRoom({ hostName, totalSeats });
+  expiredNotice = null;
   creds.host = { roomId: result.roomId, seatToken: result.hostSeatToken, inviteToken: result.inviteToken };
   creds.friend = null;
   activeRole = 'host';
@@ -331,6 +395,7 @@ async function doJoin() {
   if (!roomId || !inviteToken) throw new Error('חסר קישור הזמנה תקין. פתח את הקישור שהמארח שלח לך.');
   const result = await api.joinRoom({ roomId, inviteToken, name, ageConfirmed: true });
   const role = (result.state && result.state.you && result.state.you.role) || 'friend';
+  expiredNotice = null;
   creds[role] = { roomId: result.roomId, seatToken: result.seatToken, inviteToken: null };
   activeRole = role;
   advice = null;
@@ -465,7 +530,7 @@ function startScreenHtml() {
   const createCard = `
     <section class="panel">
       <h2>יצירת חדר חדש</h2>
-      <p class="hint">אתה המארח. החבר מצטרף מהקישור שתשלח לו, ושאר הכיסאות מתמלאים באלופים.</p>
+      <p class="hint">אתה המארח. החבר מצטרף מהקישור שתשלח לו, ושאר הכיסאות מתמלאים באלופים. הקישור תקף שעתיים וחד־פעמי, והשולחן נסגר אחרי שעתיים בלי פעילות.</p>
       <form data-form="create">
         <label class="field">השם שלך
           <input type="text" id="host-name" maxlength="30" autocomplete="name" value="${esc(formValues.hostName)}">
@@ -501,7 +566,10 @@ function startScreenHtml() {
         <button type="submit" class="btn-primary btn-big" ${busy ? 'disabled' : ''}>הצטרף לחדר</button>
       </form>
     </section>`;
-  return `<div class="start-grid">${joinFirst ? joinCard + createCard : createCard + joinCard}</div>`;
+  const notice = expiredNotice
+    ? `<section class="panel expired-panel" role="alert"><h2>פג תוקף</h2><p>${esc(expiredNotice)}</p></section>`
+    : '';
+  return `${notice}<div class="start-grid">${joinFirst ? joinCard + createCard : createCard + joinCard}</div>`;
 }
 
 function seatHtml(seat) {
@@ -721,6 +789,7 @@ function roomHtml() {
         <button type="button" class="btn-ghost" data-action="leave" ${busy ? 'disabled' : ''}>צא מהחדר</button>
       </span>
     </div>
+    ${expiryLineHtml()}
     <div class="layout">
       <section class="table-panel" aria-label="שולחן">
         ${infoBarHtml()}
@@ -832,9 +901,14 @@ async function init() {
     activeRole = role;
     applyState(fresh);
   } catch (err) {
-    // טוקן ישן/לא תקף: נשארים במסך הפתיחה (הצטרפות מהקישור אם יש).
-    clearStoredSeat(roomId);
-    if (joinParams) showError(new Error('לא הצלחנו לחזור לחדר הקודם. אפשר להצטרף שוב מהקישור.'));
+    if (isExpiryError(err)) {
+      activeRole = stored.inviteToken ? 'host' : 'friend';
+      handleExpired(err);
+    } else {
+      // טוקן ישן/לא תקף: נשארים במסך הפתיחה (הצטרפות מהקישור אם יש).
+      clearStoredSeat(roomId);
+      if (joinParams) showError(new Error('לא הצלחנו לחזור לחדר הקודם. אפשר להצטרף שוב מהקישור.'));
+    }
   } finally {
     busy = false;
     render();

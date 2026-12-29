@@ -330,3 +330,8 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
   .table-panel{min-height:0;justify-content:center}
   .seat{min-height:0}
 }
+
+/* v0.31.0 — תוקף קישור/שולחן: שורת זמן נותר קטנה למארח והודעת פג ברורה. */
+.expiry-line{margin:2px 0 8px;font-size:13px;color:var(--muted);font-weight:700;text-align:center;overflow-wrap:break-word}
+.expired-panel{border-color:#f59e0b;background:#fffbeb;color:#78350f;margin-bottom:14px}
+.expired-panel h2{margin-bottom:4px}
