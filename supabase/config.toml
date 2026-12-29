@@ -1,6 +1,8 @@
+# poker-qa Supabase project
 project_id = "poker-qa"
 
 [functions.poker-room]
 verify_jwt = false
+
 
 
