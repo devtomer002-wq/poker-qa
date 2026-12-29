@@ -1,4 +1,4 @@
-// ממשק לקוח לחדר פוקר ללמידה עם חבר — בלי כסף.
+// ממשק לקוח לחדר פוקר ללמידה עם חברים — בלי כסף.
 // שני מצבים:
 // 1) functionUrl ריק ב-online-config.js — הדגמה מקומית עם PokerRoomService בתוך הדף.
 // 2) functionUrl מלא — fetch POST JSON {op, ...} לשרת, polling חכם (1.5–4 שניות לפי מצב)
@@ -17,8 +17,8 @@ const modeChipEl = document.getElementById('mode-chip');
 
 // ---------- מצב מקומי ----------
 let demoService = null;              // מופע PokerRoomService במצב הדגמה
-const creds = { host: null, friend: null }; // {roomId, seatToken, inviteToken?}
-let activeRole = null;               // 'host' | 'friend' — איזו תצוגה פעילה
+const creds = { host: null, friends: {} }; // host: {roomId, seatToken, invites:[{seat,inviteToken}]}; friends[seat]: {roomId, seatToken}
+let activeRole = null;               // 'host' | 'friend-<seat>' — איזו תצוגה פעילה
 let state = null;                    // ה-state האחרון מהשירות
 let busy = false;
 let pollTimer = null;
@@ -34,7 +34,7 @@ let raiseAmount = null;              // נשמר בין רינדורים כדי 
 let joinParams = parseJoinHash();    // {roomId, inviteToken} מהקישור, אם יש
 let expiredNotice = null;            // הודעת פג תוקף במסך הפתיחה (מארח יוצר חדש / חבר מבקש קישור)
 let stateReceivedAt = 0;             // לחישוב זמן נותר מול שעון השרת
-const formValues = { hostName: 'תומר', totalSeats: 4, joinName: '', ageConfirmed: false, manualRoomId: '', manualInviteToken: '' };
+const formValues = { hostName: 'תומר', totalSeats: 6, friendSeats: 3, joinName: '', ageConfirmed: false, manualRoomId: '', manualInviteToken: '' };
 
 // ---------- עזרי תצוגה ----------
 function esc(value) {
@@ -74,7 +74,7 @@ function handleExpired(err) {
   stopPolling();
   if (roomId) clearStoredSeat(roomId);
   creds.host = null;
-  creds.friend = null;
+  creds.friends = {};
   activeRole = null;
   state = null;
   advice = null;
@@ -108,14 +108,19 @@ function expiryLineHtml() {
   // למארח בלבד, שורה אחת קטנה: זמן נותר לקישור ולשולחן.
   if (!isHostView() || !state) return '';
   const parts = [];
-  if (state.inviteExpiresAt) parts.push(`קישור הזמנה: <span data-expiry="invite">${esc(remainingText(state.inviteExpiresAt))}</span>`);
+  if (state.inviteExpiresAt) parts.push(`הזמנה שפגה ראשונה: <span data-expiry="invite">${esc(remainingText(state.inviteExpiresAt))}</span>`);
   if (state.roomExpiresAt) parts.push(`שולחן נסגר בלי פעילות: <span data-expiry="room">${esc(remainingText(state.roomExpiresAt))}</span>`);
   return parts.length ? `<p class="expiry-line" aria-live="off">${parts.join(' · ')}</p>` : '';
 }
 setInterval(() => {
   if (!state) return;
   document.querySelectorAll('[data-expiry]').forEach((el) => {
-    el.textContent = remainingText(el.dataset.expiry === 'invite' ? state.inviteExpiresAt : state.roomExpiresAt);
+    if (el.dataset.expiry === 'invite-seat') {
+      const seat = (state.seats || []).find((x) => x.seat === Number(el.dataset.seat));
+      el.textContent = seat ? remainingText(seat.inviteExpiresAt) : '';
+    } else {
+      el.textContent = remainingText(el.dataset.expiry === 'invite' ? state.inviteExpiresAt : state.roomExpiresAt);
+    }
   });
 }, 30000);
 
@@ -157,11 +162,36 @@ function actionLabel(raw) {
 
 // ---------- sessionStorage ----------
 function seatStorageKey(roomId) { return `poker-online:seat:${roomId}`; }
-function storeSeat(roomId, seatToken, inviteToken) {
+function normalizeInvites(invites, legacyToken) {
+  if (Array.isArray(invites)) {
+    return invites.filter((x) => x && x.inviteToken).map((x) => ({
+      seat: Number(x.seat) || 1, inviteToken: x.inviteToken, inviteExpiresAt: x.inviteExpiresAt || null,
+    }));
+  }
+  return legacyToken ? [{ seat: 1, inviteToken: legacyToken, inviteExpiresAt: null }] : [];
+}
+function storeSeat(roomId, seatToken, invites) {
   try {
-    sessionStorage.setItem(seatStorageKey(roomId), JSON.stringify({ seatToken, inviteToken: inviteToken || null }));
+    const list = normalizeInvites(invites, typeof invites === 'string' ? invites : null);
+    sessionStorage.setItem(seatStorageKey(roomId), JSON.stringify({
+      seatToken, invites: list, inviteToken: list[0]?.inviteToken || null,
+    }));
     sessionStorage.setItem('poker-online:last-room', roomId);
   } catch { /* אחסון חסום — ממשיכים בלי שמירה */ }
+}
+function friendRole(seat) { return `friend-${seat}`; }
+function seatFromRole(role) {
+  const m = /^friend-(\d+)$/.exec(String(role || ''));
+  return m ? Number(m[1]) : null;
+}
+function hostInvite(seat) {
+  return creds.host?.invites?.find((x) => x.seat === Number(seat)) || null;
+}
+function setHostInvite(seat, inviteToken, inviteExpiresAt) {
+  if (!creds.host) return;
+  creds.host.invites = (creds.host.invites || []).filter((x) => x.seat !== Number(seat));
+  creds.host.invites.push({ seat: Number(seat), inviteToken, inviteExpiresAt: inviteExpiresAt || null });
+  creds.host.invites.sort((a, b) => a.seat - b.seat);
 }
 function readStoredSeat(roomId) {
   try {
@@ -281,7 +311,11 @@ const api = {
   }
 };
 
-function activeCred() { return activeRole ? creds[activeRole] : null; }
+function activeCred() {
+  if (activeRole === 'host') return creds.host;
+  const seat = seatFromRole(activeRole);
+  return seat === null ? null : (creds.friends[seat] || null);
+}
 function isHostView() { return state && state.you && state.you.role === 'host'; }
 function isMyTurn() {
   return state && state.phase === 'playing' && state.you && state.turn === state.you.seat;
@@ -458,17 +492,21 @@ function newActionId() {
 async function doCreate() {
   const hostName = formValues.hostName.trim();
   if (!hostName) throw new Error('צריך לכתוב שם למארח.');
-  const totalSeats = Number(formValues.totalSeats);
-  const result = await api.createRoom({ hostName, totalSeats });
+  const totalSeats = Math.min(6, Math.max(3, Number(formValues.totalSeats) || 6));
+  const friendSeats = Math.min(totalSeats - 1, Math.max(1, Number(formValues.friendSeats) || 1));
+  const result = await api.createRoom({ hostName, totalSeats, friendSeats });
   expiredNotice = null;
-  creds.host = { roomId: result.roomId, seatToken: result.hostSeatToken, inviteToken: result.inviteToken };
-  creds.friend = null;
+  const invites = normalizeInvites(result.invites, result.inviteToken);
+  creds.host = { roomId: result.roomId, seatToken: result.hostSeatToken, invites };
+  creds.friends = {};
   activeRole = 'host';
   advice = null;
-  storeSeat(result.roomId, result.hostSeatToken, result.inviteToken);
-  setHashToInvite(result.roomId, result.inviteToken);
+  storeSeat(result.roomId, result.hostSeatToken, invites);
+  if (invites[0]) setHashToInvite(result.roomId, invites[0].inviteToken);
   applyState(result.state);
-  showNotice(DEMO ? 'החדר נוצר בהדגמה המקומית. אפשר לצרף חבר מדומה.' : 'החדר נוצר. שלח לחבר את קישור ההזמנה.');
+  showNotice(DEMO
+    ? 'החדר נוצר בהדגמה המקומית. אפשר לצרף חברים מדומים.'
+    : `החדר נוצר עם ${friendSeats} הזמנות נפרדות. שלח לכל חבר את הקישור של הכיסא שלו.`);
 }
 
 async function doJoin() {
@@ -479,10 +517,10 @@ async function doJoin() {
   const inviteToken = joinParams ? joinParams.inviteToken : formValues.manualInviteToken.trim();
   if (!roomId || !inviteToken) throw new Error('חסר קישור הזמנה תקין. פתח את הקישור שהמארח שלח לך.');
   const result = await api.joinRoom({ roomId, inviteToken, name, ageConfirmed: true });
-  const role = (result.state && result.state.you && result.state.you.role) || 'friend';
+  const seat = result.seat ?? result.state?.you?.seat ?? 1;
   expiredNotice = null;
-  creds[role] = { roomId: result.roomId, seatToken: result.seatToken, inviteToken: null };
-  activeRole = role;
+  creds.friends[seat] = { roomId: result.roomId, seatToken: result.seatToken };
+  activeRole = friendRole(seat);
   advice = null;
   storeSeat(result.roomId, result.seatToken, null);
   applyState(result.state);
@@ -491,47 +529,59 @@ async function doJoin() {
 
 async function doSimulateFriend() {
   const host = creds.host;
-  if (!host || !host.inviteToken) throw new Error('אין קישור הזמנה זמין להדגמה.');
+  const waitingSeat = (state?.seats || []).find((x) => x.role === 'friend' && x.waiting && hostInvite(x.seat));
+  if (!host || !waitingSeat) throw new Error('אין כיסא חבר ממתין עם קישור זמין להדגמה.');
+  const invite = hostInvite(waitingSeat.seat);
   const result = await api.joinRoom({
     roomId: host.roomId,
-    inviteToken: host.inviteToken,
-    name: 'חבר מדומה',
+    inviteToken: invite.inviteToken,
+    name: `חבר מדומה ${waitingSeat.seat}`,
     ageConfirmed: true
   });
-  creds.friend = { roomId: result.roomId, seatToken: result.seatToken, inviteToken: null };
-  showNotice('החבר המדומה הצטרף. אפשר לעבור לתצוגת חבר במתג שלמעלה.');
+  const seat = result.seat ?? result.state?.you?.seat ?? waitingSeat.seat;
+  creds.friends[seat] = { roomId: result.roomId, seatToken: result.seatToken };
+  showNotice(`החבר המדומה בכיסא ${seat} הצטרף. אפשר לעבור לתצוגה שלו במתג שלמעלה.`);
   await refreshState(); // מרענן את תצוגת המארח
 }
 
 async function doToggleView(role) {
-  if (!creds[role] || role === activeRole) return;
+  const cred = role === 'host' ? creds.host : creds.friends[seatFromRole(role)];
+  if (!cred || role === activeRole) return;
   activeRole = role;
   advice = null;
   adviceContextKey = null;
-  const cred = creds[role];
-  storeSeat(cred.roomId, cred.seatToken, cred.inviteToken);
+  storeSeat(cred.roomId, cred.seatToken, role === 'host' ? cred.invites : []);
   const fresh = await api.getState({ roomId: cred.roomId, seatToken: cred.seatToken });
   applyState(fresh);
 }
 
-async function doStart() {
+async function doStart(replaceWaitingWithBots = false) {
   const cred = activeCred();
-  const fresh = await api.start({ roomId: cred.roomId, seatToken: cred.seatToken });
+  if (replaceWaitingWithBots) {
+    const waiting = (state?.seats || []).filter((x) => x.waiting).map((x) => `כיסא ${x.seat}`).join(', ');
+    if (!window.confirm(`להחליף את הממתינים (${waiting}) בבוטים ולהתחיל? הקישורים שלהם יבוטלו.`)) return;
+  }
+  const fresh = await api.start({
+    roomId: cred.roomId, seatToken: cred.seatToken,
+    replaceWaitingWithBots: !!replaceWaitingWithBots,
+  });
   advice = null;
   applyState(fresh);
 }
 
-async function doResetSeat() {
+async function doResetSeat(seat) {
   const cred = activeCred();
-  if (!window.confirm('לאפס את כיסא החבר? החבר הנוכחי ינותק וייווצר קישור הזמנה חדש.')) return;
-  const result = await api.resetSeat({ roomId: cred.roomId, seatToken: cred.seatToken });
-  cred.inviteToken = result.inviteToken;
-  if (DEMO) creds.friend = null; // החבר המדומה הישן כבר לא תקף
-  storeSeat(cred.roomId, cred.seatToken, result.inviteToken);
+  const targetSeat = Number(seat) || (state?.seats || []).find((x) => x.role === 'friend')?.seat;
+  if (!window.confirm(`לאפס את כיסא חבר ${targetSeat}? החבר הנוכחי ינותק וייווצר קישור הזמנה חדש רק לכיסא הזה.`)) return;
+  const result = await api.resetSeat({ roomId: cred.roomId, seatToken: cred.seatToken, seat: targetSeat });
+  const resetSeatNumber = result.seat ?? targetSeat;
+  setHostInvite(resetSeatNumber, result.inviteToken, result.inviteExpiresAt);
+  if (DEMO) delete creds.friends[resetSeatNumber]; // החבר המדומה הישן כבר לא תקף
+  storeSeat(cred.roomId, cred.seatToken, cred.invites);
   setHashToInvite(cred.roomId, result.inviteToken);
   advice = null;
   applyState(result.state);
-  showNotice('כיסא החבר אופס. שלח את קישור ההזמנה החדש.');
+  showNotice(`כיסא חבר ${resetSeatNumber} אופס. שלח את קישור ההזמנה החדש רק לחבר של הכיסא הזה.`);
 }
 
 async function doAct(type) {
@@ -563,15 +613,16 @@ async function doAdvice() {
   render();
 }
 
-async function doCopyInvite() {
+async function doCopyInvite(seat) {
   const cred = creds.host;
-  if (!cred || !cred.inviteToken) throw new Error('אין קישור הזמנה להעתקה.');
-  const url = inviteUrl(cred.roomId, cred.inviteToken);
+  const invite = hostInvite(seat) || cred?.invites?.[0];
+  if (!cred || !invite) throw new Error('אין קישור הזמנה להעתקה.');
+  const url = inviteUrl(cred.roomId, invite.inviteToken);
   try {
     await navigator.clipboard.writeText(url);
-    showNotice('קישור ההזמנה הועתק. שלח אותו לחבר.');
+    showNotice(`קישור ההזמנה לכיסא ${invite.seat} הועתק. שלח אותו רק לחבר של הכיסא הזה.`);
   } catch {
-    const input = document.getElementById('invite-url');
+    const input = document.getElementById(`invite-url-${invite.seat}`);
     if (input) {
       input.focus();
       input.select();
@@ -586,7 +637,7 @@ function doLeave() {
   const cred = activeCred();
   if (cred) clearStoredSeat(cred.roomId);
   creds.host = null;
-  creds.friend = null;
+  creds.friends = {};
   activeRole = null;
   state = null;
   advice = null;
@@ -612,19 +663,28 @@ function render() {
 
 function startScreenHtml() {
   const joinFirst = !!joinParams;
+  const totalSeats = Math.min(6, Math.max(3, Number(formValues.totalSeats) || 6));
+  const friendSeats = Math.min(totalSeats - 1, Math.max(1, Number(formValues.friendSeats) || 1));
+  const botSeats = totalSeats - 1 - friendSeats;
   const createCard = `
     <section class="panel">
       <h2>יצירת חדר חדש</h2>
-      <p class="hint">אתה המארח. החבר מצטרף מהקישור שתשלח לו, ושאר הכיסאות מתמלאים באלופים. הקישור תקף שעתיים וחד־פעמי, והשולחן נסגר אחרי שעתיים בלי פעילות.</p>
+      <p class="hint">אתה המארח. כל חבר מקבל קישור נפרד לכיסא שלו, תקף שעתיים וחד־פעמי, והבוטים ממלאים את שאר הכיסאות. השולחן נסגר אחרי שעתיים בלי פעילות.</p>
       <form data-form="create">
         <label class="field">השם שלך
           <input type="text" id="host-name" maxlength="30" autocomplete="name" value="${esc(formValues.hostName)}">
         </label>
-        <label class="field">סך כיסאות בשולחן
+        <label class="field">סך משתתפים בשולחן (כולל בוטים)
           <select id="total-seats">
-            ${[3, 4, 5, 6].map((n) => `<option value="${n}" ${Number(formValues.totalSeats) === n ? 'selected' : ''}>${n} כיסאות</option>`).join('')}
+            ${[3, 4, 5, 6].map((n) => `<option value="${n}" ${totalSeats === n ? 'selected' : ''}>${n} משתתפים</option>`).join('')}
           </select>
         </label>
+        <label class="field">חברים אנושיים להזמין
+          <select id="friend-seats">
+            ${Array.from({ length: totalSeats - 1 }, (_, i) => i + 1).map((n) => `<option value="${n}" ${friendSeats === n ? 'selected' : ''}>${n} ${n === 1 ? 'חבר' : 'חברים'}</option>`).join('')}
+          </select>
+        </label>
+        <p class="table-summary" aria-live="polite">בשולחן: אתה + ${friendSeats} ${friendSeats === 1 ? 'חבר' : 'חברים'} + ${botSeats} ${botSeats === 1 ? 'בוט' : 'בוטים'} = ${totalSeats}</p>
         <button type="submit" class="btn-primary btn-big" ${busy ? 'disabled' : ''}>צור חדר</button>
       </form>
     </section>`;
@@ -632,7 +692,7 @@ function startScreenHtml() {
     <section class="panel">
       <h2>הצטרפות לחדר של חבר</h2>
       ${joinParams
-        ? '<p class="hint">הגעת מקישור הזמנה. רק שם ואישור גיל — וזהו.</p>'
+        ? '<p class="hint">הגעת מקישור הזמנה לכיסא שלך. רק שם ואישור גיל — וזהו.</p>'
         : `<p class="hint">בדרך כלל מצטרפים מהקישור שהמארח שולח. אם יש לך קוד חדר וקוד הזמנה, אפשר להזין כאן.</p>
            <label class="field">קוד חדר
              <input type="text" id="manual-room" dir="ltr" value="${esc(formValues.manualRoomId)}">
@@ -689,14 +749,16 @@ function seatHtml(seat) {
   if (seat.isDealer) badges.push('<span class="badge dealer">דילר</span>');
   if (isTurn) badges.push(`<span class="badge turn">▶ ${isYou ? 'התור שלך' : 'התור שלו'}</span>`);
   if (isNext) badges.push('<span class="badge next-b">⏭ הבא בתור</span>');
-  if (seat.folded) badges.push('<span class="badge folded-b">קיפל</span>');
+  if (seat.waiting) badges.push('<span class="badge waiting-b">ממתין להצטרפות</span>');
+  else if (seat.role === 'friend' && state.phase === 'lobby') badges.push('<span class="badge joined-b">הצטרף ✓</span>');
+  if (seat.folded && state.phase !== 'lobby' && !seat.waiting) badges.push('<span class="badge folded-b">קיפל</span>');
   if (seat.allin) badges.push('<span class="badge allin-b">כל הערימה</span>');
   const meta = [];
   if (seat.bet > 0) meta.push(`הימר ${num(seat.bet)}`);
   if (seat.contributed > 0 && seat.contributed !== seat.bet) meta.push(`סך ביד ${num(seat.contributed)}`);
   if (seat.lastAction) meta.push(esc(actionLabel(seat.lastAction)));
   return `
-    <div class="seat ${isTurn ? 'is-turn' : ''} ${isNext ? 'is-next' : ''} ${isYou ? 'is-you' : ''} ${seat.folded ? 'folded' : ''}"${isTurn ? ` aria-label="${esc(seat.name || ('כיסא ' + seat.seat))} — ${isYou ? 'התור שלך' : 'התור שלו'}"` : ''}>
+    <div class="seat ${isTurn ? 'is-turn' : ''} ${isNext ? 'is-next' : ''} ${isYou ? 'is-you' : ''} ${seat.folded && state.phase !== 'lobby' ? 'folded' : ''} ${seat.waiting ? 'is-waiting' : ''}"${isTurn ? ` aria-label="${esc(seat.name || ('כיסא ' + seat.seat))} — ${isYou ? 'התור שלך' : 'התור שלו'}"` : ''}>
       <div class="seat-name">${esc(seat.name || ('כיסא ' + seat.seat))}</div>
       <div class="seat-role">${esc(ROLE_LABELS[seat.role] || seat.role || '')}</div>
       <div class="seat-cards">${cards}</div>
@@ -727,7 +789,10 @@ function winnersHtml() {
 
 function infoBarHtml() {
   if (state.phase === 'lobby') {
-    return `<div class="info-bar"><span>${state.friendJoined ? 'החבר הצטרף ✓' : 'ממתין לחבר…'}</span></div>`;
+    const joined = state.joinedFriendCount ?? (state.friendJoined ? 1 : 0);
+    const totalFriends = state.friendSeats ?? 1;
+    const bots = state.botSeats ?? Math.max(0, (state.seats || []).filter((x) => x.role === 'champion').length);
+    return `<div class="info-bar"><span>חברים: ${num(joined)} מתוך ${num(totalFriends)} הצטרפו</span><span>בוטים: ${num(bots)}</span><span>סך משתתפים: ${num(state.totalSeats ?? (state.seats || []).length)}</span></div>`;
   }
   const parts = [`<span class="pot">קופה: ${num(state.pot)} נק׳</span>`];
   if (state.street) parts.push(`<span>${esc(STREET_LABELS[state.street] || state.street)}</span>`);
@@ -740,32 +805,53 @@ function infoBarHtml() {
 
 function inviteHtml() {
   const host = creds.host;
-  if (!isHostView() || !host || !host.inviteToken) return '';
-  if (state.phase === 'playing') return '';
-  const url = inviteUrl(host.roomId, host.inviteToken);
+  if (!isHostView() || !host) return '';
+  const friendSeats = (state.seats || []).filter((x) => x.role === 'friend');
+  if (!friendSeats.length) return '';
+  const rows = friendSeats.map((seat) => {
+    const invite = hostInvite(seat.seat);
+    const status = seat.waiting
+      ? `<span class="invite-status waiting">ממתין</span>${seat.inviteExpiresAt ? ` <span class="invite-expiry">קישור: <span data-expiry="invite-seat" data-seat="${seat.seat}">${esc(remainingText(seat.inviteExpiresAt))}</span></span>` : ''}`
+      : '<span class="invite-status joined">הצטרף ✓</span>';
+    const inviteControls = seat.waiting && invite ? `
+      <div class="invite-row">
+        <input id="invite-url-${seat.seat}" type="text" readonly value="${esc(inviteUrl(host.roomId, invite.inviteToken))}" aria-label="קישור הזמנה לכיסא ${seat.seat}">
+        <button type="button" data-action="copy-invite" data-seat="${seat.seat}" ${busy ? 'disabled' : ''}>העתק קישור</button>
+      </div>` : seat.waiting ? '<p class="hint">הקישור לא שמור בדפדפן הזה. אפס את הכיסא כדי ליצור קישור חדש.</p>' : '';
+    return `
+      <div class="invite-seat">
+        <div class="invite-seat-head">
+          <strong>כיסא ${seat.seat}: ${esc(seat.name)}</strong>
+          <span>${status}</span>
+        </div>
+        ${inviteControls}
+        <div class="row-buttons invite-actions">
+          <button type="button" class="btn-small" data-action="reset-seat" data-seat="${seat.seat}" ${busy ? 'disabled' : ''}>איפוס כיסא ${seat.seat} וקישור חדש</button>
+        </div>
+      </div>`;
+  }).join('');
   return `
     <section class="panel">
-      <h2>קישור הזמנה לחבר</h2>
+      <h2>הזמנות חברים</h2>
       <p class="hint">${DEMO
-        ? 'בהדגמה המקומית הקישור לא יעבוד במכשיר אחר — השתמש ב״צרף חבר מדומה״. במשחק מרחוק זה הקישור ששולחים לחבר.'
-        : 'שלח את הקישור לחבר. הוא יכתוב שם, יאשר 18+, וייכנס.'}</p>
-      <div class="invite-row">
-        <input id="invite-url" type="text" readonly value="${esc(url)}" aria-label="קישור הזמנה">
-        <button type="button" data-action="copy-invite" ${busy ? 'disabled' : ''}>העתק קישור</button>
-      </div>
+        ? 'בהדגמה המקומית הקישורים לא יעבדו במכשיר אחר — השתמש ב״צרף חבר מדומה״. במשחק מרחוק כל קישור שייך רק לכיסא שלו.'
+        : 'שלח לכל חבר רק את הקישור של הכיסא שלו. כל קישור חד־פעמי ותקף שעתיים.'}</p>
+      <div class="invite-list">${rows}</div>
     </section>`;
 }
 
 function demoToggleHtml() {
   if (!DEMO || !creds.host) return '';
+  const friendButtons = Object.keys(creds.friends).map(Number).sort((a, b) => a - b).map((seat) => `
+        <button type="button" data-action="view-friend" data-seat="${seat}" class="${activeRole === friendRole(seat) ? 'active' : ''}" ${busy ? 'disabled' : ''}>חבר ${seat}</button>`).join('');
   return `
     <section class="panel">
       <h2>מתג תצוגה (הדגמה)</h2>
       <div class="toggle-row" role="group" aria-label="מתג תצוגה">
-        <button type="button" data-action="view-host" class="${activeRole === 'host' ? 'active' : ''}" ${busy ? 'disabled' : ''}>תצוגת תומר</button>
-        <button type="button" data-action="view-friend" class="${activeRole === 'friend' ? 'active' : ''}" ${busy || !creds.friend ? 'disabled' : ''}>תצוגת חבר</button>
+        <button type="button" data-action="view-host" class="${activeRole === 'host' ? 'active' : ''}" ${busy ? 'disabled' : ''}>תומר</button>
+        ${friendButtons}
       </div>
-      ${creds.friend ? '<p class="hint">עוברים בין התצוגות כדי לבדוק את הזרימה משני הצדדים.</p>' : '<p class="hint">קודם צריך לצרף חבר מדומה מהלובי.</p>'}
+      ${friendButtons ? '<p class="hint">עוברים בין התצוגות כדי לבדוק את הזרימה מכל הצדדים.</p>' : '<p class="hint">קודם צריך לצרף חבר מדומה מהלובי.</p>'}
     </section>`;
 }
 
@@ -773,17 +859,16 @@ function lobbyPanelHtml() {
   const host = isHostView();
   const parts = [];
   if (host) {
-    if (DEMO && !state.friendJoined && !creds.friend) {
-      parts.push(`<button type="button" class="btn-primary btn-big" data-action="simulate-friend" ${busy ? 'disabled' : ''}>צרף חבר מדומה</button>`);
+    const waiting = state.waitingFriendCount ?? (state.seats || []).filter((x) => x.waiting).length;
+    if (DEMO && waiting > 0) {
+      parts.push(`<button type="button" class="btn-primary btn-big" data-action="simulate-friend" ${busy ? 'disabled' : ''}>צרף חבר מדומה לכיסא הבא</button>`);
     }
     parts.push(`
       <button type="button" class="btn-primary btn-big" data-action="start" ${busy || !state.canStart ? 'disabled' : ''}>
         ${state.phase === 'hand_over' ? 'יד חדשה' : 'התחל משחק'}
       </button>
-      ${!state.canStart && state.phase === 'lobby' ? '<p class="hint">ההתחלה תתאפשר אחרי שהחבר יצטרף.</p>' : ''}
-      <div class="row-buttons">
-        <button type="button" data-action="reset-seat" ${busy ? 'disabled' : ''}>איפוס כיסא חבר</button>
-      </div>`);
+      ${waiting > 0 ? `<p class="hint">עוד ממתינים ל־${num(waiting)} חברים. ההתחלה הרגילה תתאפשר כשכולם יצטרפו.</p>
+      <button type="button" class="btn-big" data-action="start-with-bots" ${busy || !state.canStartWithBots ? 'disabled' : ''}>החלף ממתינים בבוטים והתחל</button>` : ''}`);
   } else {
     parts.push(`<p class="waiting">${state.phase === 'hand_over' ? 'ממתין שהמארח יתחיל יד חדשה…' : 'ממתין שהמארח יתחיל את המשחק…'}</p>`);
   }
@@ -886,8 +971,8 @@ function roomHtml() {
     <div class="room-line">
       <span class="room-id">חדר: ${esc(state.roomId || cred.roomId)}</span>
       <span>
-        ${isHostView() && creds.host && creds.host.inviteToken && state.phase === 'playing'
-          ? `<button type="button" class="btn-ghost" data-action="copy-invite" ${busy ? 'disabled' : ''}>העתק קישור הזמנה</button>` : ''}
+        ${isHostView() && state.phase === 'playing' && (state.seats || []).some((x) => x.waiting && hostInvite(x.seat))
+          ? `<button type="button" class="btn-ghost" data-action="copy-invite" data-seat="${(state.seats || []).find((x) => x.waiting && hostInvite(x.seat)).seat}" ${busy ? 'disabled' : ''}>העתק קישור ממתין</button>` : ''}
         <button type="button" class="btn-ghost" data-action="leave" ${busy ? 'disabled' : ''}>צא מהחדר</button>
       </span>
     </div>
@@ -920,16 +1005,17 @@ appEl.addEventListener('click', (event) => {
   const action = btn.dataset.action;
   if (action === 'simulate-friend') run(doSimulateFriend);
   else if (action === 'view-host') run(() => doToggleView('host'));
-  else if (action === 'view-friend') run(() => doToggleView('friend'));
-  else if (action === 'start') run(doStart, { refreshOnError: true });
-  else if (action === 'reset-seat') run(doResetSeat, { refreshOnError: true });
+  else if (action === 'view-friend') run(() => doToggleView(friendRole(Number(btn.dataset.seat) || 1)));
+  else if (action === 'start') run(() => doStart(false), { refreshOnError: true });
+  else if (action === 'start-with-bots') run(() => doStart(true), { refreshOnError: true });
+  else if (action === 'reset-seat') run(() => doResetSeat(Number(btn.dataset.seat)), { refreshOnError: true });
   else if (action === 'act-fold') run(() => doAct('fold'), { refreshOnError: true });
   else if (action === 'act-check') run(() => doAct('check'), { refreshOnError: true });
   else if (action === 'act-call') run(() => doAct('call'), { refreshOnError: true });
   else if (action === 'act-raise') run(() => doAct('raise'), { refreshOnError: true });
   else if (action === 'advice') run(doAdvice);
   else if (action === 'advice-close') { advice = null; adviceContextKey = null; render(); }
-  else if (action === 'copy-invite') run(doCopyInvite);
+  else if (action === 'copy-invite') run(() => doCopyInvite(Number(btn.dataset.seat)));
   else if (action === 'leave') doLeave();
 });
 
@@ -957,13 +1043,19 @@ appEl.addEventListener('input', (event) => {
   }
   syncFormValues();
 });
-appEl.addEventListener('change', syncFormValues);
+appEl.addEventListener('change', (event) => {
+  syncFormValues();
+  if (event.target.id === 'total-seats' || event.target.id === 'friend-seats') render();
+});
 
 function syncFormValues() {
   const hostName = document.getElementById('host-name');
   if (hostName) formValues.hostName = hostName.value;
   const totalSeats = document.getElementById('total-seats');
-  if (totalSeats) formValues.totalSeats = Number(totalSeats.value);
+  if (totalSeats) formValues.totalSeats = Math.min(6, Math.max(3, Number(totalSeats.value) || 6));
+  const friendSeats = document.getElementById('friend-seats');
+  if (friendSeats) formValues.friendSeats = Number(friendSeats.value);
+  formValues.friendSeats = Math.min(formValues.totalSeats - 1, Math.max(1, Number(formValues.friendSeats) || 1));
   const joinName = document.getElementById('join-name');
   if (joinName) formValues.joinName = joinName.value;
   const age = document.getElementById('age-confirm');
@@ -1004,13 +1096,18 @@ async function init() {
   render();
   try {
     const fresh = await api.getState({ roomId, seatToken: stored.seatToken });
-    const role = (fresh.you && fresh.you.role) || 'friend';
-    creds[role] = { roomId, seatToken: stored.seatToken, inviteToken: stored.inviteToken || null };
-    activeRole = role;
+    if (fresh.you?.role === 'host') {
+      creds.host = { roomId, seatToken: stored.seatToken, invites: normalizeInvites(stored.invites, stored.inviteToken) };
+      activeRole = 'host';
+    } else {
+      const seat = fresh.you?.seat ?? 1;
+      creds.friends[seat] = { roomId, seatToken: stored.seatToken };
+      activeRole = friendRole(seat);
+    }
     applyState(fresh);
   } catch (err) {
     if (isExpiryError(err)) {
-      activeRole = stored.inviteToken ? 'host' : 'friend';
+      activeRole = (stored.invites?.length || stored.inviteToken) ? 'host' : friendRole(1);
       handleExpired(err);
     } else {
       // טוקן ישן/לא תקף: נשארים במסך הפתיחה (הצטרפות מהקישור אם יש).

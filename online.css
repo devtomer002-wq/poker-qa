@@ -353,3 +353,25 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
 .expiry-line{margin:2px 0 8px;font-size:13px;color:var(--muted);font-weight:700;text-align:center;overflow-wrap:break-word}
 .expired-panel{border-color:#f59e0b;background:#fffbeb;color:#78350f;margin-bottom:14px}
 .expired-panel h2{margin-bottom:4px}
+
+/* v0.33.0 — כמה חברים: הזמנה נפרדת לכל כיסא, סטטוס הצטרפות ובוטים ממלאים. */
+.table-summary{margin:8px 0 12px;padding:9px 11px;border-radius:10px;background:var(--chip);border:1px solid var(--line);font-weight:800;text-align:center;overflow-wrap:break-word}
+.invite-list{display:flex;flex-direction:column;gap:10px}
+.invite-seat{border:1.5px solid var(--line);border-radius:12px;padding:10px;background:#f8fafc;min-width:0}
+.invite-seat-head{display:flex;flex-wrap:wrap;gap:5px 10px;align-items:center;justify-content:space-between;overflow-wrap:anywhere}
+.invite-status{font-size:13px;font-weight:800;border-radius:999px;padding:2px 9px;border:1px solid var(--line)}
+.invite-status.waiting{background:#fef3c7;color:#713f12;border-color:#f59e0b}
+.invite-status.joined{background:#dcfce7;color:#14532d;border-color:#86efac}
+.invite-expiry{font-size:13px;color:var(--muted);font-weight:700;white-space:nowrap}
+.invite-actions{margin-top:8px}
+.invite-actions button{flex:1 1 auto}
+.badge.waiting-b{background:#fef3c7;color:#713f12;border-color:#f59e0b}
+.badge.joined-b{background:#dcfce7;color:#14532d;border-color:#86efac}
+.seat.is-waiting{border-color:#f59e0b;border-style:dashed;background:#fffbeb}
+.toggle-row{flex-wrap:wrap}
+.toggle-row button{flex:1 1 31%;min-width:82px}
+@media (max-width:420px){
+  .invite-row{flex-direction:column}
+  .invite-row button{width:100%}
+  .invite-seat-head{align-items:flex-start;flex-direction:column}
+}
