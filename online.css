@@ -375,3 +375,8 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
   .invite-row button{width:100%}
   .invite-seat-head{align-items:flex-start;flex-direction:column}
 }
+
+/* v0.34.0 — טיימר יד הבאה בחברים */
+.next-hand-countdown{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:.45rem;margin:.5rem 0;padding:.5rem .6rem;border-radius:.8rem;background:#fef3c7;color:#713f12;border:2px solid #f59e0b;text-align:center}
+.next-hand-countdown [data-online-next-count]{display:inline-grid;place-items:center;min-width:1.7em;min-height:1.7em;border-radius:50%;background:#f59e0b;color:#111827}
+.next-hand-countdown button{min-height:40px}

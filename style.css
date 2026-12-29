@@ -1742,3 +1742,9 @@ body.table-view .topbar .tabs a.tab{
    כמו סימון התור ב-online, בנוסף לתווית "תורך" (לא רק צבע). */
 .hero-seat.turn-seat{outline:3px solid #f59e0b;outline-offset:3px;border-radius:14px;box-shadow:0 0 18px 4px rgba(245,158,11,.75);background:rgba(251,191,36,.16)}
 @media (prefers-reduced-motion: reduce){.hero-seat.turn-seat{box-shadow:0 0 10px 2px rgba(245,158,11,.6)}}
+
+/* v0.34.0 — טיימר יד הבאה ביחיד */
+.next-hand-countdown{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:.45rem;margin-bottom:.45rem;padding:.45rem .6rem;border-radius:.8rem;background:#fef3c7;color:#713f12;border:2px solid #f59e0b;text-align:center}
+.next-hand-countdown strong{font-size:1.05rem}
+.next-hand-countdown [data-next-hand-count]{display:inline-grid;place-items:center;min-width:1.7em;min-height:1.7em;border-radius:50%;background:#f59e0b;color:#111827}
+.next-hand-countdown button{min-height:40px}

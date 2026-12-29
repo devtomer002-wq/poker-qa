@@ -6,94 +6,94 @@
 const STAGES = [
   {
     id: 1, title: 'מיקום: לשחק אחרון זה כוח', minutes: 15,
-    background: 'הרקע לשיעור: בפוקר לא רק הקלפים קובעים, אלא גם סדר הדיבור. מי שמדבר אחרון רואה מה כולם עשו לפניו ומחליט עם יותר מידע. לכן אותה יד חלשה יכולה להיות קיפול בתחילת הסיבוב והזדמנות רווחית על הכפתור. בשיעור הזה לומדים לזהות מתי המיקום עצמו הוא הטריק.',
+    background: 'מי שפועל אחרון רואה מה כולם עשו ומחליט עם יותר מידע. אותה יד יכולה להיות קיפול בהתחלה והזדמנות על הכפתור.',
     segments: [
-      { title: 'העיקרון', text: 'מיקום מאוחר שווה מידע. כשכולם ויתרו עד הכפתור, נשארו רק שני הבליינדים, והם יצטרכו לדבר ראשונים בכל רחוב אחרי הפלופ. לכן אפשר לפתוח בהעלאה עם ידיים רבות יותר מהכפתור מאשר מהמיקום הראשון.' },
-      { title: 'הטריק במצב', text: 'גניבת בליינדים: פותחים בהעלאה קטנה־בינונית מהכפתור כשהבליינדים נוטים לקפל. לא צריך יד חזקה, צריך יריבים שמקפלים הרבה וגודל הימור שמסכן מעט כדי לזכות בקופה הקיימת.' },
-      { title: 'טעות נפוצה', text: 'לפתוח אותו טווח ידיים מכל מיקום. ממיקום מוקדם מדברים ראשונים אחרי הפלופ ומשחקים בלי מידע, ולכן שם מקפלים ידיים שמהכפתור היו פתיחה קלה.' }
+      { title: 'העיקרון', text: 'מיקום הוא יתרון של סדר פעולה: פועלים אחרונים, עם יותר מידע. מהכפתור פותחים יותר ידיים מאשר מהמיקום הראשון.' },
+      { title: 'הטריק במצב', text: 'גניבת בליינדים היא העלאת בלוף מהכפתור: מסכנים מעט כדי שהבליינדים יקפלו ותזכה בקופה מיד.' },
+      { title: 'טעות נפוצה', text: 'לפתוח אותן ידיים מכל מיקום. בהתחלה פועלים ראשונים ובלי מידע — שם מקפלים יותר.' }
     ],
     scenes: [
-      { cards: '🂠 🂠', caption: 'רקע קצר: שישה שחקנים, כולם ויתרו, והתור הגיע לכפתור.' },
-      { cards: '7♣ 5♣', caption: 'היד בינונית, אבל נשארו רק שני בליינדים שמדברים ראשונים אחרי הפלופ.' },
-      { cards: 'BTN → 2.5', caption: 'העלאה קטנה מסכנת מעט ויכולה לזכות בבליינדים מיד.' }
+      { cards: '🂠 🂠', caption: 'כולם קיפלו. התור אצלך, על הכפתור.' },
+      { cards: '7♣ 5♣', caption: 'יד בינונית, אבל נשארו רק שני בליינדים.' },
+      { cards: 'BTN → 2.5', caption: 'העלאה קטנה יכולה לזכות בבליינדים מיד.' }
     ],
     scenario: {
-      prompt: 'מצב: כולם ויתרו עד אליך על הכפתור. יש לך 7♣5♣. שני הבליינדים מקפלים הרבה מול העלאות. מה המהלך הטוב ביותר?',
-      options: ['לקפל, כי היד חלשה מדי מכל מיקום', 'להעלות ל־2.5 בליינדים ולנסות לזכות בקופה עכשיו', 'להעלות ל־10 בליינדים כדי להפחיד אותם'],
+      prompt: 'כולם קיפלו עד אליך על הכפתור. יש לך 7♣5♣, והבליינדים מקפלים הרבה. מה הפעולה הנכונה?',
+      options: ['לקפל, כי היד חלשה מדי מכל מיקום', 'להעלות ל־2.5 ולנסות לזכות בקופה עכשיו', 'להעלות ל־10 בליינדים כדי להפחיד אותם'],
       correct: 1,
-      explain: 'מהכפתור, מול בליינדים שמקפלים הרבה, העלאה קטנה מסכנת מעט וזוכה מיד לעיתים קרובות. העלאה ענקית מסכנת הרבה בשביל אותה קופה קטנה.'
+      explain: 'העלאה קטנה מסכנת מעט וזוכה מיד לעיתים קרובות. העלאה ענקית מסכנת הרבה לאותה קופה.'
     },
     quiz: [
-      { q: 'למה מיקום מאוחר חזק?', options: ['כי מקבלים קלפים טובים יותר', 'כי רואים מה היריבים עשו לפני שמחליטים', 'כי מותר להמר פעמיים'], correct: 1, explain: 'היתרון הוא מידע וסדר פעולה, לא הקלפים.' },
-      { q: 'מאיזה מיקום פותחים הכי הרבה ידיים?', options: ['מהמיקום הראשון', 'מהבליינד הקטן', 'מהכפתור'], correct: 2, explain: 'על הכפתור נשארו מעט יריבים ומדברים אחרונים אחרי הפלופ.' }
+      { q: 'למה מיקום מאוחר חזק?', options: ['כי מקבלים קלפים טובים יותר', 'כי רואים מה היריבים עשו לפני שמחליטים', 'כי מותר להמר פעמיים'], correct: 1, explain: 'היתרון הוא סדר פעולה ומידע.' },
+      { q: 'מאיזה מיקום פותחים הכי הרבה ידיים?', options: ['מהמיקום הראשון', 'מהבליינד הקטן', 'מהכפתור'], correct: 2, explain: 'על הכפתור פועלים אחרונים אחרי הפלופ.' }
     ]
   },
   {
     id: 2, title: 'גודל הימור: שיד חלשה יותר תשלם לך', minutes: 15,
-    background: 'הרקע לשיעור: כשיש לך יד חזקה, המטרה היא לא רק לנצח, אלא שיד חלשה יותר תשלם לך. הימור קטן מדי נותן ליריב מחיר זול להמשיך. הימור גדול מדי מבריח בדיוק את הידיים החלשות שרצית שישוו. בשיעור הזה תכוון את גודל ההימור לידיים שאתה מנצח.',
+    background: 'עם יד חזקה רוצים שיד חלשה יותר תשווה ותשלם. הימור גדול מדי מבריח אותה; קטן מדי משאיר כסף מאחור.',
     segments: [
-      { title: 'העיקרון', text: 'כל פעולה תלויה בקופה ובכסף שיש לך וליריבים: קיפול, צ׳ק, השוואה, פתיחה, הימור ערך ובלוף. הימור ערך מכוון לידיים חלשות יותר שעדיין ישוו, בגודל שהן מוכנות להשוות מתוך הערימה שלהן, בלי לסכן חלק גדול מהערימה שלך בלי סיבה ובלי להשאיר מאחור סכום חסר משמעות.' },
-      { title: 'הטריק במצב', text: 'על לוח יבש, בלי הרבה משיכות, אפשר להמר קטן יותר ולקבל השוואות רבות. על לוח רטוב עם משיכות רבות מהמרים גדול יותר, כדי שמשיכה תשווה במחיר לא משתלם.' },
-      { title: 'טעות נפוצה', text: 'להמר תמיד חצי קופה בלי קשר ללוח ולערימות. אותו גודל הוא לחץ אחר לגמרי כשהערימה קצרה יחסית לקופה, כשהיריב מחויב לקופה, או כשעוד הרבה כסף נשאר מאחור לרחובות הבאים.' }
+      { title: 'העיקרון', text: 'הימור ערך מזמין השוואה מידיים חלשות יותר. בוחרים גודל שהן מוכנות להשוות, לפי הקופה והערימות.' },
+      { title: 'הטריק במצב', text: 'לוח יבש: הימור ערך קטן־בינוני מקבל יותר השוואות. לוח רטוב: מהמרים גדול יותר, שמשיכה תשווה ביוקר.' },
+      { title: 'טעות נפוצה', text: 'להמר תמיד חצי קופה. הגודל הנכון תלוי בלוח, בקופה ובכמה נשאר מאחור.' }
     ],
     scenes: [
-      { cards: 'A♠ K♦', caption: 'רקע קצר: יש לך זוג אס על לוח יבש, והיריב כנראה עם זוג חלש יותר.' },
-      { cards: 'A♣ 7♦ 2♠', caption: 'אין משיכות מסוכנות. המטרה: שהזוג החלש ישווה.' },
-      { cards: 'POT 100 → 35', caption: 'הימור קטן־בינוני מקבל השוואות מידיים שאתה מנצח.' }
+      { cards: 'A♠ K♦', caption: 'זוג אס על לוח יבש. ליריב כנראה זוג חלש יותר.' },
+      { cards: 'A♣ 7♦ 2♠', caption: 'אין משיכות מסוכנות. רוצים שהזוג החלש ישווה.' },
+      { cards: 'POT 100 → 35', caption: 'הימור קטן־בינוני מזמין השוואה מיד חלשה.' }
     ],
     scenario: {
-      prompt: 'מצב: קופה 100. יש לך A♠K♦ על לוח A♣7♦2♠. היריב השווה עד כאן וכנראה מחזיק זוג חלש יותר או אס עם קיקר נמוך. מה עדיף?',
+      prompt: 'קופה 100. יש לך A♠K♦ על A♣7♦2♠. ליריב כנראה זוג חלש או אס עם קיקר נמוך. מה הפעולה הנכונה?',
       options: ['להמר 35 כדי לקבל השוואה מידיים חלשות יותר', 'להמר 200 כדי שכולם יקפלו', 'לעשות צ׳ק כדי לא להפחיד אף אחד'],
       correct: 0,
-      explain: 'על לוח יבש, הימור של כשליש קופה מקבל השוואה מהידיים החלשות. הימור כפול מהקופה מבריח אותן, וצ׳ק מוותר על ערך.'
+      explain: 'על לוח יבש, כשליש קופה מזמין השוואה מיד חלשה. הימור ענק מבריח אותה; צ׳ק מוותר על ערך.'
     },
     quiz: [
-      { q: 'הימור ערך מכוון בעיקר ל…', options: ['ידיים חזקות מאיתנו', 'ידיים חלשות יותר שישוו', 'ידיים שכבר קיפלו'], correct: 1, explain: 'מרוויחים כשיד חלשה יותר משווה.' },
-      { q: 'על לוח עם משיכות רבות, בדרך כלל…', options: ['מהמרים גדול יותר כדי שהמשיכות ישוו במחיר גבוה', 'מהמרים הכי קטן שאפשר', 'תמיד עושים צ׳ק'], correct: 0, explain: 'משיכה צריכה להשוות במחיר שלא משתלם לה.' }
+      { q: 'הימור ערך מכוון בעיקר ל…', options: ['ידיים חזקות מאיתנו', 'ידיים חלשות יותר שישוו', 'ידיים שכבר קיפלו'], correct: 1, explain: 'מרוויחים כשיד חלשה משווה.' },
+      { q: 'על לוח עם משיכות רבות, בדרך כלל…', options: ['מהמרים גדול יותר כדי שהמשיכות ישוו במחיר גבוה', 'מהמרים הכי קטן שאפשר', 'תמיד עושים צ׳ק'], correct: 0, explain: 'משיכה צריכה להשוות ביוקר.' }
     ]
   },
   {
     id: 3, title: 'בלוף: רק כשהסיפור הגיוני', minutes: 15,
-    background: 'הרקע לשיעור: בלוף טוב הוא לא שקר אקראי אלא סיפור שהיריב מאמין לו. אם היד החזקה שאתה מייצג לא מתאימה למה שעשית ברחובות הקודמים, יריב טוב ישווה. בשיעור הזה בוחרים מצבים שבהם הבלוף הגיוני, ומוותרים עליו כשהיריב אוהב להשוות.',
+    background: 'בלוף טוב הוא סיפור עקבי שהיריב מאמין לו. אם הסיפור לא מתאים לרחובות הקודמים, ישוו לך.',
     segments: [
-      { title: 'העיקרון', text: 'חצי־בלוף עם משיכה הוא הבלוף הבטוח יותר: אם היריב משווה, עדיין אפשר להשתפר. גודל הבלוף לא קבוע: בוחרים את הגודל הקטן ביותר שמפעיל לחץ אמיתי לפי הקופה, הערימה שלך וערימות היריבים. הימור קטן מדי לא מקפל, והימור גדול מדי מסכן הרבה בלי להוסיף מספיק קיפולים.' },
-      { title: 'הטריק במצב', text: 'קלף מפחיד ברחוב האחרון, שמשלים משיכה אפשרית או מביא אס, מאפשר לייצג יד חזקה. בודקים כמה צריך לסכן כדי לזכות בקופה, כמה קיפולים צריך, כמה נשאר לך מאחור וכמה היריב צריך להשוות מתוך הערימה שלו. מול ערימה קצרה היריב מחויב יותר וישווה רחב; עם ערימה קצרה שלך לפעמים אול־אין הוא הגודל היחיד ההגיוני, ולפעמים עדיף לא לבלף.' },
-      { title: 'טעות נפוצה', text: 'לבלף מול שחקן שלא מקפל, או מול כמה יריבים בבת אחת. ככל שיש יותר יריבים, כך גדל הסיכוי שמישהו מחזיק יד שתשווה.' }
+      { title: 'העיקרון', text: 'חצי־בלוף מרוויח מקיפול, ואם ישוו עדיין יש סיכוי להשתפר. בוחרים את הגודל הקטן שמפעיל לחץ אמיתי.' },
+      { title: 'הטריק במצב', text: 'בלוף בריבר רק אם הסיפור עקבי מהרחובות הקודמים. בודקים קופה, ערימות וכמה קיפולים צריך.' },
+      { title: 'טעות נפוצה', text: 'לבלף מול מי שלא מקפל, או מול כמה יריבים. מישהו כבר ישווה.' }
     ],
     scenes: [
-      { cards: '8♠ 7♠', caption: 'רקע קצר: יש לך משיכת צבע ורצף, אבל עדיין אין יד מוכנה.' },
-      { cards: '9♠ 6♦ 2♣', caption: 'הימור עכשיו יכול לזכות מיד, וגם אם ישוו, יש קלפים שמשפרים אותך.' },
-      { cards: 'SEMI-BLUFF', caption: 'זה חצי־בלוף: שתי דרכים לנצח, קיפול של היריב או שיפור היד.' }
+      { cards: '8♠ 7♠', caption: 'אין לך יד מוכנה, אבל יש משיכת צבע ורצף.' },
+      { cards: '9♠ 6♦ 2♣', caption: 'הימור יכול לזכות מיד. אם ישוו, אפשר להשתפר.' },
+      { cards: 'SEMI-BLUFF', caption: 'חצי־בלוף: קיפול של היריב, או שיפור היד.' }
     ],
     scenario: {
-      prompt: 'מצב: יש לך 8♠7♠ על לוח 9♠6♦2♣. יריב אחד עשה צ׳ק אליך. מה המהלך הטוב ביותר בדרך כלל?',
+      prompt: 'יש לך 8♠7♠ על 9♠6♦2♣. יריב אחד עשה צ׳ק אליך. מה הפעולה הנכונה?',
       options: ['לעשות צ׳ק ולחכות לקלף חינם', 'להמר: אפשר לזכות מיד, ויש משיכות חזקות אם ישוו', 'ללכת אול־אין תמיד, כי בלוף חייב להיות גדול'],
       correct: 1,
-      explain: 'משיכת צבע ורצף היא חצי־בלוף קלאסי: הימור מרוויח מקיפולים וגם מהשיפור. אול־אין מסכן הכול בלי צורך.'
+      explain: 'זה חצי־בלוף: מרוויח מקיפול, ואם ישוו יש סיכוי להשתפר. אול־אין מסכן הכול בלי צורך.'
     },
     quiz: [
-      { q: 'מהו חצי־בלוף?', options: ['בלוף עם משיכה שיכולה להשתפר', 'בלוף בחצי מהקופה', 'הימור קטן מאוד'], correct: 0, explain: 'גם אם משווים, עדיין יש סיכוי לנצח.' },
-      { q: 'מול מי לא מבלפים?', options: ['מול שחקן שמקפל הרבה', 'מול שחקן שמשווה כמעט תמיד', 'מול יריב אחד עם יד מוגבלת'], correct: 1, explain: 'בלוף מרוויח רק כשיריב מקפל.' }
+      { q: 'מהו חצי־בלוף?', options: ['בלוף עם משיכה שיכולה להשתפר', 'בלוף בחצי מהקופה', 'הימור קטן מאוד'], correct: 0, explain: 'אם ישוו, עדיין יש סיכוי להשתפר ולנצח.' },
+      { q: 'מול מי לא מבלפים?', options: ['מול שחקן שמקפל הרבה', 'מול שחקן שמשווה כמעט תמיד', 'מול יריב אחד עם יד מוגבלת'], correct: 1, explain: 'בלוף מרוויח רק מקיפול.' }
     ]
   },
   {
     id: 4, title: 'סיכויי קופה: מתי השוואה משתלמת', minutes: 15,
-    background: 'הרקע לשיעור: הרבה החלטות בפוקר הן חשבון פשוט. אם צריך להשוות במעט כדי לזכות בקופה גדולה, גם סיכוי נמוך יכול להשתלם. אם המחיר גבוה, אותה משיכה בדיוק הופכת להפסד. בשיעור הזה מחשבים מחיר מול סיכוי בלי נוסחאות מפחידות.',
+    background: 'השוואה זולה לקופה גדולה יכולה להשתלם גם בסיכוי נמוך. מחיר גבוה הופך אותה להפסד.',
     segments: [
-      { title: 'העיקרון', text: 'סיכויי קופה: מחלקים את מחיר ההשוואה בסכום הקופה אחרי ההשוואה. השוואה של 20 לקופה שתהיה 100 דורשת לנצח לפחות 20 אחוז מהפעמים כדי לא להפסיד.' },
-      { title: 'הטריק במצב', text: 'כלל האצבע למשיכה: כל קלף שמשפר אותך, אאוט, שווה בערך 2 אחוז לרחוב אחד ו־4 אחוז לשני רחובות. משיכת צבע עם 9 אאוטים היא בערך 19 אחוז לקלף הבא ובערך 35 אחוז עד הסוף.' },
-      { title: 'טעות נפוצה', text: 'להשוות רק כי כבר שמת כסף בקופה. כסף שכבר שמת לא חוזר; ההחלטה היא רק על המחיר הבא מול הסיכוי הבא.' }
+      { title: 'העיקרון', text: 'מחיר ההשוואה חלקי הקופה אחרי ההשוואה. 20 לקופה של 100 דורש 20% סיכוי.' },
+      { title: 'הטריק במצב', text: 'כל אאוט שווה כ־2% לרחוב אחד, כ־4% לשניים. משיכת צבע (9 אאוטים): כ־19% לקלף הבא.' },
+      { title: 'טעות נפוצה', text: 'עלות שקועה: כסף שכבר שמת לא חוזר. מחליטים רק על המחיר הבא מול הסיכוי הבא.' }
     ],
     scenes: [
-      { cards: 'K♥ Q♥', caption: 'רקע קצר: ארבעה לבבות, חסר אחד לצבע. בקופה היו 60, היריב הימר 20, ועכשיו בקופה 80.' },
-      { cards: '9 OUTS ≈ 19%', caption: 'תשעה קלפים משפרים אותך, בערך 19 אחוז לקלף הבא.' },
-      { cards: 'CALL 20 / 100 = 20%', caption: 'המחיר דורש 20 אחוז. זה גבולי, ותלוי אם ייתנו לראות גם את הקלף האחרון בזול.' }
+      { cards: 'K♥ Q♥', caption: 'ארבעה לבבות, חסר אחד לצבע. בקופה 80.' },
+      { cards: '9 OUTS ≈ 19%', caption: '9 אאוטים: כ־19% לקלף הבא.' },
+      { cards: 'CALL 20 / 100 = 20%', caption: 'המחיר דורש 20%. גבולי — תלוי בהמשך.' }
     ],
     scenario: {
-      prompt: 'מצב: בקופה היו 60, היריב הימר 20 (עכשיו בקופה 80), ולך משיכת צבע עם 9 אאוטים ברחוב שלפני האחרון. מה החשבון הנכון?',
+      prompt: 'בקופה 80, להשוות 20. לך משיכת צבע עם 9 אאוטים. מה החשבון הנכון?',
       options: ['השוואה של 20 לקופה סופית 100 דורשת כ־20% סיכוי, והמשיכה נותנת כ־19% לקלף אחד, אז זה גבולי ותלוי בהמשך', 'תמיד משווים למשיכת צבע בכל מחיר', 'תמיד מקפלים משיכה, כי היא לא יד מוכנה'],
       correct: 0,
-      explain: 'החשבון גבולי: 19 אחוז מול מחיר של 20 אחוז. אם צפויה השוואה נוספת כשתפגע, ההשוואה משתפרת; אם היריב יהמר שוב גדול, היא מחמירה.'
+      explain: 'גבולי: 19% מול מחיר של 20%. אם תרוויח עוד כשתפגע, ההשוואה משתפרת.'
     },
     quiz: [
       { q: 'השוואה של 25 לקופה שתהיה 100 דורשת סיכוי של…', options: ['25%', '50%', '5%'], correct: 0, explain: '25 חלקי 100 הם 25 אחוז.' },
@@ -102,49 +102,49 @@ const STAGES = [
   },
   {
     id: 5, title: 'קריאת יריב: טווח, לא ניחוש', minutes: 15,
-    background: 'הרקע לשיעור: שחקנים טובים לא מנחשים קלף מדויק. הם בונים טווח: כל הידיים שהיריב היה משחק ככה עד עכשיו. כל פעולה מצמצמת את הטווח, ובסוף מחליטים מול קבוצת ידיים, לא מול ניחוש אחד. בשיעור הזה מתרגלים חשיבה בטווחים.',
+    background: 'לא מנחשים יד אחת. בונים טווח: כל הידיים שמתאימות לפעולות היריב, ומחליטים מולן.',
     segments: [
-      { title: 'העיקרון', text: 'כל פעולה מספרת סיפור. מי שהעלה לפני הפלופ, הימר בפלופ ועשה צ׳ק בטורן, כנראה לא מחזיק את היד החזקה ביותר, כי איתה היה ממשיך לגבות ערך. הטווח שלו נעשה מוגבל.' },
-      { title: 'הטריק במצב', text: 'כשיד היריב מוגבלת והלוח מפחיד, הימור גדול יכול לקפל ידיים בינוניות רבות. זה המקום שבו בלוף או הימור ערך דק עובדים, כי היריב כמעט לא מחזיק יד שיכולה להשוות בנוחות.' },
-      { title: 'טעות נפוצה', text: 'להסתמך על סימן גוף אחד. דפוס חוזר לאורך ידיים רבות, כמו גודל הימור קבוע עם יד חזקה, שווה הרבה יותר ממבט או רעד חד־פעמי.' }
+      { title: 'העיקרון', text: 'כל פעולה מצמצמת את הטווח. מי שעצר בטורן כנראה בלי היד החזקה ביותר — הטווח שלו מוגבל.' },
+      { title: 'הטריק במצב', text: 'מול טווח מוגבל על לוח מפחיד, הימור יכול לקפל ידיים בינוניות רבות.' },
+      { title: 'טעות נפוצה', text: 'להסתמך על סימן גוף אחד. דפוס חוזר שווה הרבה יותר.' }
     ],
     scenes: [
-      { cards: 'RAISE → BET → CHECK', caption: 'רקע קצר: היריב העלה, הימר, ואז עצר. מה זה אומר על הטווח שלו?' },
-      { cards: 'RANGE', caption: 'לא מנחשים יד אחת. רושמים את כל הידיים שמתאימות לפעולות.' },
-      { cards: 'CAPPED?', caption: 'אם הידיים החזקות ביותר כנראה היו ממשיכות להמר, הטווח מוגבל ואפשר ללחוץ.' }
+      { cards: 'RAISE → BET → CHECK', caption: 'היריב העלה, הימר, ואז עצר. מה הטווח שלו?' },
+      { cards: 'RANGE', caption: 'לא מנחשים יד אחת — בונים טווח.' },
+      { cards: 'CAPPED?', caption: 'אם היד החזקה הייתה ממשיכה להמר, הטווח מוגבל. אפשר ללחוץ.' }
     ],
     scenario: {
-      prompt: 'מצב: יריב העלה לפני הפלופ, הימר בפלופ, ועשה צ׳ק בטורן על קלף מפחיד. לך אין יד מוכנה אבל יש משיכה. מה ההשוואה הנכונה?',
+      prompt: 'יריב העלה, הימר בפלופ, ועשה צ׳ק בטורן על קלף מפחיד. אין לך יד מוכנה, אבל יש משיכה. מה הפעולה הנכונה?',
       options: ['הוא בטוח מחזיק את היד החזקה ביותר', 'הטווח שלו כנראה מוגבל, והימור יכול לקפל ידיים בינוניות רבות', 'אי אפשר לדעת כלום, אז תמיד מקפלים'],
       correct: 1,
-      explain: 'צ׳ק אחרי תוקפנות על קלף מפחיד מצמצם את הטווח. עם משיכה, הימור הוא חצי־בלוף מול טווח שיקפל הרבה.'
+      explain: 'הצ׳ק מצמצם את הטווח לטווח מוגבל. עם משיכה, הימור הוא חצי־בלוף שיקפל הרבה.'
     },
     quiz: [
-      { q: 'מהו טווח של יריב?', options: ['הקלף המדויק שהוא מחזיק', 'כל הידיים שמתאימות לפעולות שלו', 'כמות הצ׳יפים שלו'], correct: 1, explain: 'מחליטים מול קבוצת ידיים אפשריות.' },
-      { q: 'מה אמין יותר מסימן גוף חד־פעמי?', options: ['דפוס שחוזר לאורך ידיים רבות', 'צבע החולצה', 'מהירות ההימור ביד אחת'], correct: 0, explain: 'דפוס חוזר הוא מידע; אירוע אחד הוא רעש.' }
+      { q: 'מהו טווח של יריב?', options: ['הקלף המדויק שהוא מחזיק', 'כל הידיים שמתאימות לפעולות שלו', 'כמות הצ׳יפים שלו'], correct: 1, explain: 'מחליטים מול קבוצת ידיים, לא ניחוש.' },
+      { q: 'מה אמין יותר מסימן גוף חד־פעמי?', options: ['דפוס שחוזר לאורך ידיים רבות', 'צבע החולצה', 'מהירות ההימור ביד אחת'], correct: 0, explain: 'דפוס חוזר הוא מידע. אירוע אחד הוא רעש.' }
     ]
   },
   {
     id: 6, title: 'משמעת: הטריק ששומר על הכסף', minutes: 15,
-    background: 'הרקע לשיעור: השחקן המסוכן ביותר בשולחן הוא לפעמים אתה אחרי הפסד כואב. רצון להחזיר הפסדים מיד גורם להימורים גדולים בלי יתרון, וזה מוחק רווחים של שעות. בשיעור האחרון קובעים גבולות לפני שמתחילים, כי באמצע הרגש קשה לקבוע אותם.',
+    background: 'אחרי הפסד כואב רוצים להחזיר מיד — וזה מוחק רווחים. קובעים גבולות לפני שמתחילים.',
     segments: [
-      { title: 'העיקרון', text: 'תקציב בידור קבוע מראש, נפרד מכסף שצריך לחיים. קובעים גם גבול זמן וגבול הפסד, וכשמגיעים לאחד מהם עוצרים, בלי משא ומתן עם עצמך.' },
-      { title: 'הטריק במצב', text: 'מזהים טילט: הימורים גדולים מהרגיל, רדיפה אחרי הפסד, כעס על יריב. ברגע שמזהים שני סימנים, קמים להפסקה. ההפסקה היא מהלך פוקר, לא חולשה.' },
-      { title: 'טעות נפוצה', text: 'לעלות ברמת ההימורים כדי להחזיר הפסד מהר. זה מגדיל את ההפסד האפשרי בדיוק כשהשיקול הכי חלש.' }
+      { title: 'העיקרון', text: 'תקציב בידור קבוע, גבול הפסד וגבול זמן. הגעת לאחד מהם? עוצרים.' },
+      { title: 'הטריק במצב', text: 'סימני טילט: הימורים גדולים מהרגיל ורדיפה אחרי הפסד. מזהים שניים? קמים להפסקה.' },
+      { title: 'טעות נפוצה', text: 'לעלות רמה כדי להחזיר הפסד. זה מגדיל את ההפסד כשהשיקול הכי חלש.' }
     ],
     scenes: [
-      { cards: 'STOP LOSS', caption: 'רקע קצר: לפני המשחק קבעת גבול הפסד וגבול זמן.' },
-      { cards: 'TILT?', caption: 'הפסדת יד גדולה ומתחשק לך להמר גדול מיד. זה סימן אזהרה.' },
-      { cards: 'BREAK', caption: 'קמים, שותים מים, וחוזרים רק אם הראש שקט. או מסיימים להיום.' }
+      { cards: 'STOP LOSS', caption: 'לפני המשחק קבעת גבול הפסד וזמן.' },
+      { cards: 'TILT?', caption: 'הפסדת ומתחשק להמר גדול מיד? סימן אזהרה.' },
+      { cards: 'BREAK', caption: 'קמים להפסקה. חוזרים רק בראש שקט.' }
     ],
     scenario: {
-      prompt: 'מצב: הפסדת את גבול ההפסד שקבעת מראש, ואתה מרגיש דחף חזק להמשיך כדי להחזיר. מה המהלך הנכון?',
+      prompt: 'הגעת לגבול ההפסד ומתחשק להמשיך כדי להחזיר. מה הפעולה הנכונה?',
       options: ['לעלות רמה כדי להחזיר מהר', 'לעצור להיום, כי הגבול נקבע בדיוק לרגע הזה', 'להמשיך רק יד אחת אחרונה'],
       correct: 1,
-      explain: 'גבול שנקבע בראש שקט מגן עליך כשהרגש מדבר. יד אחת אחרונה היא בדרך כלל תחילת הרדיפה.'
+      explain: 'הגבול נקבע בראש שקט בדיוק לרגע הזה. עוצרים.'
     },
     quiz: [
-      { q: 'מתי קובעים גבול הפסד?', options: ['אחרי ההפסד הראשון', 'לפני שמתחילים לשחק', 'רק כשמרוויחים'], correct: 1, explain: 'בראש שקט, לפני שהרגש נכנס.' },
+      { q: 'מתי קובעים גבול הפסד?', options: ['אחרי ההפסד הראשון', 'לפני שמתחילים לשחק', 'רק כשמרוויחים'], correct: 1, explain: 'לפני שמתחילים, בראש שקט.' },
       { q: 'מהו סימן לטילט?', options: ['רדיפה אחרי הפסדים בהימורים גדולים מהרגיל', 'קיפול יד חלשה', 'הפסקת מים'], correct: 0, explain: 'רדיפה היא הסימן הקלאסי לאובדן משמעת.' }
     ]
   }
@@ -152,28 +152,37 @@ const STAGES = [
 
 const GLOSSARY = [
   ['כפתור (Button)', 'מקום הדילר. מדבר אחרון אחרי הפלופ.'],
-  ['בליינדים', 'הימורי חובה של שני שחקנים שמתחילים כל יד ויוצרים קופה ראשונית.'],
+  ['בליינדים', 'הימורי חובה שמתחילים כל יד.'],
   ['טווח (Range)', 'כל הידיים שהיריב יכול להחזיק לפי מה שעשה.'],
   ['הימור ערך', 'הימור עם יד טובה, כדי שיד חלשה יותר תשווה.'],
   ['חצי־בלוף', 'הימור עם משיכה: מרוויח מקיפול וגם משיפור היד.'],
   ['אאוטים', 'קלפים שנשארו בחפיסה ומשפרים את היד שלך.'],
   ['סיכויי קופה', 'היחס בין מחיר ההשוואה לגודל הקופה אחרי ההשוואה.'],
-  ['לוח יבש / רטוב', 'יבש: מעט משיכות אפשריות. רטוב: משיכות רבות וידיים אפשריות רבות.'],
+  ['לוח יבש / רטוב', 'יבש: מעט משיכות. רטוב: משיכות רבות.'],
   ['טווח מוגבל (Capped)', 'טווח שכמעט לא מכיל את הידיים החזקות ביותר.'],
   ['טילט', 'מצב רגשי אחרי הפסד שגורם להחלטות גרועות ורדיפה.'],
-  ['גניבת בליינדים', 'העלאה ממיקום מאוחר כדי לזכות בבליינדים בלי קרב.'],
-  ['קיקר', 'הקלף הנוסף לזוג. כששניים עם אותו זוג, הוא מכריע.']
+  ['גניבת בליינדים', 'העלאת בלוף ממיקום מאוחר כדי לזכות בבליינדים.'],
+  ['קיקר', 'הקלף הנוסף לזוג. מכריע בין זוגות שווים.']
 ];
 
 const CHECKLIST = [
-  'קבעתי תקציב בידור נפרד, וזה כסף שאני יכול להפסיד בלי לפגוע בחיים.',
+  'קבעתי תקציב בידור שאני יכול להפסיד.',
   'קבעתי גבול הפסד וגבול זמן לפני היד הראשונה.',
-  'אני משחק רק בכסף דמה או ברמה שמתאימה לתקציב.',
-  'אני יודע מאיזה מיקום אני משחק ומה הטווח שלי מהמיקום הזה.',
+  'אני משחק ברמה שמתאימה לתקציב.',
+  'אני יודע את המיקום והטווח שלי ממנו.',
   'לפני כל פעולה: מה יש ליריב, כמה זה עולה, מה המטרה, מה הלאה.',
-  'לפני בלוף: הסיפור הגיוני? מה ההימור הקטן שיגרום לקפל?',
+  'לפני בלוף: הסיפור עקבי? מה הגודל הקטן שיקפל?',
   'אני מזהה סימני טילט ומוכן לקום להפסקה.',
-  'אין רמאות בשום צורה: לא סימון קלפים, לא שיתוף מידע, לא משחק מתואם.'
+  'בלי רמאות: לא סימון קלפים ולא שיתוף מידע.'
+];
+
+const SUMMARY_PRINCIPLES = [
+  'מיקום: לפעול אחרון זה יתרון. גניבת בליינדים היא העלאת בלוף.',
+  'ערך: הימור שמזמין השוואה מיד חלשה. לוח יבש — קטן־בינוני.',
+  'בלוף: רק עם סיפור עקבי. חצי־בלוף מרוויח מקיפול ומשיפור.',
+  'מחיר: משווים סיכוי למחיר. כסף שכבר שמת הוא עלות שקועה.',
+  'טווח: מחליטים מול קבוצת ידיים. טווח מוגבל אפשר ללחוץ.',
+  'משמעת: גבולות לפני המשחק. בטילט קמים להפסקה.'
 ];
 
 const FINAL_QUIZ = STAGES.flatMap((s) => s.quiz.map((q) => ({ ...q, stage: s.id })));
@@ -239,6 +248,52 @@ let raisePicker = null;
    על השולחן עם המלצת חבובה לאותו מצב, מחיר לפי קופה וערימות,
    ורק "אשר השוואה" מבצע בדיוק את הסכום שעל הכפתור. null = סגור. */
 let callPicker = null;
+/* טיימר יד הבאה (יחיד): אחרי קיפול או סוף יד סופרים 3-2-1 ועוברים.
+   השהיה עוצרת, צפייה ידנית מבטלת ליד הזו עד הצגת הקלפים. */
+let nextHandCountdown = null; // {key,left,paused,timer}
+let nextHandSuppressedHand = null;
+function cancelNextHandCountdown() {
+  if (nextHandCountdown && nextHandCountdown.timer) clearInterval(nextHandCountdown.timer);
+  nextHandCountdown = null;
+}
+function nextHandCountdownKey() {
+  if (!table || !tableSession) return null;
+  return [tableSession.handNumber, table.folded ? 'fold' : '', table.showdown ? 'showdown' : '',
+    table.endedByFold ? 'ended' : '', table.street].join('|');
+}
+function scheduleNextHandCountdown() {
+  if (view !== 'table' || !table || !tableSession) { cancelNextHandCountdown(); return; }
+  const over = table.folded || table.showdown || table.endedByFold;
+  if (!over) { cancelNextHandCountdown(); return; }
+  if (table.folded && !table.showdown && !table.endedByFold &&
+      nextHandSuppressedHand === tableSession.handNumber) { cancelNextHandCountdown(); return; }
+  const key = nextHandCountdownKey();
+  if (nextHandCountdown && nextHandCountdown.key === key) return;
+  cancelNextHandCountdown();
+  const countdown = { key, left: 3, paused: false, timer: null };
+  nextHandCountdown = countdown;
+  countdown.timer = setInterval(() => {
+    if (nextHandCountdown !== countdown || countdown.paused) return;
+    countdown.left -= 1;
+    const el = document.querySelector('[data-next-hand-count]');
+    if (el) el.textContent = String(Math.max(0, countdown.left));
+    if (countdown.left <= 0) {
+      cancelNextHandCountdown();
+      dealTableHand();
+      render();
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    }
+  }, 1000);
+}
+function nextHandCountdownHtml(spectating) {
+  if (!nextHandCountdown) return '';
+  return `<div class="next-hand-countdown" role="status" aria-live="polite">
+    <strong>יד הבאה בעוד <span data-next-hand-count>${nextHandCountdown.left}</span></strong>
+    <button type="button" data-next-hand-now>יד הבאה עכשיו</button>
+    <button type="button" data-next-hand-pause aria-pressed="${nextHandCountdown.paused}">${nextHandCountdown.paused ? 'המשך ספירה' : 'השהיה'}</button>
+    ${spectating ? '<button type="button" data-next-hand-watch>לצפות עד הסוף</button>' : ''}
+  </div>`;
+}
 /* משחק רציף: אתה יושב תמיד באותו כיסא, אבל כפתור הדילר עובר כיסא אחד
    בכל יד חדשה, ולכן הפוזיציה שלך משתנה מיד ליד כמו במשחק אמיתי.
    הצ׳יפים והבליינדים ממשיכים מיד ליד עד שמאפסים את המשחק. */
@@ -803,13 +858,15 @@ function emptyCardHtml(label) {
 function visibleBoard() { return table.board.slice(0, BOARD_COUNTS[table.street]); }
 
 function dealTableHand() {
+  cancelNextHandCountdown();
+  nextHandSuppressedHand = null;
   raisePicker = null;
   callPicker = null;
   /* המלצה לא עוברת ליד הבאה: כל חלוקה מתחילה כשהיא מוסתרת. */
   tableSettings.showAdvice = false;
   if (!tableSession) tableSession = newTableSession();
   if (table) {
-    settleCurrentHand(table.showdown ? 'showdown' : 'abandoned');
+    settleCurrentHand(table.showdown || table.folded || table.endedByFold ? 'showdown' : 'abandoned');
     tableSession.dealerSeat = (tableSession.dealerSeat + 1) % playerCount();
   }
   tableSession.handNumber += 1;
@@ -845,7 +902,7 @@ function dealTableHand() {
     seatActions: {},
     bettorSeat: null,
     history: [],
-    feedback: rebuy ? 'ערימה שנגמרה חודשה ל־200 צ׳יפים (כסף דמה) כדי שהמשחק ימשיך.' : '',
+    feedback: rebuy ? 'ערימה שנגמרה חודשה ל־200.' : '',
     feedbackKind: '',
     analysis: null,
     championProfileCache: {},
@@ -3006,7 +3063,7 @@ function runoutAllIn() {
 }
 function advanceTable(chosenAction, chosenRaiseAmount = null) {
   if (!table || table.folded || table.showdown) return;
-  /* הגנה מפני פעולה לא חוקית במצב: צ׳ק מול הימור הוא קריאה,
+  /* הגנה מפני פעולה לא חוקית: צ׳ק מול הימור הוא השוואה,
      וצ׳ק לפני הפלופ שלא מהבליינד הגדול הוא קיפול. */
   if (chosenAction === 'check' && tableSettings.bet > 0) chosenAction = 'call';
   if (chosenAction === 'check' && table.street === 0 && tableSettings.position !== 'bigBlind') chosenAction = 'fold';
@@ -3049,9 +3106,9 @@ function advanceTable(chosenAction, chosenRaiseAmount = null) {
     table.foldedStreet = table.street;
     table.spectating = table.street < 3;
     table.feedback += table.street < 3
-      ? ' אפשר להמשיך כצופה עד הסוף.'
+      ? ' יד הבאה בעוד 3 שניות, או אפשר לצפות עד הסוף.'
       : ' היד שלך סגורה, אבל אפשר להציג את קלפי היריבים כצופה ולראות מה היה קורה אילו נשארת.';
-    announce('קיפלת. אפשר להמשיך כצופה עד סוף היד ולקבל המלצה והסבר בכל רחוב.');
+    announce('קיפלת. יד הבאה בעוד 3 שניות, או אפשר להשהות ולצפות עד סוף היד.');
     render(); return;
   }
   let allInRunout = false;
@@ -3439,6 +3496,8 @@ function renderTable() {
                 <button type="button" class="call-confirm" data-call-confirm>אשר השוואה ${callPickerAmount}${callPickerAllIn ? ' · אול־אין' : ''}</button>
               </div>
             </div>` : '';
+  scheduleNextHandCountdown();
+  const countdownHtml = decisionOver ? nextHandCountdownHtml(spectating) : '';
   const secondaryActions = !decisionOver && !pickerOpen && !callPickerOpen ? `<div class="secondary-actions">
               <button type="button" data-reveal-next>${nextLabel} בלי החלטה</button>
               <button type="button" data-deal-hand>ליד הבאה</button>
@@ -3485,6 +3544,7 @@ function renderTable() {
           ${(!result && table.feedback) ? `<div class="game-status" aria-live="polite"><span>${esc(table.feedback)}</span></div>` : ''}
 
           <div class="action-dock" aria-label="כפתורי המשחק על השולחן">
+          ${countdownHtml}
           ${raisePickerHtml}
           ${callPickerHtml}
           <div class="primary-actions"${pickerOpen || callPickerOpen ? ' hidden' : ''}>
@@ -3517,9 +3577,9 @@ function renderTable() {
         </div>
         ${tableSettings.showAdvice && !result ? `<div class="decision-frame-full"><h2>טווח · מחיר · מטרה · תוכנית</h2><ol><li><strong>טווח:</strong> ${esc(rec.frame.range)}</li><li><strong>מחיר:</strong> ${esc(rec.frame.price)}</li><li><strong>מטרה:</strong> ${esc(rec.frame.goal)}</li><li><strong>תוכנית:</strong> ${esc(rec.frame.plan)}</li></ol><div class="equity-detail-full"><h2>סיכוי — למה בפירוט</h2><p class="equity-equation">${esc(rec.equityDetail.equation)}</p><ol>${rec.equityDetail.lines.map((line) => `<li>${esc(line)}</li>`).join('')}</ol></div><p><strong>למה?</strong> ${rec.reasons.slice(0, -1).map(esc).join(' ')}</p></div>` : ''}
         <p><strong>המצב ביד הזו:</strong> ${esc(table.scenario.label)} · ${esc(table.actionContext.label)}</p>
-        <p><strong>רקע קצר:</strong> זה משחק רציף. בכל יד כפתור הדילר עובר כיסא אחד, הפוזיציה שלך משתנה, הבליינדים זזים איתו, והערימות ממשיכות ליד הבאה. חבובה מחלקת לך יד, פותחת פלופ, טרן וריבר, ובכל שלב מסבירה מה היד שלך שווה מול מה שנפתח על השולחן. היריבים הם אלופים בסגנונות שונים: הם מחליטים לפי הקלפים שלהם, המיקום, הלוח, הקופה והערימות, בלי לראות את הקלפים שלך. לפעמים אף אחד לא מעלה, לפעמים אלוף פותח או מעלה בחזרה, אחרי צ׳ק שלך הוא יכול להמר, ובלוף שלך לא יקפל יד חזקה. כל המלצה בנויה כמו חשיבת אלופים: טווח, מחיר, מטרה ותוכנית לרחוב הבא, עם סטייה מהבסיס רק לפי התנהגות היריבים. חבובה אומרת במפורש מתי לבלף, מתי זה חצי־בלוף, מתי לא לבלף, וגם מעריכה אם מבלפים אותך לפי גודל ההימור והקופה, המיקום יחסית לדילר, הלוח והתנהגות היריבים. בכל מצב אתה מחליט: לקפל, להשוות או לעלות. גם אחרי קיפול אפשר להמשיך כצופה עד סוף היד ולקבל בכל רחוב המלצה היפותטית והסבר. זו המלצת לימוד, לא הבטחת ניצחון ולא ייעוץ להימור בכסף אמיתי.</p>
-        ${narrateBtn('שולחן תרגול ומשחק רציף. בכל יד כפתור הדילר עובר כיסא אחד, הפוזיציה שלך משתנה, והבליינדים והערימות ממשיכים ליד הבאה. מקבלים שני קלפים, אחר כך נפתחים פלופ, טרן וריבר. בכל שלב מחליטים לקפל, להשוות או לעלות, ויש המלצה במסגרת טווח, מחיר, מטרה ותוכנית, לפי היד, הלוח, המיקום, הקופה והתנהגות היריבים. גם אחרי קיפול אפשר להמשיך כצופה עד הסוף.', 'שולחן תרגול')}
-        <p class="muted">הקופה והמחיר להשוואה נגזרים מהבליינדים ומהמהלכים ביד, לא מוקלדים ידנית. שינוי מספר השחקנים מתחיל משחק חדש וסבב דילר חדש. סדר הפוזיציות: הדילר עובר כיסא אחד בכל יד; אתה נשאר באותו כיסא, אבל התפקיד שלך מתחלף.</p>
+        <p><strong>איך זה עובד:</strong> בכל יד הדילר זז כיסא אחד, המיקום שלך משתנה והערימות ממשיכות. האלופים מחליטים לפי הקלפים שלהם, המיקום, הלוח, הקופה והערימות — בלי לראות את שלך. ההמלצה בנויה כטווח, מחיר, מטרה ותוכנית. אחרי קיפול אפשר לצפות עד הסוף. זו המלצת לימוד, לא הבטחת ניצחון.</p>
+        ${narrateBtn('משחק רציף. בכל יד הדילר זז, המיקום משתנה והערימות ממשיכות. מחליטים לפי טווח, מחיר, מטרה ותוכנית.', 'שולחן תרגול')}
+        <p class="muted">שינוי מספר שחקנים מתחיל משחק חדש. אתה באותו כיסא, התפקיד מתחלף.</p>
         ${tableSession.sequence.length ? `<h2>רצף המשחק</h2><ol class="hand-history">${tableSession.sequence.map((h) => `<li>יד ${h.handNumber}: דילר ${h.dealerSeat === 0 ? 'אצלך' : `אצל אלוף ${h.dealerSeat}`}, הפוזיציה שלך ${POSITION_LABELS[h.heroPosition]}${h.scenario ? ` · ${esc(h.scenario)}` : ''}. ${esc(h.result)}</li>`).join('')}</ol>` : ''}
         ${table.history.length ? `<h2>יומן היד</h2><ol class="hand-history">${table.history.map((h) => {
           const actionLabel = { fold: 'קיפול', check: 'צ׳ק', call: 'השוואה', raise: 'הימור או העלאה', spectator: 'צפייה אחרי קיפול', skip: 'פתיחה בלי החלטה' }[h.chosenAction] || h.chosenAction;
@@ -3539,22 +3599,39 @@ function bindTable() {
   const opponents = document.getElementById('table-opponents');
   if (opponents) opponents.addEventListener('change', () => {
     tableSettings.opponents = Number(opponents.value);
+    cancelNextHandCountdown();
     resetTableGame();
     render(); keepGameInView();
   });
   document.querySelectorAll('[data-deal-hand]').forEach((button) => {
-    button.addEventListener('click', () => { dealTableHand(); render(); keepGameInView(); });
+    button.addEventListener('click', () => { cancelNextHandCountdown(); dealTableHand(); render(); keepGameInView(); });
+  });
+  document.querySelectorAll('[data-next-hand-now]').forEach((button) => {
+    button.addEventListener('click', () => { cancelNextHandCountdown(); dealTableHand(); render(); keepGameInView(); });
+  });
+  document.querySelectorAll('[data-next-hand-pause]').forEach((button) => {
+    button.addEventListener('click', () => {
+      if (nextHandCountdown) nextHandCountdown.paused = !nextHandCountdown.paused;
+      render(); keepGameInView();
+    });
+  });
+  document.querySelectorAll('[data-next-hand-watch]').forEach((button) => {
+    button.addEventListener('click', () => {
+      cancelNextHandCountdown();
+      if (tableSession) nextHandSuppressedHand = tableSession.handNumber;
+      continueAsSpectator(true); keepGameInView();
+    });
   });
   document.querySelectorAll('[data-restart-game]').forEach((button) => {
-    button.addEventListener('click', () => { resetTableGame(); render(); keepGameInView(); });
+    button.addEventListener('click', () => { cancelNextHandCountdown(); resetTableGame(); render(); keepGameInView(); });
   });
   document.querySelectorAll('[data-reveal-next]').forEach((button) => {
-    button.addEventListener('click', () => { revealNextStreet(); keepGameInView(); });
+    button.addEventListener('click', () => { cancelNextHandCountdown(); if (tableSession) nextHandSuppressedHand = tableSession.handNumber; revealNextStreet(); keepGameInView(); });
   });
   const spectatorNext = document.getElementById('spectator-next-btn');
-  if (spectatorNext) spectatorNext.addEventListener('click', () => { continueAsSpectator(false); keepGameInView(); });
+  if (spectatorNext) spectatorNext.addEventListener('click', () => { cancelNextHandCountdown(); if (tableSession) nextHandSuppressedHand = tableSession.handNumber; continueAsSpectator(false); keepGameInView(); });
   const spectatorEnd = document.getElementById('spectator-end-btn');
-  if (spectatorEnd) spectatorEnd.addEventListener('click', () => { continueAsSpectator(true); keepGameInView(); });
+  if (spectatorEnd) spectatorEnd.addEventListener('click', () => { cancelNextHandCountdown(); if (tableSession) nextHandSuppressedHand = tableSession.handNumber; continueAsSpectator(true); keepGameInView(); });
   document.querySelectorAll('[data-toggle-advice]').forEach((toggle) => toggle.addEventListener('click', () => {
     /* הסתרה/הצגה של ההמלצה לא מקדמת את היד: אותם קלפים, אותו דילר,
        אותה קופה ואותו רחוב. רק ההמלצה נעלמת או חוזרת, והמשוב אחרי
@@ -3641,9 +3718,9 @@ function bindTable() {
 }
 
 function processStrip() {
-  const steps = ['פתיחה: רקע ומטרה', ...STAGES.map((s) => `${s.id} ${s.title.split(':')[0]}`)];
+  const steps = ['פתיחה', ...STAGES.map((s) => `${s.id} ${s.title.split(':')[0]}`)];
   return `<div class="process" aria-label="סדר התהליך">${steps.map((s) => `<span>${esc(s)}</span>`).join(' ← ')} ← <span class="last">בסוף: סיכום ובוחן</span></div>
-  ${narrateBtn('סדר התהליך: פתיחה עם רקע ומטרה, אחריה שישה שלבים רצופים אחד עד שש, ובסוף סיכום ובוחן. עובדים לפי הסדר ולא מדלגים.', 'סדר התהליך')}`;
+  ${narrateBtn('שישה שלבים לפי הסדר, ובסוף סיכום ובוחן.', 'סדר התהליך')}`;
 }
 
 function renderRoadmap() {
@@ -3651,26 +3728,26 @@ function renderRoadmap() {
   return `
   <section class="hero">
     <h1>פוקר עם חבובה: 6 מצבים ומה עושים בכל אחד</h1>
-    <p class="muted">רקע: רוב השחקנים מפסידים לא כי אין להם מזל, אלא כי הם מחליטים בלי לחשוב על מיקום, מחיר וטווח. הסדנה הזו מלמדת שישה מצבים שחוזרים שוב ושוב, ומה המהלך הנכון בכל אחד.</p>
-    <p>קהל יעד: בני 18 ומעלה שמכירים את חוקי הפוקר הבסיסיים ורוצים להחליט טוב יותר. בלי כסף אמיתי, בלי רמאות.</p>
-    ${narrateBtn('פוקר עם חבובה: שישה מצבים ומה עושים בכל אחד, לבני שמונה עשרה ומעלה. רקע: רוב השחקנים מפסידים כי הם מחליטים בלי לחשוב על מיקום, מחיר וטווח. שישה מצבים שחוזרים שוב ושוב, ומה המהלך הנכון בכל אחד. בלי כסף אמיתי ובלי רמאות.', 'פתיחה')}
+    <p class="muted">רוב השחקנים מפסידים כי הם מחליטים בלי מיקום, מחיר וטווח. כאן לומדים שישה מצבים שחוזרים, ומה לעשות בכל אחד.</p>
+    <p>למי שמכיר את החוקים ורוצה להחליט טוב יותר.</p>
+    ${narrateBtn('פוקר עם חבובה: שישה מצבים ומה עושים בכל אחד. מחליטים לפי מיקום, מחיר וטווח.', 'פתיחה')}
   </section>
   <section class="panel">${processStrip()}
     <p>סיימת ${doneCount} מ־${STAGES.length} · כשעה וחצי</p>
     <div class="progress" role="progressbar" aria-valuenow="${doneCount}" aria-valuemax="${STAGES.length}"><div style="width:${(doneCount / STAGES.length) * 100}%"></div></div>
   </section>
-  <section class="panel"><h2>מפת המסלול: 6 שלבים, ובסוף סיכום ובוחן</h2>
+  <section class="panel"><h2>6 שלבים, ובסוף סיכום ובוחן</h2>
     <div class="grid">
       ${STAGES.map((s) => `<button type="button" class="stage-card ${state.done[s.id] ? 'done' : ''}" data-open-stage="${s.id}">
         <span class="num">שלב ${s.id}</span> · ${s.minutes} דק׳ ${state.done[s.id] ? '· הושלם ✓' : ''}<br><strong>${esc(s.title)}</strong>
       </button>`).join('')}
       <button type="button" class="stage-card" data-view-link="table">
-        <span class="num">תרגול חי</span><br><strong>תרגול: משחק, והמלצה כשתבקש</strong><br>
-        יד חדשה, פלופ, טרן וריבר
+        <span class="num">תרגול חי</span><br><strong>משחק והמלצה כשתבקש</strong><br>
+        פלופ, טרן, ריבר
       </button>
       <button type="button" class="stage-card summary-cell" data-view-link="summary">
         <span class="num">בסוף</span><br><strong>סיכום ובוחן</strong><br>
-        ${state.final !== null ? `עברת את הבוחן: ${state.final}/${FINAL_QUIZ.length} ✓` : 'אחרי כל 6 השלבים'}
+        ${state.final !== null ? `עברת את הבוחן: ${state.final}/${FINAL_QUIZ.length} ✓` : 'אחרי 6 השלבים'}
       </button>
     </div>
   </section>`;
@@ -3686,14 +3763,14 @@ function renderLesson() {
       <button type="button" class="tab" data-view-link="summary">סיכום ובוחן</button>
     </div>
     <h1>שלב ${s.id}: ${esc(s.title)}</h1>
-    <p class="muted">${s.minutes} דקות · מתחילים מרקע, אחר כך סרטון קצר, מקטעים, מצב לתרגול ובוחן שלב.</p>
+    <p class="muted">${s.minutes} דקות · רקע, סרטון קצר, תרגיל ובוחן.</p>
 
     <div class="background" aria-label="רקע לשיעור">
       <h2>רקע לשיעור</h2><p>${esc(s.background)}</p>
       ${narrateBtn(s.background, 'רקע לשיעור')}
     </div>
 
-    <h2>סרטון קצר: מתחיל ברקע</h2>
+    <h2>סרטון קצר</h2>
     <div class="scene" aria-live="polite">
       <div class="cards" aria-hidden="true">${esc(s.scenes[sceneIndex].cards)}</div>
       <div class="caption">${esc(s.scenes[sceneIndex].caption)}</div>
@@ -3708,7 +3785,7 @@ function renderLesson() {
 
     ${s.segments.map((seg) => `<div class="segment"><h3>${esc(seg.title)}</h3><p>${esc(seg.text)}</p>${narrateBtn(`${seg.title}. ${seg.text}`, seg.title)}</div>`).join('')}
 
-    <h2>תרגיל: מה עושים?</h2>
+    <h2>תרגיל</h2>
     <p>${esc(s.scenario.prompt)}</p>
     ${narrateBtn(s.scenario.prompt, 'המצב')}
     <div class="options" id="scenario-options">
@@ -3721,7 +3798,7 @@ function renderLesson() {
       <div class="options">${q.options.map((o, i) => `<button type="button" class="option" data-quiz="${qi}:${i}">${esc(o)}</button>`).join('')}</div>
       <div id="quiz-feedback-${qi}"></div></div>`).join('')}
 
-    <p><button type="button" id="complete-btn" ${solved ? '' : 'disabled'}>${solved ? 'סיימתי את השלב ✓' : 'סיימתי את השלב (נפתח אחרי פתרון התרגיל)'}</button></p>
+    <p><button type="button" id="complete-btn" ${solved ? '' : 'disabled'}>${solved ? 'סיימתי את השלב ✓' : 'סיימתי את השלב'}</button></p>
     <p>
       ${s.id > 1 ? `<button type="button" data-open-stage="${s.id - 1}">לשלב הקודם</button>` : ''}
       ${s.id < STAGES.length ? `<button type="button" data-open-stage="${s.id + 1}">לשלב הבא: ${esc(STAGES[s.id].title.split(':')[0])}</button>`
@@ -3732,8 +3809,8 @@ function renderLesson() {
 
 function renderGlossary() {
   return `<section class="panel"><h1>מונחון</h1>
-  <p class="muted">רק מונחים שתפגוש בשיעורים. לכל מונח יש קריינות.</p>
-  ${narrateBtn('מונחון. רק מונחים שפוגשים בשיעורים.', 'מונחון')}
+  <p class="muted">רק מונחים מהשיעורים.</p>
+  ${narrateBtn('מונחון.', 'מונחון')}
   ${GLOSSARY.map(([term, def]) => `<div class="term"><strong>${esc(term)}</strong><p>${esc(def)}</p>${narrateBtn(`${term}. ${def}`, term)}</div>`).join('')}
   </section>`;
 }
@@ -3741,7 +3818,7 @@ function renderGlossary() {
 function renderChecklist() {
   const done = CHECKLIST.filter((_, i) => state.checks[i]).length;
   return `<section class="panel"><h1>צ׳קליסט לפני משחק</h1>
-  <p class="muted">לבני 18 ומעלה בלבד. שמונה סעיפים. עבור עליהם לפני היד הראשונה, לא באמצע.</p>
+  <p class="muted">שמונה סעיפים. עבור עליהם לפני היד הראשונה.</p>
   ${narrateBtn('צ׳קליסט לפני משחק. שמונה סעיפים. עבור עליהם לפני היד הראשונה.', 'צ׳קליסט')}
   ${CHECKLIST.map((item, i) => `<label class="check"><input type="checkbox" data-check="${i}" ${state.checks[i] ? 'checked' : ''}><span>${esc(item)}</span></label>`).join('')}
   <p>סימנת ${done} מ־${CHECKLIST.length}.</p>
@@ -3750,8 +3827,10 @@ function renderChecklist() {
 
 function renderSummary() {
   return `<section class="panel"><h1>סיכום ובוחן</h1>
-  <p class="muted">כל מה שלמדת ב־6 השלבים, ובסוף בוחן.</p>
-  ${narrateBtn('סיכום ובוחן. כל מה שלמדת בשישה שלבים, ובסוף בוחן.', 'סיכום')}
+  <p class="muted">שישה עקרונות, ובסוף בוחן.</p>
+  ${narrateBtn('סיכום ובוחן.', 'סיכום')}
+  <h2>עקרונות ב־6 שלבים</h2>
+  <ol>${SUMMARY_PRINCIPLES.map((item) => `<li>${esc(item)}</li>`).join('')}</ol>
   <table><thead><tr><th>שלב</th><th>הטריק</th><th>הטעות הנפוצה</th></tr></thead><tbody>
   ${STAGES.map((s) => `<tr><td>${s.id}. ${esc(s.title)}</td><td data-label="הטריק">${esc(s.segments[1].text)}</td><td data-label="הטעות הנפוצה">${esc(s.segments[2].text)}</td></tr>`).join('')}
   </tbody></table>
@@ -3785,9 +3864,9 @@ function stopScene() { if (sceneTimer) { clearInterval(sceneTimer); sceneTimer =
 function bind() {
   document.querySelectorAll('[data-narrate]').forEach((b) => b.addEventListener('click', () => narrate(b.dataset.narrate)));
   document.querySelectorAll('[data-open-stage]').forEach((b) => b.addEventListener('click', () => {
-    currentStage = Number(b.dataset.openStage); sceneIndex = 0; view = 'lesson'; render(); window.scrollTo(0, 0);
+    cancelNextHandCountdown(); currentStage = Number(b.dataset.openStage); sceneIndex = 0; view = 'lesson'; render(); window.scrollTo(0, 0);
   }));
-  document.querySelectorAll('[data-view-link]').forEach((b) => b.addEventListener('click', () => { view = b.dataset.viewLink; render(); window.scrollTo(0, 0); }));
+  document.querySelectorAll('[data-view-link]').forEach((b) => b.addEventListener('click', () => { cancelNextHandCountdown(); view = b.dataset.viewLink; render(); window.scrollTo(0, 0); }));
   if (view === 'table') bindTable();
 
   document.querySelectorAll('[data-scene]').forEach((b) => b.addEventListener('click', () => {
@@ -3857,6 +3936,7 @@ function bind() {
 }
 
 document.querySelectorAll('.topbar .tab').forEach((t) => t.addEventListener('click', () => {
+  cancelNextHandCountdown();
   view = t.dataset.view; sceneIndex = 0; render(); window.scrollTo(0, 0);
 }));
 

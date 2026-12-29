@@ -34,6 +34,40 @@ let raiseAmount = null;              // נשמר בין רינדורים כדי 
 let joinParams = parseJoinHash();    // {roomId, inviteToken} מהקישור, אם יש
 let expiredNotice = null;            // הודעת פג תוקף במסך הפתיחה (מארח יוצר חדש / חבר מבקש קישור)
 let stateReceivedAt = 0;             // לחישוב זמן נותר מול שעון השרת
+let onlineNextHand = null;           // {key,left,paused,timer} — רק בסוף יד לכולם
+function cancelOnlineNextHand() {
+  if (onlineNextHand && onlineNextHand.timer) clearInterval(onlineNextHand.timer);
+  onlineNextHand = null;
+}
+function scheduleOnlineNextHand() {
+  if (!state || state.phase !== 'hand_over' || !activeCred()) { cancelOnlineNextHand(); return; }
+  const key = `${state.roomId}|${state.handNo ?? state.v}`;
+  if (onlineNextHand && onlineNextHand.key === key) return;
+  cancelOnlineNextHand();
+  const countdown = { key, left: 3, paused: false, timer: null };
+  onlineNextHand = countdown;
+  countdown.timer = setInterval(() => {
+    if (onlineNextHand !== countdown || countdown.paused) return;
+    if (countdown.left > 0) countdown.left -= 1;
+    const el = document.querySelector('[data-online-next-count]');
+    if (el) el.textContent = String(Math.max(0, countdown.left));
+    if (countdown.left <= 0 && isHostView() && state && state.phase === 'hand_over' && state.canStart && !busy) {
+      cancelOnlineNextHand();
+      run(() => doStart(false), { refreshOnError: true });
+    }
+  }, 1000);
+}
+function onlineNextHandHtml() {
+  if (!state || state.phase !== 'hand_over' || !onlineNextHand) return '';
+  if (!isHostView()) {
+    return `<div class="next-hand-countdown" role="status" aria-live="polite"><strong>יד הבאה בעוד <span data-online-next-count>${onlineNextHand.left}</span></strong><span>המארח מתחיל אוטומטית</span></div>`;
+  }
+  return `<div class="next-hand-countdown" role="status" aria-live="polite">
+    <strong>יד הבאה בעוד <span data-online-next-count>${onlineNextHand.left}</span></strong>
+    <button type="button" data-action="next-hand-now" ${busy || !state.canStart ? 'disabled' : ''}>יד הבאה עכשיו</button>
+    <button type="button" data-action="next-hand-pause" aria-pressed="${onlineNextHand.paused}">${onlineNextHand.paused ? 'המשך ספירה' : 'השהיה'}</button>
+  </div>`;
+}
 const formValues = { hostName: 'תומר', totalSeats: 6, friendSeats: 3, joinName: '', ageConfirmed: false, manualRoomId: '', manualInviteToken: '' };
 
 // ---------- עזרי תצוגה ----------
@@ -69,6 +103,7 @@ function isExpiryError(err) {
   return !!err && (err.code === 'room_expired' || err.code === 'invite_expired' || err.status === 410);
 }
 function handleExpired(err) {
+  cancelOnlineNextHand();
   const wasHost = activeRole === 'host';
   const roomId = (activeCred() && activeCred().roomId) || (joinParams && joinParams.roomId) || null;
   stopPolling();
@@ -333,6 +368,7 @@ function applyState(newState) {
   }
   state = newState;
   stateReceivedAt = Date.now();
+  scheduleOnlineNextHand();
   // המלצה נסגרת ביד/תור חדש, ולא מוצגת לחבר בשום מקרה.
   if (advice && (!isHostView() || adviceKeyFor(state) !== adviceContextKey)) {
     advice = null;
@@ -547,6 +583,7 @@ async function doSimulateFriend() {
 async function doToggleView(role) {
   const cred = role === 'host' ? creds.host : creds.friends[seatFromRole(role)];
   if (!cred || role === activeRole) return;
+  cancelOnlineNextHand();
   activeRole = role;
   advice = null;
   adviceContextKey = null;
@@ -556,6 +593,7 @@ async function doToggleView(role) {
 }
 
 async function doStart(replaceWaitingWithBots = false) {
+  cancelOnlineNextHand();
   const cred = activeCred();
   if (replaceWaitingWithBots) {
     const waiting = (state?.seats || []).filter((x) => x.waiting).map((x) => `כיסא ${x.seat}`).join(', ');
@@ -570,6 +608,7 @@ async function doStart(replaceWaitingWithBots = false) {
 }
 
 async function doResetSeat(seat) {
+  cancelOnlineNextHand();
   const cred = activeCred();
   const targetSeat = Number(seat) || (state?.seats || []).find((x) => x.role === 'friend')?.seat;
   if (!window.confirm(`לאפס את כיסא חבר ${targetSeat}? החבר הנוכחי ינותק וייווצר קישור הזמנה חדש רק לכיסא הזה.`)) return;
@@ -634,6 +673,7 @@ async function doCopyInvite(seat) {
 }
 
 function doLeave() {
+  cancelOnlineNextHand();
   const cred = activeCred();
   if (cred) clearStoredSeat(cred.roomId);
   creds.host = null;
@@ -856,8 +896,10 @@ function demoToggleHtml() {
 }
 
 function lobbyPanelHtml() {
+  scheduleOnlineNextHand();
   const host = isHostView();
   const parts = [];
+  if (state.phase === 'hand_over') parts.push(onlineNextHandHtml());
   if (host) {
     const waiting = state.waitingFriendCount ?? (state.seats || []).filter((x) => x.waiting).length;
     if (DEMO && waiting > 0) {
@@ -1006,6 +1048,8 @@ appEl.addEventListener('click', (event) => {
   if (action === 'simulate-friend') run(doSimulateFriend);
   else if (action === 'view-host') run(() => doToggleView('host'));
   else if (action === 'view-friend') run(() => doToggleView(friendRole(Number(btn.dataset.seat) || 1)));
+  else if (action === 'next-hand-now') run(() => doStart(false), { refreshOnError: true });
+  else if (action === 'next-hand-pause') { if (onlineNextHand) onlineNextHand.paused = !onlineNextHand.paused; render(); }
   else if (action === 'start') run(() => doStart(false), { refreshOnError: true });
   else if (action === 'start-with-bots') run(() => doStart(true), { refreshOnError: true });
   else if (action === 'reset-seat') run(() => doResetSeat(Number(btn.dataset.seat)), { refreshOnError: true });
