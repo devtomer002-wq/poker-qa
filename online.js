@@ -34,38 +34,63 @@ let raiseAmount = null;              // נשמר בין רינדורים כדי 
 let joinParams = parseJoinHash();    // {roomId, inviteToken} מהקישור, אם יש
 let expiredNotice = null;            // הודעת פג תוקף במסך הפתיחה (מארח יוצר חדש / חבר מבקש קישור)
 let stateReceivedAt = 0;             // לחישוב זמן נותר מול שעון השרת
-let onlineNextHand = null;           // {key,left,paused,timer} — רק בסוף יד לכולם
+let onlineNextHand = null;           // {key,timer,refreshing} — המועד נקבע בשרת, בדיוק 3 שניות
 function cancelOnlineNextHand() {
   if (onlineNextHand && onlineNextHand.timer) clearInterval(onlineNextHand.timer);
   onlineNextHand = null;
 }
+function onlineNextHandLeft() {
+  if (!state || state.phase !== 'hand_over' || state.nextHandPaused || state.nextHandCancelled || state.nextHandAt === null) return null;
+  const serverNowAtReceipt = Number(state.serverNow) || Date.now();
+  const elapsed = Math.max(0, Date.now() - stateReceivedAt);
+  const remaining = Number.isFinite(Number(state.nextHandInMs))
+    ? Number(state.nextHandInMs) - elapsed
+    : Number(state.nextHandAt) - (serverNowAtReceipt + elapsed);
+  if (!Number.isFinite(remaining)) return 3;
+  return Math.min(3, Math.max(0, Math.ceil(remaining / 1000)));
+}
 function scheduleOnlineNextHand() {
   if (!state || state.phase !== 'hand_over' || !activeCred()) { cancelOnlineNextHand(); return; }
-  const key = `${state.roomId}|${state.handNo ?? state.v}`;
+  const key = `${state.roomId}|${state.handNo ?? state.v}|${state.nextHandAt ?? ''}|${state.nextHandPaused ? 'p' : ''}|${state.nextHandCancelled ? 'c' : ''}`;
   if (onlineNextHand && onlineNextHand.key === key) return;
   cancelOnlineNextHand();
-  const countdown = { key, left: 3, paused: false, timer: null };
+  const countdown = { key, timer: null, refreshing: false };
   onlineNextHand = countdown;
   countdown.timer = setInterval(() => {
-    if (onlineNextHand !== countdown || countdown.paused) return;
-    if (countdown.left > 0) countdown.left -= 1;
+    if (onlineNextHand !== countdown) return;
+    const left = onlineNextHandLeft();
     const el = document.querySelector('[data-online-next-count]');
-    if (el) el.textContent = String(Math.max(0, countdown.left));
-    if (countdown.left <= 0 && isHostView() && state && state.phase === 'hand_over' && state.canStart && !busy) {
-      cancelOnlineNextHand();
-      run(() => doStart(false), { refreshOnError: true });
+    if (el && left !== null) el.textContent = String(left);
+    // Any active participant refreshes at the server deadline; that state
+    // request deals the next hand server-side even if the host tab is hidden.
+    if (left === 0 && !busy && !countdown.refreshing) {
+      countdown.refreshing = true;
+      refreshState().catch(() => {}).finally(() => { countdown.refreshing = false; });
     }
-  }, 1000);
+  }, 200);
 }
 function onlineNextHandHtml() {
-  if (!state || state.phase !== 'hand_over' || !onlineNextHand) return '';
+  if (!state || state.phase !== 'hand_over') return '';
+  if (state.nextHandPaused || state.nextHandCancelled) {
+    const label = state.nextHandPaused ? 'הספירה ליד הבאה מושהית' : 'המעבר האוטומטי ליד הבאה בוטל';
+    if (!isHostView()) return `<div class="next-hand-countdown" role="status"><strong>${label}</strong><span>ממתין למארח</span></div>`;
+    return `<div class="next-hand-countdown" role="status"><strong>${label}</strong>
+      <button type="button" data-action="next-hand-now" ${busy || !state.canStart ? 'disabled' : ''}>יד הבאה עכשיו</button>
+      <button type="button" data-action="next-hand-resume" ${busy ? 'disabled' : ''}>המשך ספירה 3 שניות</button>
+    </div>`;
+  }
+  const left = onlineNextHandLeft();
+  if (left === null) {
+    return `<div class="next-hand-countdown" role="status"><strong>ממתין לחבר שיצטרף</strong><span>הספירה תתחיל כשכל הכיסאות מלאים</span></div>`;
+  }
   if (!isHostView()) {
-    return `<div class="next-hand-countdown" role="status" aria-live="polite"><strong>יד הבאה בעוד <span data-online-next-count>${onlineNextHand.left}</span></strong><span>המארח מתחיל אוטומטית</span></div>`;
+    return `<div class="next-hand-countdown" role="status" aria-live="polite"><strong>יד הבאה בעוד <span data-online-next-count>${left}</span></strong><span>מתחילה אוטומטית</span></div>`;
   }
   return `<div class="next-hand-countdown" role="status" aria-live="polite">
-    <strong>יד הבאה בעוד <span data-online-next-count>${onlineNextHand.left}</span></strong>
+    <strong>יד הבאה בעוד <span data-online-next-count>${left}</span></strong>
     <button type="button" data-action="next-hand-now" ${busy || !state.canStart ? 'disabled' : ''}>יד הבאה עכשיו</button>
-    <button type="button" data-action="next-hand-pause" aria-pressed="${onlineNextHand.paused}">${onlineNextHand.paused ? 'המשך ספירה' : 'השהיה'}</button>
+    <button type="button" data-action="next-hand-pause" ${busy ? 'disabled' : ''}>השהיה</button>
+    <button type="button" data-action="next-hand-cancel" ${busy ? 'disabled' : ''}>ביטול מעבר אוטומטי</button>
   </div>`;
 }
 const formValues = { hostName: 'תומר', totalSeats: 6, friendSeats: 3, joinName: '', ageConfirmed: false, manualRoomId: '', manualInviteToken: '' };
@@ -343,6 +368,10 @@ const api = {
   async resetSeat(args) {
     if (DEMO) return (await ensureDemoService()).resetSeat(args);
     return remoteCall('reset-seat', args);
+  },
+  async controlNextHand(args) {
+    if (DEMO) return (await ensureDemoService()).controlNextHand(args);
+    return remoteCall('next-hand', args);
   }
 };
 
@@ -380,7 +409,8 @@ function applyState(newState) {
 
 function pollIntervalMs() {
   if (!state) return 2000;
-  if (state.phase === 'lobby' || state.phase === 'hand_over') return 1500;
+  if (state.phase === 'hand_over') return 500;
+  if (state.phase === 'lobby') return 1500;
   if (state.phase === 'playing' && !isMyTurn()) return 2000;
   return 4000; // התור שלי: רק חילוץ/שינויים חיצוניים, לא מעמיסים
 }
@@ -604,6 +634,12 @@ async function doStart(replaceWaitingWithBots = false) {
     replaceWaitingWithBots: !!replaceWaitingWithBots,
   });
   advice = null;
+  applyState(fresh);
+}
+
+async function doControlNextHand(action) {
+  const cred = activeCred();
+  const fresh = await api.controlNextHand({ roomId: cred.roomId, seatToken: cred.seatToken, action });
   applyState(fresh);
 }
 
@@ -912,7 +948,7 @@ function lobbyPanelHtml() {
       ${waiting > 0 ? `<p class="hint">עוד ממתינים ל־${num(waiting)} חברים. ההתחלה הרגילה תתאפשר כשכולם יצטרפו.</p>
       <button type="button" class="btn-big" data-action="start-with-bots" ${busy || !state.canStartWithBots ? 'disabled' : ''}>החלף ממתינים בבוטים והתחל</button>` : ''}`);
   } else {
-    parts.push(`<p class="waiting">${state.phase === 'hand_over' ? 'ממתין שהמארח יתחיל יד חדשה…' : 'ממתין שהמארח יתחיל את המשחק…'}</p>`);
+    parts.push(`<p class="waiting">${state.phase === 'hand_over' ? 'היד הבאה תתחיל אוטומטית…' : 'ממתין שהמארח יתחיל את המשחק…'}</p>`);
   }
   return `<section class="panel"><h2>${state.phase === 'hand_over' ? 'היד הסתיימה' : 'לובי'}</h2>${parts.join('')}</section>`;
 }
@@ -1049,7 +1085,9 @@ appEl.addEventListener('click', (event) => {
   else if (action === 'view-host') run(() => doToggleView('host'));
   else if (action === 'view-friend') run(() => doToggleView(friendRole(Number(btn.dataset.seat) || 1)));
   else if (action === 'next-hand-now') run(() => doStart(false), { refreshOnError: true });
-  else if (action === 'next-hand-pause') { if (onlineNextHand) onlineNextHand.paused = !onlineNextHand.paused; render(); }
+  else if (action === 'next-hand-pause') run(() => doControlNextHand('pause'), { refreshOnError: true });
+  else if (action === 'next-hand-resume') run(() => doControlNextHand('resume'), { refreshOnError: true });
+  else if (action === 'next-hand-cancel') run(() => doControlNextHand('cancel'), { refreshOnError: true });
   else if (action === 'start') run(() => doStart(false), { refreshOnError: true });
   else if (action === 'start-with-bots') run(() => doStart(true), { refreshOnError: true });
   else if (action === 'reset-seat') run(() => doResetSeat(Number(btn.dataset.seat)), { refreshOnError: true });
