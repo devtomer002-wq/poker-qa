@@ -1289,7 +1289,7 @@ appEl.addEventListener('click', (event) => {
   else if (action === 'reset-seat') run(() => doResetSeat(Number(btn.dataset.seat)), { refreshOnError: true });
   else if (action === 'act-fold') run(() => doAct('fold'), { refreshOnError: true, label: 'שולח פעולה…' });
   else if (action === 'act-check') run(() => doAct('check'), { refreshOnError: true, label: 'שולח פעולה…' });
-  else if (action === 'act-call') run(() => doAct('call'), { refreshOnError: true, label: 'שולח פעולה…' });
+  else if (action === 'act-call') run(() => doAct('call'), { refreshOnError: true, label: 'שולח פעולה…' }); // v0.38.3: השוואה מיד, בלי אשר/ביטול
   else if (action === 'act-raise') run(() => doAct('raise'), { refreshOnError: true, label: 'שולח פעולה…' });
   else if (action === 'advice') run(doAdvice);
   else if (action === 'advice-close') { advice = null; adviceContextKey = null; if (drawerOpen === 'advice') drawerOpen = null; render(); }

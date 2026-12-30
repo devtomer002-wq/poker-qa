@@ -649,3 +649,22 @@ body.in-room .topbar .sound-toggle{display:none}
   .game-shell .action-dock{min-height:92px}
   .game-shell .next-hand-countdown button{min-height:34px}
 }
+
+/* v0.38.3 — תגית יד לא נחתכת במובייל (מארח/חבר).
+   הסיבה: nowrap + line-clamp של מארח חתכו "יש לך: מלך גבוה בלבד"
+   כשהגופן חושב לפי כל המסך ולא לפי הרוחב שנשאר לצד הקלפים.
+   עכשיו: שבירה בין מילים, בלי clamp/ellipsis, גופן לפי אורך —
+   התגית נשארת בתוך hero-info ולא דוחפת את הקלפים. */
+.game-shell .hero-info{min-width:0;flex:1 1 auto}
+.game-shell .own-hand-tag{box-sizing:border-box;width:100%;max-width:100%;min-width:0}
+.game-shell .own-hand-tag b,
+.game-shell.is-host .own-hand-tag b{
+  display:block;white-space:normal;overflow:visible;text-overflow:clip;
+  -webkit-line-clamp:unset;overflow-wrap:break-word;word-break:normal;
+  line-height:1.18;
+  font-size:clamp(11.5px,calc((100vw - 190px)/(var(--chars,16)*0.5)),15px);
+}
+@media (orientation:landscape) and (max-height:560px){
+  .game-shell .own-hand-tag b,
+  .game-shell.is-host .own-hand-tag b{font-size:clamp(11.5px,2.2vw,14px)}
+}

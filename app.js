@@ -263,10 +263,7 @@ let table = null;
 /* פאנל העלאה: נפתח רק אחרי לחיצה על כפתור ההעלאה/הימור,
    והסכום שבו הוא סכום־יעד (להעלות ל־X), לא תוספת. null = סגור. */
 let raisePicker = null;
-/* פאנל אישור השוואה: לחיצה על "השוואה" לא משווה מיד. נפתח פאנל
-   על השולחן עם המלצת חבובה לאותו מצב, מחיר לפי קופה וערימות,
-   ורק "אשר השוואה" מבצע בדיוק את הסכום שעל הכפתור. null = סגור. */
-let callPicker = null;
+/* v0.38.3: אין אישור השוואה — לחיצה על השוואה מבצעת מיד. */
 /* טיימר יד הבאה (יחיד): אחרי קיפול או סוף יד סופרים 3-2-1 ועוברים.
    השהיה עוצרת, צפייה ידנית מבטלת ליד הזו עד הצגת הקלפים. */
 let nextHandCountdown = null; // {key,left,paused,timer}
@@ -905,7 +902,6 @@ function dealTableHand() {
   cancelNextHandCountdown();
   nextHandSuppressedHand = null;
   raisePicker = null;
-  callPicker = null;
   /* המלצה לא עוברת ליד הבאה: כל חלוקה מתחילה כשהיא מוסתרת. */
   tableSettings.showAdvice = false;
   if (!tableSession) tableSession = newTableSession();
@@ -3229,7 +3225,7 @@ function raisePreviewText(amount, rec = null) {
   const behind = Math.max(0, bounds.heroStack - risk);
   return `${total >= bounds.maxTotal && bounds.heroStack > 0 ? 'אול־אין · ' : ''}מסכן עוד ${risk} · נשאר לך ${behind} · קופה ${tableSettings.pot}`;
 }
-/* v0.38.1: אישור השוואה מציג רק סכום/אישור/ביטול — בלי המלצה, הסבר, סיכוי או בלוף. */
+/* v0.38.3: השוואה מבוצעת מיד בלחיצה, בלי אישור/ביטול ובלי הסבר/המלצה. */
 function runoutAllIn() {
   /* אול־אין סוגר את ההחלטות: פותחים את כל הקלפים עד הצגה,
      בלי הימורים נוספים מול ערימה ריקה ובלי "הימר 0". */
@@ -3256,7 +3252,6 @@ function advanceTable(chosenAction, chosenRaiseAmount = null) {
   const boardText = visibleBoard().map(cardLabel).join(' ') || 'בלי קלפים משותפים';
   /* משוב מדויק גם בגודל: אותה פעולה בסכום אחר היא לא "כמו ההמלצה". */
   raisePicker = null;
-  callPicker = null;
   const chosenAmount = chosenAction === 'call' ? Math.min(tableSettings.bet, tableSession.heroStack)
     : chosenAction === 'raise' ? clampRaiseAmount(chosenRaiseAmount ?? aggressiveAmount(rec)) : 0;
   const recommendedAmount = ['call', 'raise'].includes(rec.action) ? rec.sizing : 0;
@@ -3534,7 +3529,6 @@ function continueAsSpectator(toEnd = false) {
 }
 function revealNextStreet() {
   raisePicker = null;
-  callPicker = null;
   if (!table || table.showdown) return;
   if (table.folded) { continueAsSpectator(false); return; }
   /* גם פתיחה בלי החלטה נרשמת ביומן עם ההמלצה של הרחוב שדולג,
@@ -3702,23 +3696,11 @@ function renderTable() {
                 <button type="button" class="raise-confirm" data-raise-confirm>אשר ${pickerVerb} ל־<span id="raise-confirm-amount">${pickerAmount}</span></button>
               </div>
             </div>` : '';
-  /* v0.38.1: לחיצה על השוואה פותחת אישור עם סכום בלבד —
-     בלי שורת המלצה, הסבר, סיכוי או בלוף. ביטול חוזר בלי לשנות
-     את היד, ואישור משלם בדיוק את הסכום שעל כפתור ההשוואה. */
-  const callPickerOpen = Boolean(callPicker && !decisionOver && tableSettings.bet > 0);
-  const callPickerAmount = callPickerOpen
-    ? Math.min(callPicker.amount, tableSettings.bet, tableSession.heroStack) : 0;
-  const callPickerAllIn = callPickerOpen && callPickerAmount >= tableSession.heroStack && tableSession.heroStack > 0;
-  const callPickerHtml = callPickerOpen ? `<div class="call-picker" role="group" aria-label="אישור השוואה ${callPickerAmount}">
-              <p class="call-picker-amount">השוואה ${callPickerAmount}${callPickerAllIn ? ' · אול־אין' : ''}</p>
-              <div class="call-picker-actions">
-                <button type="button" data-call-cancel>ביטול</button>
-                <button type="button" class="call-confirm" data-call-confirm>אשר השוואה ${callPickerAmount}${callPickerAllIn ? ' · אול־אין' : ''}</button>
-              </div>
-            </div>` : '';
+  /* v0.38.3: אין פאנל אישור השוואה — הכפתור מבצע מיד. */
   scheduleNextHandCountdown();
+  const heroHandLabel = 'יש לך: ' + shortHandTag(table.analysis.ownHand.title) + (table.folded ? ' · בחוץ' : '');
   const countdownHtml = decisionOver ? nextHandCountdownHtml(spectating) : '';
-  const secondaryActions = !decisionOver && !pickerOpen && !callPickerOpen ? `<div class="secondary-actions">
+  const secondaryActions = !decisionOver && !pickerOpen ? `<div class="secondary-actions">
               <button type="button" data-reveal-next>${nextLabel} בלי החלטה</button>
               <button type="button" data-deal-hand>ליד הבאה</button>
             </div>` : '';
@@ -3756,7 +3738,7 @@ function renderTable() {
           <div class="hero-seat${table.folded ? ' folded-hero' : ''}${!decisionOver ? ' turn-seat' : ''}${tableSession.dealerSeat === 0 ? ' dealer-seat' : ''}${winnerSeatClass(0)}">
             <span class="seat-label"><span class="seat-name">אתה · ${POSITION_LABELS[tableSettings.position]}${tableSession.dealerSeat === 0 ? ' · D' : ''}${winnerBadge(0)}</span>${seatStackHtml(0)}${seatActionHtml(0)}</span>
             <div class="card-row">${table.hero.map((card) => cardHtml(card)).join('')}</div>
-            <strong class="hero-hand-label" style="--chars:${('יש לך: ' + shortHandTag(table.analysis.ownHand.title)).length}" aria-label="מה יש לך עם השולחן: ${esc(table.analysis.ownHand.text)}">יש לך: ${esc(shortHandTag(table.analysis.ownHand.title))}${table.folded ? ' · בחוץ' : ''}</strong>
+            <strong class="hero-hand-label" style="--chars:${heroHandLabel.length}" aria-label="מה יש לך עם השולחן: ${esc(table.analysis.ownHand.text)}">${esc(heroHandLabel)}</strong>
           </div>
           </div>
           ${adviceRail}
@@ -3766,12 +3748,11 @@ function renderTable() {
           <div class="action-dock" aria-label="כפתורי המשחק על השולחן">
           ${countdownHtml}
           ${raisePickerHtml}
-          ${callPickerHtml}
-          <div class="primary-actions"${pickerOpen || callPickerOpen ? ' hidden' : ''}>
+          <div class="primary-actions"${pickerOpen ? ' hidden' : ''}>
             ${!decisionOver ? `
               <button type="button" class="game-action fold-action${recommendedClass('fold')}" data-table-action="fold" aria-label="קיפול">${recommendedMark('fold')}<span class="action-label">קיפול</span></button>
               ${tableSettings.bet > 0 || canCheck
-                ? `<button type="button" class="game-action call-action${recommendedClass(passiveAction)}" data-table-action="${passiveAction}" aria-label="${passiveAction === 'call' ? `פתח אישור ${passiveLabel} ${passiveAmount} עם המלצת חבובה` : passiveLabel}">${recommendedMark(passiveAction)}<span class="action-label">${passiveLabel}</span>${passiveAmount ? `<span class="action-amount">${passiveAmount}</span>` : ''}</button>`
+                ? `<button type="button" class="game-action call-action${recommendedClass(passiveAction)}" data-table-action="${passiveAction}" aria-label="${passiveAction === 'call' ? `${passiveLabel} ${passiveAmount}` : passiveLabel}">${recommendedMark(passiveAction)}<span class="action-label">${passiveLabel}</span>${passiveAmount ? `<span class="action-amount">${passiveAmount}</span>` : ''}</button>`
                 : '<span class="action-placeholder" aria-hidden="true"></span>'}
               <button type="button" class="game-action raise-action${recommendedClass('raise')}" data-table-action="raise" aria-label="${bounds.canRaise ? `פתח בחירת סכום ${aggressiveLabel}, ברירת מחדל ${aggressiveDefault}` : `אול־אין ל־${aggressiveDefault}`}">${recommendedMark('raise')}<span class="action-label">${aggressiveLabel}${bounds.canRaise ? '' : ' ל־'}</span><span class="action-amount">${aggressiveDefault}</span></button>`
               : spectating ? `
@@ -3871,26 +3852,18 @@ function bindTable() {
          רק אישור מבצע את הסכום שנבחר. בלי יכולת להעלות
          מעל ההימור זו השוואת אול־אין ומבוצעת ישירות. */
       if (button.dataset.tableAction === 'raise' && raiseBounds().canRaise) {
-        callPicker = null;
         raisePicker = { amount: clampRaiseAmount(aggressiveAmount(tableRecommendation())) };
         render(); keepGameInView();
         const range = document.getElementById('raise-amount-range');
         if (range) range.focus({ preventScroll: true });
         return;
       }
-      /* השוואה: הלחיצה פותחת אישור סכום בלבד, בלי המלצה/הסבר;
-         רק אישור משווה, וביטול חוזר לכפתורים בלי שינוי. */
-      if (button.dataset.tableAction === 'call' && tableSettings.bet > 0) {
-        raisePicker = null;
-        callPicker = { amount: Math.min(tableSettings.bet, tableSession.heroStack) };
-        render(); keepGameInView();
-        const confirm = document.querySelector('[data-call-confirm]');
-        if (confirm) confirm.focus({ preventScroll: true });
-        return;
-      }
+      /* v0.38.3: השוואה מבוצעת מיד בלחיצה, בלי אשר/ביטול. */
       if (!lockTableAction()) return;
-      if (window.PokerSounds) window.PokerSounds.playMyAction(button.dataset.tableAction);
-      advanceTable(button.dataset.tableAction); keepGameInView();
+      const action = button.dataset.tableAction;
+      if (window.PokerSounds) window.PokerSounds.playMyAction(
+        action === 'call' && tableSession.heroStack <= tableSettings.bet ? 'allin' : action);
+      advanceTable(action); keepGameInView();
     });
   });
   /* פאנל סכום: מחוון/הקלדה/פריסטים מעדכנים תצוגה מקדימה חיה
@@ -3935,19 +3908,6 @@ function bindTable() {
     const amount = raisePicker ? clampRaiseAmount(raisePicker.amount) : null;
     if (window.PokerSounds) window.PokerSounds.playMyAction(amount >= tableSession.heroStack ? 'allin' : 'raise');
     advanceTable('raise', amount); keepGameInView();
-  });
-  const callCancel = document.querySelector('[data-call-cancel]');
-  if (callCancel) callCancel.addEventListener('click', () => {
-    callPicker = null; render(); keepGameInView();
-  });
-  const callConfirm = document.querySelector('[data-call-confirm]');
-  if (callConfirm) callConfirm.addEventListener('click', () => {
-    if (!lockTableAction()) return;
-    adviceDrawerOpen = false;
-    /* האישור משווה בדיוק את הסכום שבפאנל: advanceTable מחשב שוב
-       min(הימור, ערימה), אותו חשבון שנתן את סכום הכפתור והפאנל. */
-    if (window.PokerSounds) window.PokerSounds.playMyAction(tableSession.heroStack <= tableSettings.bet ? 'allin' : 'call');
-    advanceTable('call'); keepGameInView();
   });
 }
 

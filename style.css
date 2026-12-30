@@ -1775,3 +1775,19 @@ body.table-view .hero-hand-label{max-width:100%;white-space:nowrap;overflow:visi
 body.table-view .topbar .sound-toggle{display:none}
 body.table-view .advice-one-line strong{font-size:clamp(.68rem,calc((100vw - 72px)/(var(--chars,24)*0.52)),1.05rem)}
 body.table-view .hero-hand-label{font-size:clamp(.68rem,calc((100vw - 150px)/(var(--chars,16)*0.52)),.95rem)}
+
+/* v0.38.3 — תגית יד לא נחתכת במובייל (יחיד).
+   הסיבה: עמודת התגית לצד הקלפים צרה (~שליש מסך), אבל הגופן חושב
+   לפי כל רוחב המסך עם nowrap — "יש לך: מלך גבוה בלבד" חרג ונחתך.
+   עכשיו: גופן קטן יותר לפי אורך, שבירה בין מילים עד שתי שורות,
+   רוחב מלא של העמודה — בלי לדחוף את הקלפים (גובה בתוך שורת היד). */
+body.table-view .hero-hand-label{
+  display:block;box-sizing:border-box;width:100%;max-width:100%;min-width:0;
+  white-space:normal;overflow:visible;text-overflow:clip;
+  overflow-wrap:break-word;word-break:normal;line-height:1.18;
+  padding:.22rem .34rem;
+  font-size:clamp(.72rem,calc((100vw - 190px)/(var(--chars,16)*0.5)),.92rem);
+}
+@media (orientation:landscape) and (max-height:560px){
+  body.table-view .hero-hand-label{font-size:clamp(.7rem,2.2vw,.88rem);padding:.16rem .3rem}
+}
