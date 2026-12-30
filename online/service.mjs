@@ -464,8 +464,15 @@ export class PokerRoomService {
     const relativeEquity = Math.max(0, equity - (toCall ? 0.07 : 0) - (opponents >= 3 && toCall ? 0.03 : 0));
     const relativeStrength = relativeStrengthText({ equity: relativeEquity, opponents: Math.max(1, opponents), facingBet: toCall > 0 });
     detail = `${personalHand.text}. ${relativeStrength}. ${detail}`;
+    const shortLine = action === 'fold' ? 'קיפול · המחיר גבוה מהסיכוי'
+      : action === 'check' ? 'צ׳ק · אין יתרון ברור כרגע'
+      : action === 'call' ? `השוואה ${toCall} · סיכוי טוב למחיר`
+      : raiseIntent?.kind === 'semi' ? `חצי־בלוף ל־${raiseIntent.sizing} · קיפול או שיפור`
+      : raiseIntent?.kind === 'bluff' ? `בלוף ל־${raiseIntent.sizing} · שיקפלו בלי סיכון מיותר`
+      : raiseIntent?.kind === 'thin' ? `ערך דק ל־${raiseIntent.sizing} · שישוו או יקפלו`
+      : `${toCall ? 'העלאת ערך' : 'הימור ערך'} ל־${raiseIntent?.sizing || 0} · שישוו מיד חלשה`;
     return {
-      headline, detail, action, raiseIntent, personalHand, relativeStrength,
+      headline, shortLine: shortLine.slice(0, 45), detail, action, raiseIntent, personalHand, relativeStrength,
       equityPct: Math.round(equity * 100), requiredPct: Math.round(required * 100),
       pot, heroStack: seat.stack, opponentStacks, effectiveStack, spr: Number(spr.toFixed(1))
     };
