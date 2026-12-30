@@ -413,6 +413,9 @@ function onlineSoundSnapshot(s) {
     turnSeat: s.phase === 'playing' ? (s.turn ?? null) : null,
     mySeat: s.you.seat,
     winners: (s.winners || []).map((w) => w.seat),
+    winAmount: (s.winners || [])
+      .filter((w) => w.seat === s.you.seat)
+      .reduce((sum, w) => sum + (Number(w.amount) || 0), 0),
     actors,
     actions
   };
@@ -1057,13 +1060,44 @@ function raiseFitText(amount) {
   if (!isHostView() || !advice || !advice.raiseIntent) return '';
   const intent = advice.raiseIntent;
   const ratio = intent.sizing > 0 ? amount / intent.sizing : 1;
-  if (ratio >= 0.85 && ratio <= 1.18) return `מתאים למטרה: ${intent.label} · מומלץ ${num(intent.sizing)}`;
-  if (ratio < 0.85) return `קטן מהמומלץ (${num(intent.sizing)}): ${intent.kind === 'value' || intent.kind === 'thin' ? 'תגבה פחות ותיתן מחיר טוב למשיכות.' : 'עלול לא לקפל מספיק.'}`;
-  return `גדול מהמומלץ (${num(intent.sizing)}): ${intent.kind === 'value' ? 'עלול להבריח ידיים חלשות שרצית שישוו.' : intent.kind === 'thin' ? 'גדול מדי לערך דק.' : 'מסכן יותר בלי תוספת קיפולים.'}`;
+  if (ratio >= 0.85 && ratio <= 1.18) return `מתאים · מומלץ ${num(intent.sizing)}`;
+  if (ratio < 0.85) return `קטן מהמומלץ ${num(intent.sizing)}`;
+  return `גדול מהמומלץ ${num(intent.sizing)}`;
 }
 
 /* רצועה אחת בגובה קבוע: למארח המלצה קצרה בלחיצה, לחבר רק סטטוס תור.
    ככה המתנה/סוף יד/המלצה לא מקפיצים את הכפתורים. */
+
+/* v0.37.3 — שורה אחת קצרה למארח; פירוט מלא במגירה. */
+function shortHandTag(title = '') {
+  return String(title)
+    .replace(/^יד פתיחה (.+) שלך$/, '$1')
+    .replace(/^אין זוג — רק (.+) גבוה שלך$/, '$1 גבוה בלבד')
+    .replace(/^אין זוג שלך — הלוח נותן לכולם זוג (.+)$/, 'זוג $1 בלוח')
+    .replace(/^שני זוגות: זוג (.+) שלך \+ זוג (.+) מהלוח$/, 'שני זוגות $1/$2')
+    .replace(/^אין שני זוגות שלך — הלוח נותן לכולם (.+) ו(.+)$/, 'שני זוגות בלוח')
+    .replace(/^שלישיית (.+) עם קלף אחד שלך$/, 'שלישיית $1 שלך')
+    .replace(/^אין שלישייה שלך — הלוח נותן לכולם שלישיית (.+)$/, 'שלישיית $1 בלוח')
+    .replace(/^אין (.+) שלך — היא על הלוח לכולם$/, '$1 בלוח')
+    .replace(/^אין יד אישית — (.+) על הלוח לכולם$/, '$1 בלוח')
+    .replace(/ עם (?:שני הקלפים שלך|קלף אחד שלך)$/, ' שלך')
+    .replace(/ בכיס שלך/g, ' שלך')
+    .replace(/ שלך · /g, ' · ')
+    .trim();
+}
+function shortAdviceLine(a) {
+  if (!a) return 'המלצה';
+  if (a.shortLine) return String(a.shortLine).slice(0, 45);
+  const amount = a.raiseIntent?.sizing || Number(String(a.headline || '').match(/\d+/)?.[0] || 0);
+  if (a.action === 'fold') return 'קיפול · המחיר גבוה מהסיכוי';
+  if (a.action === 'check') return 'צ׳ק · אין יתרון ברור כרגע';
+  if (a.action === 'call') return `השוואה ${amount} · סיכוי טוב למחיר`;
+  if (a.raiseIntent?.kind === 'semi') return `חצי־בלוף ל־${amount} · קיפול או שיפור`;
+  if (a.raiseIntent?.kind === 'bluff') return `בלוף ל־${amount} · שיקפלו בלי סיכון מיותר`;
+  if (a.raiseIntent?.kind === 'thin') return `ערך דק ל־${amount} · שישוו או יקפלו`;
+  return `העלאת ערך ל־${amount} · שישוו מיד חלשה`;
+}
+
 function adviceStripHtml() {
   if (state.phase === 'hand_over') {
     const w = (state.winners || [])[0];
@@ -1099,7 +1133,7 @@ function adviceStripHtml() {
   return `
     <div class="advice-strip is-open" role="status">
       <button type="button" class="advice-one-line" data-action="advice-detail" aria-label="פתח פירוט המלצה">
-        <span aria-hidden="true">💡</span><strong>${esc(String(advice.headline || 'המלצה').split('—')[0].trim())}</strong><span class="advice-more">פירוט</span>
+        <span aria-hidden="true">💡</span><strong>${esc(shortAdviceLine(advice))}</strong><span class="advice-more" aria-hidden="true">›</span>
       </button>
       <button type="button" class="advice-close-x" data-action="advice-close" aria-label="סגור המלצה">✕</button>
     </div>`;
@@ -1158,7 +1192,7 @@ function heroHtml() {
       <div class="hero-cards" aria-label="הקלפים שלך">${cards}</div>
       <div class="hero-info">
         <strong>${esc(seat.name || you.name || 'אתה')}</strong>
-        ${ownHand ? `<span class="own-hand-tag" aria-label="מה יש לך עם השולחן: ${esc(ownHand.text)}"><b>יש לך: ${esc(ownHand.title)}</b>${ownHand.detail ? `<small>${esc(ownHand.detail)}</small>` : ''}</span>` : ''}
+        ${ownHand ? `<span class="own-hand-tag" aria-label="מה יש לך עם השולחן: ${esc(ownHand.text)}"><b>יש לך: ${esc(shortHandTag(ownHand.title))}</b></span>` : ''}
         <span>${bits.join(' · ')}</span>
         ${isMyTurn() ? '<span class="badge turn">▶ התור שלך</span>' : ''}
       </div>

@@ -1,4 +1,6 @@
-/* v0.37.1 — צלילי פעולה קצרים ב־WebAudio, בלי קבצי שמע.
+/* v0.37.2 — צלילי פעולה קצרים ב־WebAudio, בלי קבצי שמע.
+   זכייה בכסף: מפל של הרבה מטבעות מתכתיים, חזק וגבוה יותר וארוך מעט,
+   רק אצל הזוכה במעבר להצגת הזכייה. השתקה נשמרת כרגיל.
    כוונון Lovable: בעיקר הפעולה שלי, תורי וניצחון שלי. חבר חלש ומוגבל,
    בלי רצף בוטים, בלי צליל לפתיחת המלצה, שקט בלשונית מוסתרת/קריינות,
    מינימום 120ms בין צלילים ובלי replay בחזרה ללשונית. */
@@ -45,10 +47,29 @@
     turn: Object.freeze([
       { type: 'high-bell', delay: 0, duration: 0.42, gain: 0.055, frequency: 1568 }
     ]),
+    /* מפל מטבעות לזוכה בלבד: 20 נקישות מתכת גבוהות וצפופות,
+       חזקות מהשוואה/העלאה/אול־אין ודועכות בהדרגה לאורך כ־0.70 שניות. */
     win: Object.freeze([
-      { type: 'tone', delay: 0, duration: 0.16, gain: 0.045, frequency: 523 },
-      { type: 'tone', delay: 0.09, duration: 0.16, gain: 0.045, frequency: 659 },
-      { type: 'tone', delay: 0.18, duration: 0.16, gain: 0.045, frequency: 784 }
+      { type: 'coin-clink', delay: 0.000, duration: 0.100, gain: 0.082, frequency: 4600 },
+      { type: 'coin-clink', delay: 0.021, duration: 0.095, gain: 0.077, frequency: 6300 },
+      { type: 'coin-clink', delay: 0.043, duration: 0.100, gain: 0.080, frequency: 5400 },
+      { type: 'coin-clink', delay: 0.067, duration: 0.090, gain: 0.073, frequency: 7000 },
+      { type: 'coin-clink', delay: 0.093, duration: 0.100, gain: 0.077, frequency: 4900 },
+      { type: 'coin-clink', delay: 0.120, duration: 0.095, gain: 0.071, frequency: 6600 },
+      { type: 'coin-clink', delay: 0.147, duration: 0.100, gain: 0.074, frequency: 5700 },
+      { type: 'coin-clink', delay: 0.176, duration: 0.090, gain: 0.068, frequency: 7300 },
+      { type: 'coin-clink', delay: 0.206, duration: 0.100, gain: 0.072, frequency: 5200 },
+      { type: 'coin-clink', delay: 0.236, duration: 0.095, gain: 0.066, frequency: 6800 },
+      { type: 'coin-clink', delay: 0.267, duration: 0.100, gain: 0.069, frequency: 6000 },
+      { type: 'coin-clink', delay: 0.299, duration: 0.090, gain: 0.063, frequency: 7400 },
+      { type: 'coin-clink', delay: 0.332, duration: 0.100, gain: 0.066, frequency: 5500 },
+      { type: 'coin-clink', delay: 0.366, duration: 0.095, gain: 0.060, frequency: 6900 },
+      { type: 'coin-clink', delay: 0.400, duration: 0.100, gain: 0.063, frequency: 6100 },
+      { type: 'coin-clink', delay: 0.435, duration: 0.090, gain: 0.057, frequency: 7200 },
+      { type: 'coin-clink', delay: 0.471, duration: 0.100, gain: 0.060, frequency: 5800 },
+      { type: 'coin-clink', delay: 0.508, duration: 0.095, gain: 0.054, frequency: 6700 },
+      { type: 'coin-clink', delay: 0.546, duration: 0.100, gain: 0.056, frequency: 6300 },
+      { type: 'coin-clink', delay: 0.584, duration: 0.120, gain: 0.050, frequency: 7000 }
     ]),
     card: Object.freeze([
       { type: 'felt-slide', delay: 0, duration: 0.09, gain: 0.022, from: 1800, to: 1100 }
@@ -102,7 +123,7 @@
   }
 
   /* מעבר מצב -> אירועי צליל מפורטים.
-     snapshot: {handId, phase, boardCount, turnSeat, mySeat, winners:[seat],
+     snapshot: {handId, phase, boardCount, turnSeat, mySeat, winners:[seat], winAmount,
                 actions:{seat:{kind,label,allin,actor}}, actors:{seat:'me'|'friend'|'bot'}}
      שינוי adviceOpen בלבד אינו אירוע צליל. */
   function eventDetailsForTransition(prev, next) {
@@ -133,8 +154,9 @@
       }
     }
 
+    const wonMoney = !Number.isFinite(next.winAmount) || next.winAmount > 0;
     const wonNow = next.phase === 'hand_over' && prev.phase !== 'hand_over' &&
-      Array.isArray(next.winners) && next.winners.includes(next.mySeat);
+      Array.isArray(next.winners) && next.winners.includes(next.mySeat) && wonMoney;
     const myTurnNow = next.phase === 'playing' && next.turnSeat !== null &&
       next.turnSeat !== undefined && next.turnSeat === next.mySeat &&
       (newHand || prev.turnSeat !== next.turnSeat || prev.phase !== 'playing');

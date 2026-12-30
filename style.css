@@ -1757,3 +1757,21 @@ body.table-view .topbar .tabs a.tab{
 /* v0.37.0 צלילי פעולה: אייקון השתקה קטן בסרגל הקיים */
 .sound-toggle{flex:none;width:2rem;height:2rem;min-width:2rem;padding:0;display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--line,#cbd5e1);background:var(--soft,#f1f5f9);color:inherit;border-radius:999px;font:inherit;font-size:1rem;line-height:1;cursor:pointer;white-space:nowrap}
 .sound-toggle:focus-visible{outline:3px solid #f59e0b;outline-offset:2px}
+
+/* v0.37.3 — המלצה שורה אחת, תגית יד קצרה, פירוט במגירה.
+   בלי ellipsis על ההמלצה: הטקסט עצמו קצר, הגופן מתכווץ במסך צר. */
+body.table-view .table-advice{width:min(100%,560px);min-height:42px;padding:.25rem .45rem;flex-wrap:nowrap;overflow:visible}
+body.table-view .advice-one-line{flex:1 1 auto;min-width:0;width:100%;display:flex;align-items:center;justify-content:center;gap:.35rem;background:transparent;border:0;color:#451a03;font:inherit;font-weight:900;line-height:1.15;padding:.25rem .1rem;cursor:pointer}
+body.table-view .advice-one-line strong{min-width:0;white-space:nowrap;overflow:visible;text-overflow:clip;font-size:clamp(.82rem,4vw,1.05rem);letter-spacing:0}
+body.table-view .advice-more{flex:none;font-size:1.25rem;line-height:1;color:#b45309}
+body.table-view .hero-hand-label{max-width:100%;white-space:nowrap;overflow:visible;text-overflow:clip;font-size:clamp(.78rem,3.6vw,.95rem);line-height:1.15}
+.advice-drawer-backdrop{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:60}
+.advice-drawer{position:fixed;z-index:61;inset-inline:8px;bottom:calc(8px + env(safe-area-inset-bottom));max-height:78dvh;overflow-y:auto;background:#fff;color:#111827;border-radius:18px;padding:14px;box-shadow:0 12px 40px rgba(0,0,0,.4);line-height:1.45}
+.advice-drawer h2{margin:.1rem 0 .4rem}
+.advice-drawer-headline{font-weight:900;font-size:1.08rem}
+.advice-drawer-x{position:sticky;top:0;float:left;min-height:38px;min-width:38px;padding:4px 10px}
+@media (orientation:landscape) and (max-height:560px){
+  body.table-view .table-advice{min-height:36px;padding:.15rem .35rem}
+  body.table-view .advice-one-line strong{font-size:clamp(.8rem,2.6vw,1rem)}
+  .advice-drawer{inset-inline:auto;inset-inline-end:8px;width:min(480px,92vw);max-height:94dvh}
+}

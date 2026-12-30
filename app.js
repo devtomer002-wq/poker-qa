@@ -244,6 +244,7 @@ const POSITION_LABELS = {
   button: 'כפתור', smallBlind: 'בליינד קטן', bigBlind: 'בליינד גדול'
 };
 let tableSettings = { position: 'button', opponents: 2, pot: 6, bet: 2, showAdvice: false };
+let adviceDrawerOpen = false;
 let table = null;
 /* פאנל העלאה: נפתח רק אחרי לחיצה על כפתור ההעלאה/הימור,
    והסכום שבו הוא סכום־יעד (להעלות ל־X), לא תוספת. null = סגור. */
@@ -424,6 +425,7 @@ function tableSoundSnapshot() {
   const over = table.showdown || table.endedByFold;
   const winners = table.endedByFold ? [0]
     : table.showdown ? showdownResult().winners : [];
+  const heroShare = (table.settlementShares || []).find((share) => share.seat === 0);
   return {
     handId: tableSession.handNumber,
     phase: over ? 'hand_over' : 'playing',
@@ -431,6 +433,7 @@ function tableSoundSnapshot() {
     turnSeat: !over && !table.folded ? 0 : null,
     mySeat: 0,
     winners,
+    winAmount: winners.includes(0) ? (heroShare ? heroShare.amount : tableSettings.pot) : 0,
     actors: Object.fromEntries(Object.keys(table.seatActions || {}).map((seat) => [seat, Number(seat) === 0 ? 'me' : 'bot'])),
     actions: JSON.parse(JSON.stringify(table.seatActions || {}))
   };
@@ -3590,6 +3593,61 @@ function revealNextStreet() {
   render();
 }
 
+
+/* v0.37.3 — שורת המלצה אחת: פעולה + סכום + סיבה של 3–5 מילים.
+   הפירוט המלא עובר למגירה בלחיצה, כדי שלא יחתוך קלפים/כפתורים. */
+function shortHandTag(title = '') {
+  return String(title)
+    .replace(/^יד פתיחה (.+) שלך$/, '$1')
+    .replace(/^אין זוג — רק (.+) גבוה שלך$/, '$1 גבוה בלבד')
+    .replace(/^אין זוג שלך — הלוח נותן לכולם זוג (.+)$/, 'זוג $1 בלוח')
+    .replace(/^שני זוגות: זוג (.+) שלך \+ זוג (.+) מהלוח$/, 'שני זוגות $1/$2')
+    .replace(/^אין שני זוגות שלך — הלוח נותן לכולם (.+) ו(.+)$/, 'שני זוגות בלוח')
+    .replace(/^שלישיית (.+) עם קלף אחד שלך$/, 'שלישיית $1 שלך')
+    .replace(/^אין שלישייה שלך — הלוח נותן לכולם שלישיית (.+)$/, 'שלישיית $1 בלוח')
+    .replace(/^אין (.+) שלך — היא על הלוח לכולם$/, '$1 בלוח')
+    .replace(/^אין יד אישית — (.+) על הלוח לכולם$/, '$1 בלוח')
+    .replace(/ עם (?:שני הקלפים שלך|קלף אחד שלך)$/, ' שלך')
+    .replace(/ בכיס שלך/g, ' שלך')
+    .replace(/ שלך · /g, ' · ')
+    .trim();
+}
+function shortAdviceLine(rec) {
+  if (!rec) return 'המלצה';
+  const amount = Math.round(Number(rec.sizing) || 0);
+  const allIn = String(rec.title || '').includes('אול־אין');
+  let line;
+  if (rec.action === 'fold') line = 'קיפול · המחיר גבוה מהסיכוי';
+  else if (rec.action === 'check') line = 'צ׳ק · אין יתרון ברור כרגע';
+  else if (rec.action === 'call') {
+    const reason = /בלוף/.test(rec.title) ? 'ייתכן בלוף מולך'
+      : /משיכה/.test(rec.title) ? 'מחיר טוב למשיכה' : 'סיכוי טוב למחיר';
+    line = `השוואה ${amount} · ${reason}`;
+  } else if (rec.raiseIntent?.kind === 'semi') line = `חצי־בלוף ל־${amount} · קיפול או שיפור`;
+  else if (rec.raiseIntent?.kind === 'bluff') line = `בלוף ל־${amount} · שיקפלו בלי סיכון מיותר`;
+  else if (rec.raiseIntent?.kind === 'thin') line = `ערך דק ל־${amount} · שישוו או יקפלו`;
+  else line = `${tableSettings.bet > 0 ? 'העלאת ערך' : 'הימור ערך'} ל־${amount} · שישוו מיד חלשה`;
+  if (allIn && !line.includes('אול־אין')) line += ' · אול־אין';
+  return line.slice(0, 45);
+}
+function adviceDrawerHtml(rec, spectating) {
+  if (!adviceDrawerOpen || !tableSettings.showAdvice || !rec) return '';
+  return `<div class="advice-drawer-backdrop" data-advice-drawer-close></div>
+    <section class="advice-drawer" role="dialog" aria-modal="true" aria-label="פירוט המלצה">
+      <button type="button" class="advice-drawer-x" data-advice-drawer-close aria-label="סגור פירוט">✕</button>
+      <h2>פירוט המלצה</h2>
+      <p class="advice-drawer-headline">${esc(shortAdviceLine(rec))}</p>
+      <p><strong>היד שלך:</strong> ${esc(rec.personalHand.text)} · ${esc(rec.relativeStrength)}</p>
+      ${rec.raiseIntent ? `<p>${esc(rec.raiseIntent.detailText)}</p>` : ''}
+      <p><span class="bluff-chip bluff-${esc(rec.bluff.kind)}">${esc(rec.bluff.label)}</span>${rec.opponentBluff.kind !== 'none' ? ` <span class="opponent-bluff-chip opponent-bluff-${esc(rec.opponentBluff.kind)}">${esc(rec.opponentBluff.shortLabel)}</span>` : ''}</p>
+      <p>סיכוי לנצח: בערך ${Math.round(rec.effectiveEquity * 100)}%${tableSettings.bet > 0 && rec.action !== 'raise' ? ` · צריך בערך ${Math.round((rec.adjustedRequired ?? rec.required) * 100)}% כדי להשוות` : ''}</p>
+      <p>${esc(rec.equityDetail.text)}</p>
+      <ol><li><strong>טווח:</strong> ${esc(rec.frame.range)}</li><li><strong>מחיר:</strong> ${esc(rec.frame.price)}</li><li><strong>מטרה:</strong> ${esc(rec.frame.goal)}</li><li><strong>תוכנית:</strong> ${esc(rec.frame.plan)}</li></ol>
+      <p>${rec.reasons.slice(0, -1).map(esc).join(' ')}</p>
+      ${spectating ? '<p>המלצה היפותטית כצופה, אילו נשארת ביד.</p>' : ''}
+    </section>`;
+}
+
 function renderTable() {
   if (!table) dealTableHand();
   const rec = tableRecommendation();
@@ -3637,10 +3695,7 @@ function renderTable() {
     </aside>`
     : !tableSettings.showAdvice ? ''
     : `<aside class="advice-rail table-advice recommendation${spectating ? ' spectator-advice' : ''}" aria-live="polite">
-      <h2>💡 ${esc(rec.title)}</h2>
-      <p class="advice-personal">${esc(rec.personalHand.title)} · ${esc(rec.relativeStrength)}</p>
-      ${rec.raiseIntent ? `<p class="raise-intent raise-intent-${esc(rec.raiseIntent.kind)}">${esc(rec.raiseIntent.shortText)}</p>` : ''}
-      <p class="advice-meta"><span class="bluff-chip bluff-${esc(rec.bluff.kind)}">${esc(rec.bluff.label)}</span>${rec.opponentBluff.kind !== 'none' ? ` <span class="opponent-bluff-chip opponent-bluff-${esc(rec.opponentBluff.kind)}" title="${esc(rec.opponentBluff.reason)}">${esc(rec.opponentBluff.shortLabel)}</span>` : ''} <span>סיכוי לנצח: בערך ${Math.round(rec.effectiveEquity * 100)}%${tableSettings.bet > 0 && rec.action !== 'raise' ? ` · צריך בערך ${Math.round((rec.adjustedRequired ?? rec.required) * 100)}% כדי להשוות` : ''}</span></p>
+      <button type="button" class="advice-one-line" data-advice-detail aria-label="פתח פירוט המלצה"><span aria-hidden="true">💡</span><strong>${esc(shortAdviceLine(rec))}</strong><span class="advice-more" aria-hidden="true">›</span></button>
     </aside>`;
 
   /* כל כפתורי המשחק על השולחן עצמו: סרגל עליון (משחק מחדש, המלצה, קריינות),
@@ -3667,7 +3722,7 @@ function renderTable() {
     pickerPresetsAll.findIndex((other) => other.amount === preset.amount) === i);
   const raisePickerHtml = pickerOpen ? `<div class="raise-picker" role="group" aria-label="בחירת סכום ${pickerVerb}">
               <p class="raise-picker-rec">${tableSettings.showAdvice
-                ? `💡 <strong>${esc(rec.title)}</strong>${rec.action !== 'raise' ? ' (לא העלאה)' : ''}${rec.raiseIntent ? ` · ${esc(rec.raiseIntent.detailText)}` : ''} · ${esc(rec.equityDetail.short)}`
+                ? `💡 <strong>${esc(shortAdviceLine(rec))}</strong>${rec.action !== 'raise' ? ' (לא העלאה)' : ''}`
                 : 'המלצה מוסתרת'}</p>
               <div class="raise-presets">${pickerPresets.map((preset) => `<button type="button" data-raise-preset="${preset.amount}" aria-pressed="${preset.amount === pickerAmount}">${preset.label} ${preset.amount}</button>`).join('')}</div>
               <div class="raise-slider-row">
@@ -3691,7 +3746,7 @@ function renderTable() {
   const callPickerAllIn = callPickerOpen && callPickerAmount >= tableSession.heroStack && tableSession.heroStack > 0;
   const callPickerHtml = callPickerOpen ? `<div class="call-picker" role="group" aria-label="אישור השוואה ${callPickerAmount}">
               <p class="call-picker-rec">${tableSettings.showAdvice
-                ? `💡 <strong>${esc(rec.title)}</strong>${rec.action !== 'call' ? ' (לא השוואה)' : ' ✓'}`
+                ? `💡 <strong>${esc(shortAdviceLine(rec))}</strong>${rec.action !== 'call' ? ' (לא השוואה)' : ' ✓'}`
                 : 'המלצה מוסתרת'}</p>
               <p class="call-preview">${esc(callPreviewText(rec))}</p>
               <div class="call-picker-actions">
@@ -3739,7 +3794,7 @@ function renderTable() {
           <div class="hero-seat${table.folded ? ' folded-hero' : ''}${!decisionOver ? ' turn-seat' : ''}${tableSession.dealerSeat === 0 ? ' dealer-seat' : ''}${winnerSeatClass(0)}">
             <span class="seat-label"><span class="seat-name">אתה · ${POSITION_LABELS[tableSettings.position]}${tableSession.dealerSeat === 0 ? ' · D' : ''}${winnerBadge(0)}</span>${seatStackHtml(0)}${seatActionHtml(0)}</span>
             <div class="card-row">${table.hero.map((card) => cardHtml(card)).join('')}</div>
-            <strong class="hero-hand-label" aria-label="מה יש לך עם השולחן: ${esc(table.analysis.ownHand.text)}">יש לך: ${esc(table.analysis.ownHand.title)}${table.folded ? ' (מחוץ ליד)' : ''}${table.analysis.ownHand.detail ? `<small>${esc(table.analysis.ownHand.detail)}</small>` : ''}</strong>
+            <strong class="hero-hand-label" aria-label="מה יש לך עם השולחן: ${esc(table.analysis.ownHand.text)}">יש לך: ${esc(shortHandTag(table.analysis.ownHand.title))}${table.folded ? ' · בחוץ' : ''}</strong>
           </div>
           </div>
           ${adviceRail}
@@ -3769,6 +3824,7 @@ function renderTable() {
       </div>
     </div>
 
+    ${result ? '' : adviceDrawerHtml(rec, spectating)}
     <details class="game-more">
       <summary>הסבר</summary>
       <div class="game-more-body">
@@ -3840,10 +3896,14 @@ function bindTable() {
        אותה קופה ואותו רחוב. רק ההמלצה נעלמת או חוזרת, והמשוב אחרי
        הבחירה חושף מה הייתה ההמלצה באותו מצב בדיוק. */
     tableSettings.showAdvice = !tableSettings.showAdvice;
+    if (!tableSettings.showAdvice) adviceDrawerOpen = false;
     render(); keepGameInView();
   }));
+  document.querySelectorAll('[data-advice-detail]').forEach((button) => button.addEventListener('click', () => { adviceDrawerOpen = true; render(); }));
+  document.querySelectorAll('[data-advice-drawer-close]').forEach((el) => el.addEventListener('click', () => { adviceDrawerOpen = false; render(); keepGameInView(); }));
   document.querySelectorAll('[data-table-action]').forEach((button) => {
     button.addEventListener('click', () => {
+      adviceDrawerOpen = false;
       /* העלאה/הימור: הלחיצה פותחת בחירת סכום עם ההמלצה
          בתוכה; רק אישור מבצע את הסכום שנבחר. בלי יכולת להעלות
          מעל ההימור זו השוואת אול־אין ומבוצעת ישירות. */
