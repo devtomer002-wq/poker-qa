@@ -1791,3 +1791,9 @@ body.table-view .hero-hand-label{
 @media (orientation:landscape) and (max-height:560px){
   body.table-view .hero-hand-label{font-size:clamp(.7rem,2.2vw,.88rem);padding:.16rem .3rem}
 }
+
+/* v0.38.4 — כפתור נעיצת המלצה בסרגל השולחן (יחיד). */
+body.table-view .table-toolbar{grid-template-columns:auto auto minmax(0,1fr) auto}
+.advice-pin-btn{flex:none;min-width:38px;min-height:38px;padding:2px 6px;font-size:1rem;line-height:1;background:rgba(255,255,255,.94);border:1px solid rgba(255,255,255,.65);border-radius:.55rem;cursor:pointer;opacity:.55;filter:grayscale(1)}
+.advice-pin-btn.is-pinned{opacity:1;filter:none;background:#f59e0b;border-color:#b45309;box-shadow:inset 0 0 0 2px #fffbeb}
+.advice-pin-btn:focus-visible{outline:3px solid #f59e0b;outline-offset:2px}

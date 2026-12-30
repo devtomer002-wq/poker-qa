@@ -209,7 +209,10 @@ function load() {
 function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* אחסון חסום: ממשיכים בלי שמירה */ } }
 function clearProgress() {
   state = emptyState();
-  try { localStorage.removeItem(KEY); } catch { /* אין מה למחוק */ }
+  advicePinned = false;
+  tableSettings.showAdvice = false;
+  adviceDrawerOpen = false;
+  try { localStorage.removeItem(KEY); localStorage.removeItem(ADVICE_PIN_KEY); } catch { /* אין מה למחוק */ }
   render();
   announce('ההתקדמות השמורה במכשיר נמחקה.');
 }
@@ -243,8 +246,24 @@ const POSITION_LABELS = {
   early: 'מיקום מוקדם', middle: 'מיקום אמצעי', cutoff: 'קאטאוף',
   button: 'כפתור', smallBlind: 'בליינד קטן', bigBlind: 'בליינד גדול'
 };
-let tableSettings = { position: 'button', opponents: 2, pot: 6, bet: 2, showAdvice: false };
+/* v0.38.4: נעיצת המלצה נשמרת מקומית. כשנעוץ, השורה הקצרה מוצגת
+   אוטומטית בכל תור/רחוב/יד עד ביטול נעיצה; פירוט רק בלחיצה על ההמלצה. */
+const ADVICE_PIN_KEY = 'poker-advice-pinned-v1';
+function loadAdvicePinned() {
+  try { return localStorage.getItem(ADVICE_PIN_KEY) === '1'; } catch { return false; }
+}
+function saveAdvicePinned() {
+  try { localStorage.setItem(ADVICE_PIN_KEY, advicePinned ? '1' : '0'); } catch { /* אחסון חסום: ממשיכים בלי שמירה */ }
+}
+let advicePinned = loadAdvicePinned();
+let tableSettings = { position: 'button', opponents: 2, pot: 6, bet: 2, showAdvice: advicePinned };
 let adviceDrawerOpen = false;
+function setAdvicePinned(pinned) {
+  advicePinned = !!pinned;
+  saveAdvicePinned();
+  tableSettings.showAdvice = advicePinned;
+  adviceDrawerOpen = false; // נעיצה/ביטול לא פותחים פירוט
+}
 let tableActionLockUntil = 0; // v0.38.0 מניעת לחיצה כפולה על פעולת שולחן
 function lockTableAction(ms = 350) {
   const now = Date.now();
@@ -902,8 +921,10 @@ function dealTableHand() {
   cancelNextHandCountdown();
   nextHandSuppressedHand = null;
   raisePicker = null;
-  /* המלצה לא עוברת ליד הבאה: כל חלוקה מתחילה כשהיא מוסתרת. */
-  tableSettings.showAdvice = false;
+  /* v0.38.4: בלי נעיצה המלצה לא עוברת ליד הבאה; כשנעוץ השורה
+     הקצרה חוזרת אוטומטית גם ביד הבאה, בלי פירוט. */
+  tableSettings.showAdvice = advicePinned;
+  adviceDrawerOpen = false;
   if (!tableSession) tableSession = newTableSession();
   if (table) {
     settleCurrentHand(table.showdown || table.folded || table.endedByFold ? 'showdown' : 'abandoned');
@@ -3619,6 +3640,7 @@ function renderTable() {
   const board = visibleBoard();
   const decisionOver = table.folded || table.showdown || table.endedByFold;
   const spectating = table.folded && !table.showdown && !table.endedByFold;
+  if (advicePinned && !decisionOver) tableSettings.showAdvice = true; // v0.38.4: נעוץ = שורה קצרה אוטומטית בכל סבב
   const result = table.endedByFold ? {
     winners: [0], winnerCategory: 'כולם קיפלו',
     winnerTitle: 'זכית בקופה — כולם קיפלו!',
@@ -3670,6 +3692,7 @@ function renderTable() {
       <button type="button" class="restart-game-btn" data-restart-game aria-label="משחק חדש: כל הערימות חוזרות ל־200, סבב דילר ויד ראשונה" title="כל הערימות חוזרות ל־200">↻ משחק חדש</button>
       <button type="button" class="sound-toggle" data-sound-toggle aria-pressed="true" aria-label="השתקת צלילי משחק" title="השתקת צלילי משחק">🔊</button>
       <button type="button" data-toggle-advice aria-pressed="${tableSettings.showAdvice && !spectating}" ${spectating ? 'disabled aria-disabled="true" title="צופה בשקט עד היד הבאה"' : ''}>${spectating ? 'צופה בשקט' : tableSettings.showAdvice ? 'הסתר המלצה' : '💡 המלצה'}</button>
+      <button type="button" class="advice-pin-btn${advicePinned ? ' is-pinned' : ''}" data-pin-advice aria-pressed="${advicePinned}" aria-label="${advicePinned ? 'בטל נעיצת המלצה' : 'נעץ המלצה: תוצג אוטומטית בכל יד'}" title="${advicePinned ? 'המלצה נעוצה — לחיצה מבטלת' : 'נעץ המלצה'}">📌</button>
     </div>`;
   const pickerOpen = Boolean(raisePicker && !decisionOver && bounds.canRaise);
   const pickerAmount = pickerOpen ? clampRaiseAmount(raisePicker.amount) : aggressiveDefault;
@@ -3773,7 +3796,7 @@ function renderTable() {
       <div class="game-more-body">
         <div class="game-options">
           <label>שחקנים <select id="table-opponents" aria-label="מספר שחקנים בשולחן, כולל אותך">${[1, 2, 3, 4, 5].map((n) => `<option value="${n}" ${tableSettings.opponents === n ? 'selected' : ''}>${n + 1}</option>`).join('')}</select></label>
-          <span class="muted">ההמלצה מופיעה רק אחרי לחיצה על כפתור "💡 המלצה" שעל השולחן.</span>
+          <span class="muted">ההמלצה מופיעה אחרי לחיצה על "💡 המלצה", או אוטומטית בכל יד כשהיא נעוצה ב־📌.</span>
           ${secondaryActions}
           <button type="button" class="narrate" data-narrate="${esc(adviceText)}">🔊 קריינות ההמלצה</button>
         </div>
@@ -3838,9 +3861,18 @@ function bindTable() {
     /* הסתרה/הצגה של ההמלצה לא מקדמת את היד: אותם קלפים, אותו דילר,
        אותה קופה ואותו רחוב. רק ההמלצה נעלמת או חוזרת, והמשוב אחרי
        הבחירה חושף מה הייתה ההמלצה באותו מצב בדיוק. */
-    tableSettings.showAdvice = !tableSettings.showAdvice;
-    // v0.37.5: פירוט רק מלחיצת המלצה. סגירת המגירה משאירה שורה קצרה.
-    adviceDrawerOpen = tableSettings.showAdvice;
+    if (advicePinned) {
+      // הסתרה מפורשת מבטלת גם את הנעיצה, אחרת היא תחזור מיד.
+      setAdvicePinned(false);
+    } else {
+      tableSettings.showAdvice = !tableSettings.showAdvice;
+      // v0.37.5: פירוט רק מלחיצת המלצה. סגירת המגירה משאירה שורה קצרה.
+      adviceDrawerOpen = tableSettings.showAdvice;
+    }
+    render(); keepGameInView();
+  }));
+  document.querySelectorAll('[data-pin-advice]').forEach((button) => button.addEventListener('click', () => {
+    setAdvicePinned(!advicePinned); // שורה קצרה בלבד, בלי פירוט
     render(); keepGameInView();
   }));
   document.querySelectorAll('[data-advice-detail]').forEach((button) => button.addEventListener('click', () => { adviceDrawerOpen = true; render(); }));

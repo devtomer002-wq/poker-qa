@@ -668,3 +668,9 @@ body.in-room .topbar .sound-toggle{display:none}
   .game-shell .own-hand-tag b,
   .game-shell.is-host .own-hand-tag b{font-size:clamp(11.5px,2.2vw,14px)}
 }
+
+/* v0.38.4 — כפתור נעיצת המלצה ברצועת המארח; חבר בלי כפתור. */
+.game-shell .advice-pin-btn{flex:0 0 auto;min-width:38px;min-height:38px;padding:2px 6px;font-size:16px;line-height:1;background:transparent;border:1px solid #f59e0b;border-radius:10px;cursor:pointer;opacity:.55;filter:grayscale(1)}
+.game-shell .advice-pin-btn.is-pinned{opacity:1;filter:none;background:#f59e0b;border-color:#b45309;box-shadow:inset 0 0 0 2px #fffbeb}
+.game-shell .advice-pin-btn:focus-visible{outline:3px solid #b45309;outline-offset:2px}
+.game-shell .advice-strip.is-open .advice-one-line strong{font-size:clamp(11px,calc((100vw - 150px)/(var(--chars,24)*0.52)),16.5px)}

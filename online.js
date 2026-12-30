@@ -34,6 +34,18 @@ let realtimeRoomId = null;
 let realtimeHeartbeat = null;
 let advice = null;                   // המלצה פתוחה (מארח בלבד)
 let adviceContextKey = null;
+/* v0.38.4: נעיצת המלצה (מארח בלבד, נשמרת מקומית). כשנעוץ, השורה
+   הקצרה נטענת ומוצגת אוטומטית בכל תור/רחוב/יד עד ביטול נעיצה;
+   פירוט נפתח רק בלחיצה על ההמלצה. חבר בלי כפתור ובלי בקשת המלצה. */
+const ADVICE_PIN_KEY = 'poker-advice-pinned-v1';
+function loadAdvicePinned() {
+  try { return localStorage.getItem(ADVICE_PIN_KEY) === '1'; } catch { return false; }
+}
+let advicePinned = loadAdvicePinned();
+let adviceRequestKey = null;
+let adviceRequestPromise = null;
+let adviceAutoFailedKey = null;
+let adviceGeneration = 0; // ביטול נעיצה/יציאה פוסלים תשובה שבדרך
 let raiseAmount = null;              // נשמר בין רינדורים כדי לא לאפס סליידר
 let raiseOpen = false;               // בורר העלאה פתוח בתוך אזור הכפתורים
 let drawerOpen = null;               // 'invites' | 'advice' | 'demo' — מגירה צפה, לא דוחפת כפתורים
@@ -409,7 +421,37 @@ function isMyTurn() {
 function adviceKeyFor(s) {
   if (!s) return null;
   const hole = (s.you && s.you.hole) ? s.you.hole.join(',') : '';
-  return [s.phase, s.street || '', (s.board || []).join(','), hole, s.turn ?? ''].join('|');
+  // v0.38.4: ההקשר כולל קופה/הימור/הימורי כיסאות, כדי שהעלאה חוזרת
+  // באותו רחוב לא תשאיר המלצה ישנה ולא תמנע טעינה אוטומטית חדשה.
+  const seats = (s.seats || []).map((x) => [x.seat, x.bet ?? '', x.stack ?? '', x.folded ? 1 : 0, x.allin ? 1 : 0].join(':')).join(',');
+  return [s.roomId || '', s.handNo ?? '', s.phase, s.street || '', (s.board || []).join(','), hole,
+    s.turn ?? '', s.pot ?? '', s.currentBet ?? '', s.toCall ?? '', seats].join('|');
+}
+function meFoldedIn(s) {
+  return !!s && s.phase === 'playing' && !!(s.seats || []).find((seat) => seat.seat === s.you?.seat)?.folded;
+}
+function canAutoAdvice() {
+  return advicePinned && isHostView() && isMyTurn() && !meFoldedIn(state);
+}
+function maybeAutoAdvice() {
+  if (!canAutoAdvice()) return;
+  const key = adviceKeyFor(state);
+  if (advice && adviceContextKey === key) return;
+  if (adviceRequestKey === key || adviceAutoFailedKey === key) return;
+  fetchAdvice({ openDetail: false, auto: true }).catch(() => { /* שקט: לא מציפים שגיאה בכל polling */ });
+}
+function setAdvicePinned(pinned) {
+  advicePinned = !!pinned;
+  try { localStorage.setItem(ADVICE_PIN_KEY, advicePinned ? '1' : '0'); } catch { /* אחסון חסום: ממשיכים בלי שמירה */ }
+  if (!advicePinned) {
+    adviceGeneration += 1;
+    advice = null;
+    adviceContextKey = null;
+    adviceAutoFailedKey = null;
+    if (drawerOpen === 'advice') drawerOpen = null;
+  }
+  render();
+  maybeAutoAdvice(); // נעיצה מציגה שורה קצרה בלבד, בלי פירוט
 }
 
 // ---------- עדכון מצב ----------
@@ -466,6 +508,7 @@ function applyState(newState) {
   }
   render();
   managePolling();
+  maybeAutoAdvice(); // v0.38.4: נעוץ — שורה קצרה אוטומטית בתור/רחוב/יד חדשים
 }
 
 function pollIntervalMs() {
@@ -756,15 +799,43 @@ async function doAct(type) {
   applyState(fresh);
 }
 
-async function doAdvice() {
+async function fetchAdvice({ openDetail = false, auto = false } = {}) {
   const cred = activeCred();
-  const result = await api.advice({ roomId: cred.roomId, seatToken: cred.seatToken });
-  advice = result;
-  adviceContextKey = adviceKeyFor(state);
-  if (result.raiseIntent) raiseAmount = result.raiseIntent.sizing;
-  // v0.37.5: פירוט רק מלחיצת המלצה; סגירת המגירה משאירה שורה קצרה.
-  drawerOpen = 'advice';
-  render();
+  if (!cred || !state || !isHostView()) return null; // חבר לעולם לא מבקש המלצה
+  const key = adviceKeyFor(state);
+  if (advice && adviceContextKey === key) {
+    if (openDetail) { drawerOpen = 'advice'; render(); }
+    return advice;
+  }
+  if (adviceRequestPromise && adviceRequestKey === key) {
+    const pending = await adviceRequestPromise;
+    if (openDetail && pending && advice && adviceContextKey === key) { drawerOpen = 'advice'; render(); }
+    return pending;
+  }
+  const generation = adviceGeneration;
+  adviceRequestKey = key;
+  adviceRequestPromise = api.advice({ roomId: cred.roomId, seatToken: cred.seatToken });
+  try {
+    const result = await adviceRequestPromise;
+    // תשובה ישנה לא דורסת: הקשר השתנה, נעיצה בוטלה, קיפלתי או עברתי תצוגה.
+    if (generation !== adviceGeneration || !isHostView() || meFoldedIn(state) || adviceKeyFor(state) !== key) return null;
+    advice = result;
+    adviceContextKey = key;
+    adviceAutoFailedKey = null;
+    if (result.raiseIntent) raiseAmount = result.raiseIntent.sizing;
+    // v0.37.5/v0.38.4: פירוט רק מלחיצה על ההמלצה; טעינה אוטומטית = שורה קצרה בלבד.
+    if (openDetail) drawerOpen = 'advice';
+    render();
+    return result;
+  } catch (err) {
+    if (auto) adviceAutoFailedKey = key; // לא מנסים שוב ושוב באותו הקשר
+    throw err;
+  } finally {
+    if (adviceRequestKey === key) { adviceRequestKey = null; adviceRequestPromise = null; }
+  }
+}
+async function doAdvice() {
+  return fetchAdvice({ openDetail: true });
 }
 
 async function doCopyInvite(seat) {
@@ -796,6 +867,8 @@ function doLeave() {
   activeRole = null;
   state = null;
   advice = null;
+  adviceContextKey = null;
+  adviceGeneration += 1;
   raiseAmount = null;
   joinParams = null;
   try { history.replaceState(null, '', window.location.pathname + window.location.search); } catch { /* ignore */ }
@@ -1129,7 +1202,12 @@ function shortAdviceLine(a) {
   return `העלאת ערך ל־${amount} · שישוו מיד חלשה`;
 }
 
+function advicePinButtonHtml() {
+  if (!isHostView()) return ''; // חבר בלי כפתור נעיצה
+  return `<button type="button" class="advice-pin-btn${advicePinned ? ' is-pinned' : ''}" data-action="advice-pin" aria-pressed="${advicePinned}" aria-label="${advicePinned ? 'בטל נעיצת המלצה' : 'נעץ המלצה: תוצג אוטומטית בכל יד'}" title="${advicePinned ? 'המלצה נעוצה — לחיצה מבטלת' : 'נעץ המלצה'}">📌</button>`;
+}
 function adviceStripHtml() {
+  const pinBtn = advicePinButtonHtml();
   if (state.phase === 'hand_over') {
     // v0.38.2: תיקו מציג את כל הזוכים ברצועה אחת, גופן מתכווץ לפי אורך.
     const winners = state.winners || [];
@@ -1138,23 +1216,23 @@ function adviceStripHtml() {
     const text = winners.length
       ? `🏆 ${winners.map((w) => `${nameOf(w.seat)} +${num(w.amount)}`).join(' · ')}${hand ? ' · ' + hand : ''}`
       : 'היד הסתיימה';
-    return `<div class="advice-strip is-result" role="status"><strong style="--chars:${text.length}">${esc(text)}</strong></div>`;
+    return `<div class="advice-strip is-result" role="status"><strong style="--chars:${text.length}">${esc(text)}</strong>${advicePinned ? pinBtn : ''}</div>`;
   }
   if (state.phase !== 'playing') {
-    return `<div class="advice-strip" role="status"><span>${esc(state.message || 'לובי — ממתינים להתחלה')}</span></div>`;
+    return `<div class="advice-strip" role="status"><span>${esc(state.message || 'לובי — ממתינים להתחלה')}</span>${advicePinned ? pinBtn : ''}</div>`;
   }
   const meFolded = !!(state.seats || []).find((seat) => seat.seat === state.you?.seat)?.folded;
   if (meFolded) {
-    return `<div class="advice-strip" role="status"><span>קיפלת · צופה בשקט עד היד הבאה</span></div>`;
+    return `<div class="advice-strip" role="status"><span>קיפלת · צופה בשקט עד היד הבאה</span>${advicePinned ? pinBtn : ''}</div>`;
   }
   if (!isHostView()) {
     return `<div class="advice-strip" role="status"><span>${isMyTurn() ? 'התור שלך — בחר פעולה למטה' : esc(state.message || 'ממתין לתור')}</span></div>`;
   }
   if (!isMyTurn()) {
-    return `<div class="advice-strip" role="status"><span>${esc(state.message || 'ממתין לתור שלך')}</span></div>`;
+    return `<div class="advice-strip" role="status"><span>${esc(state.message || 'ממתין לתור שלך')}</span>${advicePinned ? pinBtn : ''}</div>`;
   }
   if (!advice) {
-    return `<div class="advice-strip"><button type="button" class="advice-open-btn" data-action="advice" ${busy ? 'disabled' : ''}>💡 המלצה</button><span class="advice-hint">רק בלחיצה · נסגרת בתור הבא</span></div>`;
+    return `<div class="advice-strip"><button type="button" class="advice-open-btn" data-action="advice" ${busy ? 'disabled' : ''}>💡 המלצה</button>${pinBtn}<span class="advice-hint">${advicePinned ? 'נעוצה · נטענת…' : 'רק בלחיצה · 📌 לנעיצה'}</span></div>`;
   }
   // v0.36.2: רצועה מקופלת — שורה אחת בלבד, פעולה וסכום.
   // הסיבה, הסיכוי ומה לא לעשות עוברים למגירת הפירוט בלחיצה.
@@ -1164,7 +1242,8 @@ function adviceStripHtml() {
       <button type="button" class="advice-one-line" data-action="advice-detail" aria-label="פתח פירוט המלצה">
         <span aria-hidden="true">💡</span><strong style="--chars:${line.length}">${esc(line)}</strong><span class="advice-more" aria-hidden="true">›</span>
       </button>
-      <button type="button" class="advice-close-x" data-action="advice-close" aria-label="סגור המלצה">✕</button>
+      ${pinBtn}
+      <button type="button" class="advice-close-x" data-action="advice-close" aria-label="${advicePinned ? 'סגור ובטל נעיצת המלצה' : 'סגור המלצה'}">✕</button>
     </div>`;
 }
 
@@ -1275,7 +1354,7 @@ appEl.addEventListener('click', (event) => {
   const btn = event.target.closest('button[data-action]');
   if (!btn || btn.disabled) return;
   const action = btn.dataset.action;
-  if (busy && !['drawer-close', 'advice-close'].includes(action)) return;
+  if (busy && !['drawer-close', 'advice-close', 'advice-pin'].includes(action)) return;
   if (action === 'resume-seat' && joinParams) { const roomId = joinParams.roomId; joinParams = null; run(() => resumeStoredSeat(roomId)); }
   else if (action === 'simulate-friend') run(doSimulateFriend);
   else if (action === 'view-host') run(() => doToggleView('host'));
@@ -1292,7 +1371,8 @@ appEl.addEventListener('click', (event) => {
   else if (action === 'act-call') run(() => doAct('call'), { refreshOnError: true, label: 'שולח פעולה…' }); // v0.38.3: השוואה מיד, בלי אשר/ביטול
   else if (action === 'act-raise') run(() => doAct('raise'), { refreshOnError: true, label: 'שולח פעולה…' });
   else if (action === 'advice') run(doAdvice);
-  else if (action === 'advice-close') { advice = null; adviceContextKey = null; if (drawerOpen === 'advice') drawerOpen = null; render(); }
+  else if (action === 'advice-pin') { if (isHostView()) setAdvicePinned(!advicePinned); }
+  else if (action === 'advice-close') { if (advicePinned) setAdvicePinned(false); else { advice = null; adviceContextKey = null; if (drawerOpen === 'advice') drawerOpen = null; render(); } }
   else if (action === 'advice-detail') { drawerOpen = 'advice'; render(); }
   else if (action === 'drawer-invites') { drawerOpen = 'invites'; render(); }
   else if (action === 'drawer-demo') { drawerOpen = 'demo'; render(); }
