@@ -1,4 +1,4 @@
-/* v0.37.0 — צלילי פעולה קצרים ב־WebAudio, בלי קבצי שמע.
+/* v0.37.1 — צלילי פעולה קצרים ב־WebAudio, בלי קבצי שמע.
    כוונון Lovable: בעיקר הפעולה שלי, תורי וניצחון שלי. חבר חלש ומוגבל,
    בלי רצף בוטים, בלי צליל לפתיחת המלצה, שקט בלשונית מוסתרת/קריינות,
    מינימום 120ms בין צלילים ובלי replay בחזרה ללשונית. */
@@ -13,6 +13,50 @@
   const MIN_GAP_MS = 120;
   const RETURN_SYNC_WINDOW_MS = 1500;
   const VOLUMES = { me: 1, friend: 0.35, system: 0.4 };
+  /* מתכוני סאונד מפורשים לפי בקשת תומר; גם ניתנים לבדיקה בלי חומרת שמע. */
+  const SOUND_RECIPES = Object.freeze({
+    fold: Object.freeze([
+      { type: 'felt-slide', delay: 0, duration: 0.24, gain: 0.018, from: 1500, to: 650 }
+    ]),
+    check: Object.freeze([
+      { type: 'table-knock', delay: 0, duration: 0.075, gain: 0.07, frequency: 150 },
+      { type: 'table-knock', delay: 0.115, duration: 0.075, gain: 0.06, frequency: 138 }
+    ]),
+    call: Object.freeze([
+      { type: 'coin-clink', delay: 0, duration: 0.075, gain: 0.038, frequency: 4300 },
+      { type: 'coin-clink', delay: 0.045, duration: 0.07, gain: 0.034, frequency: 5400 },
+      { type: 'coin-clink', delay: 0.09, duration: 0.08, gain: 0.03, frequency: 4800 }
+    ]),
+    raise: Object.freeze([
+      { type: 'coin-clink', delay: 0, duration: 0.08, gain: 0.042, frequency: 4100 },
+      { type: 'coin-clink', delay: 0.04, duration: 0.075, gain: 0.04, frequency: 5200 },
+      { type: 'coin-clink', delay: 0.08, duration: 0.075, gain: 0.037, frequency: 4600 },
+      { type: 'coin-clink', delay: 0.12, duration: 0.085, gain: 0.034, frequency: 5900 },
+      { type: 'coin-clink', delay: 0.165, duration: 0.09, gain: 0.03, frequency: 5000 }
+    ]),
+    allin: Object.freeze([
+      { type: 'coin-clink', delay: 0, duration: 0.09, gain: 0.045, frequency: 3900 },
+      { type: 'coin-clink', delay: 0.045, duration: 0.085, gain: 0.043, frequency: 5100 },
+      { type: 'coin-clink', delay: 0.09, duration: 0.085, gain: 0.04, frequency: 4500 },
+      { type: 'coin-clink', delay: 0.135, duration: 0.09, gain: 0.037, frequency: 5800 },
+      { type: 'coin-clink', delay: 0.185, duration: 0.1, gain: 0.033, frequency: 4900 },
+      { type: 'coin-clink', delay: 0.24, duration: 0.11, gain: 0.028, frequency: 5500 }
+    ]),
+    turn: Object.freeze([
+      { type: 'high-bell', delay: 0, duration: 0.42, gain: 0.055, frequency: 1568 }
+    ]),
+    win: Object.freeze([
+      { type: 'tone', delay: 0, duration: 0.16, gain: 0.045, frequency: 523 },
+      { type: 'tone', delay: 0.09, duration: 0.16, gain: 0.045, frequency: 659 },
+      { type: 'tone', delay: 0.18, duration: 0.16, gain: 0.045, frequency: 784 }
+    ]),
+    card: Object.freeze([
+      { type: 'felt-slide', delay: 0, duration: 0.09, gain: 0.022, from: 1800, to: 1100 }
+    ])
+  });
+  function recipeForKind(kind) {
+    return (SOUND_RECIPES[kind] || []).map((step) => ({ ...step }));
+  }
   let enabled = true;
   let context = null;
   let unlocked = false;
@@ -202,7 +246,7 @@
     osc.start(at);
     osc.stop(at + duration + 0.02);
   }
-  function noise(at, duration, gainValue, filterFreq) {
+  function noise(at, duration, gainValue, options = {}) {
     const ctx = context;
     const length = Math.max(1, Math.floor(ctx.sampleRate * duration));
     const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
@@ -211,15 +255,46 @@
     const source = ctx.createBufferSource();
     source.buffer = buffer;
     const filter = ctx.createBiquadFilter();
-    filter.type = 'bandpass';
-    filter.frequency.value = filterFreq;
-    filter.Q.value = 0.8;
+    filter.type = options.type || 'bandpass';
+    const from = options.from || options.frequency || 1800;
+    filter.frequency.setValueAtTime(from, at);
+    if (options.to) filter.frequency.exponentialRampToValueAtTime(options.to, at + duration);
+    filter.Q.value = options.q ?? 0.8;
     const gain = ctx.createGain();
-    gain.gain.setValueAtTime(Math.max(0.0002, gainValue), at);
+    const peak = Math.max(0.0002, gainValue);
+    const attack = Math.min(duration / 2, options.attack ?? 0.002);
+    gain.gain.setValueAtTime(0.0001, at);
+    gain.gain.exponentialRampToValueAtTime(peak, at + attack);
     gain.gain.exponentialRampToValueAtTime(0.0001, at + duration);
     source.connect(filter).connect(gain).connect(ctx.destination);
     registerSource(source);
     source.start(at);
+  }
+  function playRecipeStep(step, at, volume) {
+    const start = at + step.delay;
+    const gain = step.gain * volume;
+    if (step.type === 'coin-clink') {
+      /* רעש מטבעות: נקישת מתכת קצרה + הרמוניות גבוהות, בלי צליל משחקי. */
+      noise(start, step.duration, gain, { frequency: step.frequency, q: 14, attack: 0.001 });
+      tone(step.frequency, start, step.duration, 'sine', gain * 0.55);
+      tone(step.frequency * 1.51, start, step.duration * 0.72, 'sine', gain * 0.28);
+    } else if (step.type === 'table-knock') {
+      /* דפיקה על שולחן: גוף נמוך ומכה עמומה קצרה. */
+      noise(start, step.duration, gain * 0.8, { type: 'lowpass', frequency: 420, q: 0.7, attack: 0.001 });
+      tone(step.frequency, start, step.duration, 'triangle', gain, step.frequency * 0.72);
+    } else if (step.type === 'felt-slide') {
+      /* החלקת קלפים רכה על בד: רעש מסונן שיורד בתדר, בלי טון. */
+      noise(start, step.duration, gain, {
+        from: step.from, to: step.to, q: 0.65, attack: Math.min(0.04, step.duration / 3)
+      });
+    } else if (step.type === 'high-bell') {
+      /* פעמון גבוה וברור לתורי, גם במכשיר של החבר שתורו. */
+      tone(step.frequency, start, step.duration, 'sine', gain);
+      tone(step.frequency * 2.76, start, step.duration * 0.55, 'sine', gain * 0.32);
+      tone(step.frequency * 5.4, start, step.duration * 0.28, 'sine', gain * 0.12);
+    } else if (step.type === 'tone') {
+      tone(step.frequency, start, step.duration, 'triangle', gain);
+    }
   }
   function playOne(kind, delaySeconds = 0, volume = 1, nowMs = Date.now()) {
     if (!unlocked || !SOUND_KINDS.includes(kind) || isSilentNow(nowMs)) return false;
@@ -234,14 +309,7 @@
     const v = Math.max(0, Math.min(1, Number(volume) || 0));
     if (!v) return false;
     try {
-      if (kind === 'fold') { noise(at, 0.09, 0.025 * v, 900); tone(220, at, 0.1, 'sine', 0.025 * v, 150); }
-      else if (kind === 'check') { tone(180, at, 0.06, 'triangle', 0.05 * v); tone(180, at + 0.085, 0.06, 'triangle', 0.04 * v); }
-      else if (kind === 'call') { noise(at, 0.07, 0.04 * v, 2600); noise(at + 0.055, 0.07, 0.035 * v, 3200); }
-      else if (kind === 'raise') { noise(at, 0.08, 0.045 * v, 2400); noise(at + 0.06, 0.08, 0.04 * v, 3000); tone(520, at + 0.03, 0.11, 'triangle', 0.035 * v, 740); }
-      else if (kind === 'allin') { [0, 0.07, 0.14].forEach((d, i) => noise(at + d, 0.09, 0.05 * v, 2200 + i * 500)); tone(392, at, 0.22, 'triangle', 0.045 * v, 784); }
-      else if (kind === 'win') { [523, 659, 784].forEach((f, i) => tone(f, at + i * 0.09, 0.16, 'triangle', 0.045 * v)); }
-      else if (kind === 'turn') { tone(880, at, 0.09, 'sine', 0.04 * v); tone(1175, at + 0.1, 0.11, 'sine', 0.035 * v); }
-      else if (kind === 'card') { noise(at, 0.08, 0.03 * v, 1800); }
+      recipeForKind(kind).forEach((step) => playRecipeStep(step, at, v));
     } catch { return false; }
     return true;
   }
@@ -303,7 +371,7 @@
     activeSources.clear();
   }
   return {
-    SOUND_KINDS, STORAGE_KEY, MIN_GAP_MS, VOLUMES,
+    SOUND_KINDS, SOUND_RECIPES, recipeForKind, STORAGE_KEY, MIN_GAP_MS, VOLUMES,
     eventsForTransition, eventDetailsForTransition, normalizeAction, planPlayback,
     playTransition, playOne, setEnabled, isEnabled: () => enabled,
     setNarrationActive, noteVisibility, isSilentNow, stopScheduledSounds,
