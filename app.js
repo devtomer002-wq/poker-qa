@@ -221,10 +221,14 @@ function announce(msg) { document.getElementById('live').textContent = msg; }
 function narrate(text) {
   if (!('speechSynthesis' in window)) { announce('הדפדפן לא תומך בקריינות'); return; }
   speechSynthesis.cancel();
+  if (window.PokerSounds) window.PokerSounds.setNarrationActive(true);
   const u = new SpeechSynthesisUtterance(text);
   u.lang = 'he-IL'; u.rate = 0.95;
   const voice = speechSynthesis.getVoices().find((v) => v.lang && v.lang.startsWith('he'));
   if (voice) u.voice = voice;
+  const done = () => { if (window.PokerSounds) window.PokerSounds.setNarrationActive(false); };
+  u.onend = done;
+  u.onerror = done;
   speechSynthesis.speak(u);
 }
 function narrateBtn(text, label) {
@@ -413,6 +417,28 @@ function seatActionFor(seat) {
     ? { kind: 'fold', label: 'קיפול' } : { kind: 'turn', label: 'תורך' };
   return table && activeOpponentSeats().includes(seat)
     ? { kind: 'waiting', label: 'טרם פעל' } : { kind: 'fold', label: 'קיפול' };
+}
+let lastSoundSnapshot = null;
+function tableSoundSnapshot() {
+  if (!table || !tableSession) return null;
+  const over = table.showdown || table.endedByFold;
+  const winners = table.endedByFold ? [0]
+    : table.showdown ? showdownResult().winners : [];
+  return {
+    handId: tableSession.handNumber,
+    phase: over ? 'hand_over' : 'playing',
+    boardCount: visibleBoard().length,
+    turnSeat: !over && !table.folded ? 0 : null,
+    mySeat: 0,
+    winners,
+    actors: Object.fromEntries(Object.keys(table.seatActions || {}).map((seat) => [seat, Number(seat) === 0 ? 'me' : 'bot'])),
+    actions: JSON.parse(JSON.stringify(table.seatActions || {}))
+  };
+}
+function playTableSounds() {
+  const next = view === 'table' ? tableSoundSnapshot() : null;
+  if (next && window.PokerSounds) window.PokerSounds.playTransition(lastSoundSnapshot, next);
+  lastSoundSnapshot = next;
 }
 function seatActionHtml(seat) {
   const action = seatActionFor(seat);
@@ -3622,6 +3648,7 @@ function renderTable() {
      שום כפתור משחק לא קבור בתוך "אפשרויות והסבר". */
   const tableToolbar = `<div class="table-toolbar" aria-label="כפתורי משחק על השולחן">
       <button type="button" class="restart-game-btn" data-restart-game aria-label="משחק חדש: כל הערימות חוזרות ל־200, סבב דילר ויד ראשונה" title="כל הערימות חוזרות ל־200">↻ משחק חדש</button>
+      <button type="button" class="sound-toggle" data-sound-toggle aria-pressed="true" aria-label="השתקת צלילי משחק" title="השתקת צלילי משחק">🔊</button>
       <button type="button" data-toggle-advice aria-pressed="${tableSettings.showAdvice}">${tableSettings.showAdvice ? 'הסתר המלצה' : '💡 המלצה'}</button>
     </div>`;
   const pickerOpen = Boolean(raisePicker && !decisionOver && bounds.canRaise);
@@ -4033,6 +4060,8 @@ function render() {
     : renderSummary();
   document.querySelectorAll('.topbar .tab').forEach((t) => t.classList.toggle('is-active', t.dataset.view === view));
   bind();
+  if (window.PokerSounds) window.PokerSounds.updateToggleButtons();
+  playTableSounds();
 }
 
 function stopScene() { if (sceneTimer) { clearInterval(sceneTimer); sceneTimer = null; } }
@@ -4047,7 +4076,7 @@ function bind() {
 
   document.querySelectorAll('[data-scene]').forEach((b) => b.addEventListener('click', () => {
     const s = STAGES.find((x) => x.id === currentStage);
-    if (b.dataset.scene === 'pause') { stopScene(); if ('speechSynthesis' in window) speechSynthesis.cancel(); return; }
+    if (b.dataset.scene === 'pause') { stopScene(); if ('speechSynthesis' in window) speechSynthesis.cancel(); if (window.PokerSounds) window.PokerSounds.setNarrationActive(false); return; }
     if (b.dataset.scene === 'next') { sceneIndex = Math.min(sceneIndex + 1, s.scenes.length - 1); render(); return; }
     sceneIndex = 0; render();
     narrate(s.scenes[0].caption);

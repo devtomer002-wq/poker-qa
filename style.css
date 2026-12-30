@@ -1751,3 +1751,9 @@ body.table-view .topbar .tabs a.tab{
 
 /* v0.36.0 — תגית מה יש לי עם השולחן ביחיד. */
 .hero-hand-label small{display:block;font-size:.82em;font-weight:600;color:#78350f;line-height:1.25}
+/* v0.36.1: שורת יד אישית בתוך רצועת ההמלצה הקיימת, בלי מסך נוסף */
+.advice-personal{margin:.12rem 0;font-size:.84rem;line-height:1.25;font-weight:700;color:#451a03;overflow-wrap:anywhere}
+
+/* v0.37.0 צלילי פעולה: אייקון השתקה קטן בסרגל הקיים */
+.sound-toggle{flex:none;width:2rem;height:2rem;min-width:2rem;padding:0;display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--line,#cbd5e1);background:var(--soft,#f1f5f9);color:inherit;border-radius:999px;font:inherit;font-size:1rem;line-height:1;cursor:pointer;white-space:nowrap}
+.sound-toggle:focus-visible{outline:3px solid #f59e0b;outline-offset:2px}

@@ -140,6 +140,7 @@ function handleExpired(err) {
   creds.host = null;
   creds.friends = {};
   activeRole = null;
+  lastOnlineSoundSnapshot = null;
   state = null;
   advice = null;
   adviceContextKey = null;
@@ -395,10 +396,34 @@ function adviceKeyFor(s) {
 }
 
 // ---------- עדכון מצב ----------
+let lastOnlineSoundSnapshot = null;
+function onlineSoundSnapshot(s) {
+  if (!s || !s.you) return null;
+  const actions = {};
+  const actors = {};
+  (s.seats || []).forEach((seat) => {
+    const actor = seat.seat === s.you.seat ? 'me' : seat.role === 'champion' ? 'bot' : 'friend';
+    actors[seat.seat] = actor;
+    actions[seat.seat] = { label: seat.lastAction || '', allin: !!seat.allin && /אול/.test(seat.lastAction || ''), actor };
+  });
+  return {
+    handId: s.handNo ?? null,
+    phase: s.phase,
+    boardCount: Array.isArray(s.board) ? s.board.length : 0,
+    turnSeat: s.phase === 'playing' ? (s.turn ?? null) : null,
+    mySeat: s.you.seat,
+    winners: (s.winners || []).map((w) => w.seat),
+    actors,
+    actions
+  };
+}
 function applyState(newState) {
   if (!newState || typeof newState !== 'object') {
     throw new Error('התקבל מצב לא תקין מהשירות.');
   }
+  const soundSnapshot = onlineSoundSnapshot(newState);
+  if (window.PokerSounds) window.PokerSounds.playTransition(lastOnlineSoundSnapshot, soundSnapshot);
+  lastOnlineSoundSnapshot = soundSnapshot;
   state = newState;
   stateReceivedAt = Date.now();
   scheduleOnlineNextHand();
@@ -619,6 +644,7 @@ async function doToggleView(role) {
   if (!cred || role === activeRole) return;
   cancelOnlineNextHand();
   activeRole = role;
+  lastOnlineSoundSnapshot = null;
   advice = null;
   adviceContextKey = null;
   storeSeat(cred.roomId, cred.seatToken, role === 'host' ? cred.invites : []);
@@ -744,6 +770,7 @@ function render() {
   } else {
     appEl.innerHTML = roomHtml();
   }
+  if (window.PokerSounds) window.PokerSounds.updateToggleButtons();
 }
 
 function startScreenHtml() {
@@ -1154,6 +1181,7 @@ function roomHtml() {
       <span class="status-btns">
         ${DEMO && creds.host ? `<button type="button" class="btn-ghost" data-action="drawer-demo">תצוגה</button>` : ''}
         ${isHostView() ? `<button type="button" class="btn-ghost" data-action="drawer-invites">הזמנות${waitingInvite ? ' ●' : ''}</button>` : ''}
+        <button type="button" class="btn-ghost sound-toggle" data-sound-toggle aria-pressed="true" aria-label="השתקת צלילי משחק" title="השתקת צלילי משחק">🔊</button>
         <button type="button" class="btn-ghost" data-action="leave" ${busy ? 'disabled' : ''}>צא</button>
       </span>
     </div>
