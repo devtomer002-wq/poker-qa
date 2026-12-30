@@ -735,6 +735,7 @@ function doLeave() {
 // ---------- רינדור ----------
 function render() {
   document.body.classList.toggle('in-room', !!(state && activeCred()));
+  document.body.classList.toggle('host-view', !!(state && activeCred() && isHostView()));
   demoBannerEl.hidden = !DEMO;
   modeChipEl.hidden = false;
   modeChipEl.textContent = DEMO ? 'הדגמה מקומית' : 'משחק מרחוק';
@@ -1066,16 +1067,14 @@ function adviceStripHtml() {
       ? 'לא מול מי שמשווה כמעט תמיד'
       : 'לא להגדיל ולהבריח ידיים חלשות',
   }[advice.action] || '';
+  // v0.36.2: רצועה מקופלת — שורה אחת בלבד, פעולה וסכום.
+  // הסיבה, הסיכוי ומה לא לעשות עוברים למגירת הפירוט בלחיצה.
   return `
     <div class="advice-strip is-open" role="status">
-      <div class="advice-line1"><strong>${esc(advice.headline || 'המלצה')}</strong>
-        <span class="advice-chance">${equity ? `סיכוי ${ltr(equity)}` : ''}${required && Number(advice.requiredPct) > 0 ? ` · צריך ${ltr(required)}` : ''}</span>
-      </div>
-      <div class="advice-line2">${esc(reason)}${dont ? ` <span class="advice-dont">✕ ${esc(dont)}</span>` : ''}</div>
-      <div class="advice-strip-btns">
-        <button type="button" class="btn-small" data-action="advice-detail">פירוט</button>
-        <button type="button" class="btn-small" data-action="advice-close">סגור</button>
-      </div>
+      <button type="button" class="advice-one-line" data-action="advice-detail" aria-label="פתח פירוט המלצה">
+        <span aria-hidden="true">💡</span><strong>${esc(String(advice.headline || 'המלצה').split('—')[0].trim())}</strong><span class="advice-more">פירוט</span>
+      </button>
+      <button type="button" class="advice-close-x" data-action="advice-close" aria-label="סגור המלצה">✕</button>
     </div>`;
 }
 
@@ -1089,6 +1088,7 @@ function adviceDrawerHtml() {
     ${advice.raiseIntent ? `<p class="raise-intent raise-intent-${esc(advice.raiseIntent.kind)}">${esc(advice.raiseIntent.shortText)}</p>` : ''}
     ${advice.personalHand ? `<p class="advice-personal"><strong>היד האישית שלך:</strong> ${esc(advice.personalHand.text)} · ${esc(advice.relativeStrength || '')}</p>` : ''}
     ${advice.detail ? `<p>${esc(advice.detail)}</p>` : ''}
+    ${equity || required ? `<p class="advice-chance-line">${equity ? `סיכוי לנצח ${ltr(equity)}` : ''}${required && Number(advice.requiredPct) > 0 ? ` · סיכוי נדרש ${ltr(required)}` : ''}</p>` : ''}
     <div class="advice-nums">
       ${equity ? `<span class="num">סיכוי לנצח: ${ltr(equity)}</span>` : ''}
       ${required ? `<span class="num">סיכוי נדרש: ${ltr(required)}</span>` : ''}
