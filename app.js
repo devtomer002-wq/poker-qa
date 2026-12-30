@@ -245,6 +245,14 @@ const POSITION_LABELS = {
 };
 let tableSettings = { position: 'button', opponents: 2, pot: 6, bet: 2, showAdvice: false };
 let adviceDrawerOpen = false;
+let tableActionLockUntil = 0; // v0.38.0 מניעת לחיצה כפולה על פעולת שולחן
+function lockTableAction(ms = 350) {
+  const now = Date.now();
+  if (now < tableActionLockUntil) return false;
+  tableActionLockUntil = now + ms;
+  document.querySelectorAll('.action-dock button').forEach((b) => { b.disabled = true; });
+  return true;
+}
 let table = null;
 /* פאנל העלאה: נפתח רק אחרי לחיצה על כפתור ההעלאה/הימור,
    והסכום שבו הוא סכום־יעד (להעלות ל־X), לא תוספת. null = סגור. */
@@ -432,6 +440,7 @@ function tableSoundSnapshot() {
     boardCount: visibleBoard().length,
     turnSeat: !over && !table.folded ? 0 : null,
     mySeat: 0,
+    spectating: !!table.folded && !over,
     winners,
     winAmount: winners.includes(0) ? (heroShare ? heroShare.amount : tableSettings.pot) : 0,
     actors: Object.fromEntries(Object.keys(table.seatActions || {}).map((seat) => [seat, Number(seat) === 0 ? 'me' : 'bot'])),
@@ -3279,6 +3288,7 @@ function advanceTable(chosenAction, chosenRaiseAmount = null) {
     /* המלצה ישנה לא נשארת פתוחה אחרי קיפול; אפשר לפתוח שוב
        במפורש כדי לראות המלצה היפותטית כצופה. */
     tableSettings.showAdvice = false;
+    adviceDrawerOpen = false;
     setSeatAction(0, 'fold', 'קיפול');
     table.folded = true;
     table.foldedStreet = table.street;
@@ -3662,8 +3672,9 @@ function renderTable() {
       <h2>${esc(result.winnerTitle)}</h2>
       <p class="advice-meta">${esc(result.winnerCategory)} · קופה ${tableSettings.pot}${distributionText ? ` · ${esc(distributionText)}` : ''}</p>
     </aside>`
+    : spectating ? `<aside class="advice-rail table-advice spectator-quiet" aria-live="polite" role="status"><strong>קיפלת · צופה בשקט עד היד הבאה</strong></aside>`
     : !tableSettings.showAdvice ? ''
-    : `<aside class="advice-rail table-advice recommendation${spectating ? ' spectator-advice' : ''}" aria-live="polite">
+    : `<aside class="advice-rail table-advice recommendation" aria-live="polite">
       <button type="button" class="advice-one-line" data-advice-detail aria-label="פתח פירוט המלצה"><span aria-hidden="true">💡</span><strong>${esc(shortAdviceLine(rec))}</strong><span class="advice-more" aria-hidden="true">›</span></button>
     </aside>`;
 
@@ -3673,7 +3684,7 @@ function renderTable() {
   const tableToolbar = `<div class="table-toolbar" aria-label="כפתורי משחק על השולחן">
       <button type="button" class="restart-game-btn" data-restart-game aria-label="משחק חדש: כל הערימות חוזרות ל־200, סבב דילר ויד ראשונה" title="כל הערימות חוזרות ל־200">↻ משחק חדש</button>
       <button type="button" class="sound-toggle" data-sound-toggle aria-pressed="true" aria-label="השתקת צלילי משחק" title="השתקת צלילי משחק">🔊</button>
-      <button type="button" data-toggle-advice aria-pressed="${tableSettings.showAdvice}">${tableSettings.showAdvice ? 'הסתר המלצה' : '💡 המלצה'}</button>
+      <button type="button" data-toggle-advice aria-pressed="${tableSettings.showAdvice && !spectating}" ${spectating ? 'disabled aria-disabled="true" title="צופה בשקט עד היד הבאה"' : ''}>${spectating ? 'צופה בשקט' : tableSettings.showAdvice ? 'הסתר המלצה' : '💡 המלצה'}</button>
     </div>`;
   const pickerOpen = Boolean(raisePicker && !decisionOver && bounds.canRaise);
   const pickerAmount = pickerOpen ? clampRaiseAmount(raisePicker.amount) : aggressiveDefault;
@@ -3793,7 +3804,7 @@ function renderTable() {
       </div>
     </div>
 
-    ${result ? '' : adviceDrawerHtml(rec, spectating)}
+    ${result || spectating ? '' : adviceDrawerHtml(rec, spectating)}
     <details class="game-more">
       <summary>הסבר</summary>
       <div class="game-more-body">
@@ -3831,10 +3842,10 @@ function bindTable() {
     render(); keepGameInView();
   });
   document.querySelectorAll('[data-deal-hand]').forEach((button) => {
-    button.addEventListener('click', () => { cancelNextHandCountdown(); dealTableHand(); render(); keepGameInView(); });
+    button.addEventListener('click', () => { if (!lockTableAction()) return; cancelNextHandCountdown(); dealTableHand(); render(); keepGameInView(); });
   });
   document.querySelectorAll('[data-next-hand-now]').forEach((button) => {
-    button.addEventListener('click', () => { cancelNextHandCountdown(); dealTableHand(); render(); keepGameInView(); });
+    button.addEventListener('click', () => { if (!lockTableAction()) return; cancelNextHandCountdown(); dealTableHand(); render(); keepGameInView(); });
   });
   document.querySelectorAll('[data-next-hand-pause]').forEach((button) => {
     button.addEventListener('click', () => {
@@ -3850,16 +3861,17 @@ function bindTable() {
     });
   });
   document.querySelectorAll('[data-restart-game]').forEach((button) => {
-    button.addEventListener('click', () => { cancelNextHandCountdown(); resetTableGame(); render(); keepGameInView(); });
+    button.addEventListener('click', () => { if (!lockTableAction()) return; cancelNextHandCountdown(); resetTableGame(); render(); keepGameInView(); });
   });
   document.querySelectorAll('[data-reveal-next]').forEach((button) => {
-    button.addEventListener('click', () => { cancelNextHandCountdown(); if (tableSession) nextHandSuppressedHand = tableSession.handNumber; revealNextStreet(); keepGameInView(); });
+    button.addEventListener('click', () => { if (!lockTableAction()) return; cancelNextHandCountdown(); if (tableSession) nextHandSuppressedHand = tableSession.handNumber; revealNextStreet(); keepGameInView(); });
   });
   const spectatorNext = document.getElementById('spectator-next-btn');
-  if (spectatorNext) spectatorNext.addEventListener('click', () => { cancelNextHandCountdown(); if (tableSession) nextHandSuppressedHand = tableSession.handNumber; continueAsSpectator(false); keepGameInView(); });
+  if (spectatorNext) spectatorNext.addEventListener('click', () => { if (!lockTableAction()) return; cancelNextHandCountdown(); if (tableSession) nextHandSuppressedHand = tableSession.handNumber; continueAsSpectator(false); keepGameInView(); });
   const spectatorEnd = document.getElementById('spectator-end-btn');
-  if (spectatorEnd) spectatorEnd.addEventListener('click', () => { cancelNextHandCountdown(); if (tableSession) nextHandSuppressedHand = tableSession.handNumber; continueAsSpectator(true); keepGameInView(); });
+  if (spectatorEnd) spectatorEnd.addEventListener('click', () => { if (!lockTableAction()) return; cancelNextHandCountdown(); if (tableSession) nextHandSuppressedHand = tableSession.handNumber; continueAsSpectator(true); keepGameInView(); });
   document.querySelectorAll('[data-toggle-advice]').forEach((toggle) => toggle.addEventListener('click', () => {
+    if (table && table.folded && !table.showdown && !table.endedByFold) return; // צופה שקט: אין המלצה עד יד הבאה
     /* הסתרה/הצגה של ההמלצה לא מקדמת את היד: אותם קלפים, אותו דילר,
        אותה קופה ואותו רחוב. רק ההמלצה נעלמת או חוזרת, והמשוב אחרי
        הבחירה חושף מה הייתה ההמלצה באותו מצב בדיוק. */
@@ -3894,6 +3906,7 @@ function bindTable() {
         if (confirm) confirm.focus({ preventScroll: true });
         return;
       }
+      if (!lockTableAction()) return;
       if (window.PokerSounds) window.PokerSounds.playMyAction(button.dataset.tableAction);
       advanceTable(button.dataset.tableAction); keepGameInView();
     });
@@ -3935,6 +3948,7 @@ function bindTable() {
   });
   const raiseConfirm = document.querySelector('[data-raise-confirm]');
   if (raiseConfirm) raiseConfirm.addEventListener('click', () => {
+    if (!lockTableAction()) return;
     adviceDrawerOpen = false;
     const amount = raisePicker ? clampRaiseAmount(raisePicker.amount) : null;
     if (window.PokerSounds) window.PokerSounds.playMyAction(amount >= tableSession.heroStack ? 'allin' : 'raise');
@@ -3946,6 +3960,7 @@ function bindTable() {
   });
   const callConfirm = document.querySelector('[data-call-confirm]');
   if (callConfirm) callConfirm.addEventListener('click', () => {
+    if (!lockTableAction()) return;
     adviceDrawerOpen = false;
     /* האישור משווה בדיוק את הסכום שבפאנל: advanceTable מחשב שוב
        min(הימור, ערימה), אותו חשבון שנתן את סכום הכפתור והפאנל. */

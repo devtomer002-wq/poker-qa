@@ -23,6 +23,8 @@ const creds = { host: null, friends: {} }; // host: {roomId, seatToken, invites:
 let activeRole = null;               // 'host' | 'friend-<seat>' — איזו תצוגה פעילה
 let state = null;                    // ה-state האחרון מהשירות
 let busy = false;
+let pendingLabel = ''; // v0.38.0: פעולה נשלחה, כפתורים נעולים עד אישור/מצב חדש
+let soundBaselinePending = false; // חזרה מניתוק/רקע: מצב ראשון בלי replay
 let pollTimer = null;
 let pollInFlight = false;
 let pollQueued = false;
@@ -225,7 +227,7 @@ function actionLabel(raw) {
   return ACTION_LABELS[String(raw).toLowerCase()] || String(raw);
 }
 
-// ---------- sessionStorage ----------
+// ---------- אחסון כיסא: localStorage לחזרה אחרי סגירה/רענון, sessionStorage גיבוי ----------
 function seatStorageKey(roomId) { return `poker-online:seat:${roomId}`; }
 function normalizeInvites(invites, legacyToken) {
   if (Array.isArray(invites)) {
@@ -235,14 +237,23 @@ function normalizeInvites(invites, legacyToken) {
   }
   return legacyToken ? [{ seat: 1, inviteToken: legacyToken, inviteExpiresAt: null }] : [];
 }
+function seatStores() {
+  const stores = [];
+  try { if (typeof localStorage !== 'undefined') stores.push(localStorage); } catch { /* ignore */ }
+  try { if (typeof sessionStorage !== 'undefined') stores.push(sessionStorage); } catch { /* ignore */ }
+  return stores;
+}
 function storeSeat(roomId, seatToken, invites) {
-  try {
-    const list = normalizeInvites(invites, typeof invites === 'string' ? invites : null);
-    sessionStorage.setItem(seatStorageKey(roomId), JSON.stringify({
-      seatToken, invites: list, inviteToken: list[0]?.inviteToken || null,
-    }));
-    sessionStorage.setItem('poker-online:last-room', roomId);
-  } catch { /* אחסון חסום — ממשיכים בלי שמירה */ }
+  const list = normalizeInvites(invites, typeof invites === 'string' ? invites : null);
+  const payload = JSON.stringify({
+    seatToken, invites: list, inviteToken: list[0]?.inviteToken || null, savedAt: Date.now(),
+  });
+  seatStores().forEach((store) => {
+    try {
+      store.setItem(seatStorageKey(roomId), payload);
+      store.setItem('poker-online:last-room', roomId);
+    } catch { /* אחסון חסום — ממשיכים בלי שמירה */ }
+  });
 }
 function friendRole(seat) { return `friend-${seat}`; }
 function seatFromRole(role) {
@@ -259,18 +270,30 @@ function setHostInvite(seat, inviteToken, inviteExpiresAt) {
   creds.host.invites.sort((a, b) => a.seat - b.seat);
 }
 function readStoredSeat(roomId) {
-  try {
-    const raw = sessionStorage.getItem(seatStorageKey(roomId));
-    return raw ? JSON.parse(raw) : null;
-  } catch { return null; }
+  for (const store of seatStores()) {
+    try {
+      const raw = store.getItem(seatStorageKey(roomId));
+      if (!raw) continue;
+      const parsed = JSON.parse(raw);
+      // טוקן ישן מאוד לא מחזיר לשולחן שפג מזמן; שולחן חי מתעדכן בכל שמירה.
+      if (parsed && parsed.seatToken && !(parsed.savedAt && Date.now() - parsed.savedAt > 12 * 60 * 60 * 1000)) return parsed;
+    } catch { /* ממשיכים למאגר הבא */ }
+  }
+  return null;
+}
+function readLastRoom() {
+  for (const store of seatStores()) {
+    try { const roomId = store.getItem('poker-online:last-room'); if (roomId) return roomId; } catch { /* ignore */ }
+  }
+  return null;
 }
 function clearStoredSeat(roomId) {
-  try {
-    sessionStorage.removeItem(seatStorageKey(roomId));
-    if (sessionStorage.getItem('poker-online:last-room') === roomId) {
-      sessionStorage.removeItem('poker-online:last-room');
-    }
-  } catch { /* ignore */ }
+  seatStores().forEach((store) => {
+    try {
+      store.removeItem(seatStorageKey(roomId));
+      if (store.getItem('poker-online:last-room') === roomId) store.removeItem('poker-online:last-room');
+    } catch { /* ignore */ }
+  });
 }
 
 // ---------- קישור הזמנה ----------
@@ -412,6 +435,7 @@ function onlineSoundSnapshot(s) {
     boardCount: Array.isArray(s.board) ? s.board.length : 0,
     turnSeat: s.phase === 'playing' ? (s.turn ?? null) : null,
     mySeat: s.you.seat,
+    spectating: s.phase === 'playing' && !!(s.seats || []).find((seat) => seat.seat === s.you.seat)?.folded,
     winners: (s.winners || []).map((w) => w.seat),
     winAmount: (s.winners || [])
       .filter((w) => w.seat === s.you.seat)
@@ -425,13 +449,19 @@ function applyState(newState) {
     throw new Error('התקבל מצב לא תקין מהשירות.');
   }
   const soundSnapshot = onlineSoundSnapshot(newState);
-  if (window.PokerSounds) window.PokerSounds.playTransition(lastOnlineSoundSnapshot, soundSnapshot);
+  if (soundBaselinePending) {
+    // חזרה מניתוק/רקע/רענון: המצב הראשון הוא baseline, בלי replay ישן.
+    soundBaselinePending = false;
+  } else if (window.PokerSounds) {
+    window.PokerSounds.playTransition(lastOnlineSoundSnapshot, soundSnapshot);
+  }
   lastOnlineSoundSnapshot = soundSnapshot;
   state = newState;
   stateReceivedAt = Date.now();
   scheduleOnlineNextHand();
   // המלצה נסגרת ביד/תור חדש, ולא מוצגת לחבר בשום מקרה.
-  if (advice && (!isHostView() || adviceKeyFor(state) !== adviceContextKey)) {
+  const meFolded = state.phase === 'playing' && !!(state.seats || []).find((seat) => seat.seat === state.you?.seat)?.folded;
+  if (advice && (meFolded || !isHostView() || adviceKeyFor(state) !== adviceContextKey)) {
     advice = null;
     adviceContextKey = null;
     if (drawerOpen === 'advice') drawerOpen = null;
@@ -559,9 +589,10 @@ async function refreshState() {
 }
 
 // מריץ פעולה עם נעילת כפתורים וטיפול בשגיאות בעברית מהשירות.
-async function run(fn, { refreshOnError = false } = {}) {
-  if (busy) return;
+async function run(fn, { refreshOnError = false, label = 'שולח…' } = {}) {
+  if (busy) return; // לחיצה כפולה בזמן המתנה לשרת לא שולחת פעולה שנייה
   busy = true;
+  pendingLabel = label;
   render();
   try {
     clearError();
@@ -577,6 +608,7 @@ async function run(fn, { refreshOnError = false } = {}) {
     }
   } finally {
     busy = false;
+    pendingLabel = '';
     render();
     if (pollQueued) { pollQueued = false; pollOnce(); }
   }
@@ -987,9 +1019,18 @@ function ltr(value) { return `<bdi class="ltr-num">${esc(value)}</bdi>`; }
 function dockHtml() {
   if (state.phase !== 'playing') return lobbyDockHtml();
   if (!isMyTurn()) {
+    // המתנה בלי קפיצת מסך: אותם שלושה כפתורים באותו מקום, נעולים, עם סטטוס באמצע.
+    const me = (state.seats || []).find((s) => s.seat === state.you?.seat);
     const turnSeat = (state.seats || []).find((s) => s.seat === state.turn);
     const who = turnSeat ? turnSeat.name : 'שחקן אחר';
-    return `<div class="dock-waiting" role="status">התור של ${esc(who)}…</div>`;
+    const status = busy ? (pendingLabel || 'שולח…')
+      : me?.folded ? 'קיפלת · צופה בשקט'
+      : `התור של ${who}…`;
+    return `<div class="dock-row dock-waiting-row" role="status" aria-label="${esc(status)}">
+      <button type="button" class="btn-fold dock-btn" disabled aria-disabled="true">קיפול</button>
+      <button type="button" class="btn-call dock-btn dock-status-btn" disabled aria-disabled="true">${esc(status)}</button>
+      <button type="button" class="btn-raise dock-btn" disabled aria-disabled="true">העלאה</button>
+    </div>`;
   }
   const you = state.you;
   const toCall = Number(state.toCall) || 0;
@@ -1107,6 +1148,10 @@ function adviceStripHtml() {
   if (state.phase !== 'playing') {
     return `<div class="advice-strip" role="status"><span>${esc(state.message || 'לובי — ממתינים להתחלה')}</span></div>`;
   }
+  const meFolded = !!(state.seats || []).find((seat) => seat.seat === state.you?.seat)?.folded;
+  if (meFolded) {
+    return `<div class="advice-strip" role="status"><span>קיפלת · צופה בשקט עד היד הבאה</span></div>`;
+  }
   if (!isHostView()) {
     return `<div class="advice-strip" role="status"><span>${isMyTurn() ? 'התור שלך — בחר פעולה למטה' : esc(state.message || 'ממתין לתור')}</span></div>`;
   }
@@ -1216,7 +1261,7 @@ function roomHtml() {
     </section>
     ${heroHtml()}
     ${raiseOpen ? '' : adviceStripHtml()}
-    <div class="action-dock">${dockHtml()}</div>
+    <div class="action-dock" aria-busy="${busy ? 'true' : 'false'}">${dockHtml()}</div>
     ${drawerHtml()}
   </div>`;
 }
@@ -1235,6 +1280,7 @@ appEl.addEventListener('click', (event) => {
   const btn = event.target.closest('button[data-action]');
   if (!btn || btn.disabled) return;
   const action = btn.dataset.action;
+  if (busy && !['drawer-close', 'advice-close'].includes(action)) return;
   if (action === 'simulate-friend') run(doSimulateFriend);
   else if (action === 'view-host') run(() => doToggleView('host'));
   else if (action === 'view-friend') run(() => doToggleView(friendRole(Number(btn.dataset.seat) || 1)));
@@ -1245,10 +1291,10 @@ appEl.addEventListener('click', (event) => {
   else if (action === 'start') run(() => doStart(false), { refreshOnError: true });
   else if (action === 'start-with-bots') run(() => doStart(true), { refreshOnError: true });
   else if (action === 'reset-seat') run(() => doResetSeat(Number(btn.dataset.seat)), { refreshOnError: true });
-  else if (action === 'act-fold') run(() => doAct('fold'), { refreshOnError: true });
-  else if (action === 'act-check') run(() => doAct('check'), { refreshOnError: true });
-  else if (action === 'act-call') run(() => doAct('call'), { refreshOnError: true });
-  else if (action === 'act-raise') run(() => doAct('raise'), { refreshOnError: true });
+  else if (action === 'act-fold') run(() => doAct('fold'), { refreshOnError: true, label: 'שולח פעולה…' });
+  else if (action === 'act-check') run(() => doAct('check'), { refreshOnError: true, label: 'שולח פעולה…' });
+  else if (action === 'act-call') run(() => doAct('call'), { refreshOnError: true, label: 'שולח פעולה…' });
+  else if (action === 'act-raise') run(() => doAct('raise'), { refreshOnError: true, label: 'שולח פעולה…' });
   else if (action === 'advice') run(doAdvice);
   else if (action === 'advice-close') { advice = null; adviceContextKey = null; if (drawerOpen === 'advice') drawerOpen = null; render(); }
   else if (action === 'advice-detail') { drawerOpen = 'advice'; render(); }
@@ -1316,24 +1362,28 @@ window.addEventListener('hashchange', () => {
 });
 
 // חזרה ללשונית/לרשת = רענון מיידי, בלי לחכות ל-poll הבא (לשונית לא פעילה נחנקת בדפדפן).
-document.addEventListener('visibilitychange', () => { if (!document.hidden) pollOnce(); });
+function resumeQuietly() {
+  // חזרה ללשונית/רשת: סנכרון שקט של המצב העדכני, בלי replay סאונד ישן.
+  soundBaselinePending = true;
+  pollOnce();
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) resumeQuietly(); });
 window.addEventListener('focus', () => pollOnce());
-window.addEventListener('pageshow', () => pollOnce());
-window.addEventListener('online', () => pollOnce());
+window.addEventListener('pageshow', () => resumeQuietly());
+window.addEventListener('online', () => resumeQuietly());
 
 // ---------- אתחול ----------
 async function init() {
   render();
   if (DEMO) return; // בהדגמה החדר חי רק בדף; רענון מתחיל מחדש.
   // משחק מרחוק: ניסיון חזרה לחדר קיים מה-sessionStorage (לפי חדר).
-  let roomId = joinParams ? joinParams.roomId : null;
-  if (!roomId) {
-    try { roomId = sessionStorage.getItem('poker-online:last-room'); } catch { roomId = null; }
-  }
+  let roomId = joinParams ? joinParams.roomId : readLastRoom();
   if (!roomId) return;
   const stored = readStoredSeat(roomId);
   if (!stored || !stored.seatToken) return;
   busy = true;
+  pendingLabel = 'חוזר לכיסא שלך…';
+  soundBaselinePending = true;
   render();
   try {
     const fresh = await api.getState({ roomId, seatToken: stored.seatToken });
@@ -1350,13 +1400,18 @@ async function init() {
     if (isExpiryError(err)) {
       activeRole = (stored.invites?.length || stored.inviteToken) ? 'host' : friendRole(1);
       handleExpired(err);
-    } else {
-      // טוקן ישן/לא תקף: נשארים במסך הפתיחה (הצטרפות מהקישור אם יש).
+    } else if (err && [401, 403, 404].includes(err.status)) {
+      // טוקן לא תקף/כיסא אופס: רק אז מוחקים, ונשארים במסך הפתיחה.
       clearStoredSeat(roomId);
-      if (joinParams) showError(new Error('לא הצלחנו לחזור לחדר הקודם. אפשר להצטרף שוב מהקישור.'));
+      if (joinParams) showError(new Error('הכיסא הקודם כבר לא תקף. אפשר להצטרף שוב מהקישור.'));
+    } else {
+      // ניתוק חולף: לא מוחקים טוקן ולא מאבדים כיסא; מנסים שוב לבד.
+      showError(new Error('החיבור נקטע. הכיסא שלך שמור — מנסים לחזור אליו…'));
+      setTimeout(() => { if (!state && !busy) init(); }, 3000);
     }
   } finally {
     busy = false;
+    pendingLabel = '';
     render();
     if (pollQueued) { pollQueued = false; pollOnce(); }
   }

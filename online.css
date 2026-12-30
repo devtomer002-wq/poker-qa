@@ -629,3 +629,8 @@ body.in-room .app{min-height:0;overflow:hidden}
   .game-shell .advice-one-line strong{font-size:clamp(12.5px,2.4vw,15px)}
   .game-shell .own-hand-tag b{font-size:13px}
 }
+
+/* v0.38.0 — המתנה בלי קפיצת מסך + נעילת לחיצה כפולה */
+.action-dock[aria-busy="true"] .dock-btn{opacity:.55;cursor:wait}
+.dock-waiting-row .dock-btn:disabled{opacity:.72;cursor:default}
+.dock-waiting-row .dock-status-btn{font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
