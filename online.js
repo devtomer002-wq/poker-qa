@@ -1141,7 +1141,7 @@ function roomHtml() {
     ? seats.find((x) => x.waiting && hostInvite(x.seat))
     : null;
   return `
-  <div class="game-shell">
+  <div class="game-shell ${raiseOpen ? 'is-raise-open' : ''}">
     <div class="status-strip">
       <span class="status-main">${state.phase === 'lobby'
         ? `חברים ${ltr(num(state.joinedFriendCount ?? 0))}/${ltr(num(state.friendSeats ?? 0))} · בוטים ${ltr(num(state.botSeats ?? 0))}`
@@ -1160,7 +1160,7 @@ function roomHtml() {
       ${winnersHtml()}
     </section>
     ${heroHtml()}
-    ${adviceStripHtml()}
+    ${raiseOpen ? '' : adviceStripHtml()}
     <div class="action-dock">${dockHtml()}</div>
     ${drawerHtml()}
   </div>`;
