@@ -3206,49 +3206,22 @@ function clampRaiseAmount(amount) {
    שיש לך וליריבים — כמה מסכנים, כמה נשאר, כמה יריב צריך להוסיף,
    וסיכוי קיפול נדרש מול משוער לאותו גודל בדיוק. */
 function raisePreviewText(amount, rec = null) {
+  // v0.37.5: לחיצת העלאה מציגה רק מספרי פעולה קצרים.
+  // פירוט המלצה נפתח רק בלחיצה על המלצה, לא כאן.
   const bounds = raiseBounds();
   const total = clampRaiseAmount(amount);
   const risk = Math.max(0, total - bounds.heroCommitted);
   const behind = Math.max(0, bounds.heroStack - risk);
-  const pot = Math.max(1, tableSettings.pot || 0);
-  const opponents = activeOpponentStackInfo(total);
-  const opponentCall = opponents.length ? Math.max(...opponents.map((o) => o.callAdditional)) : 0;
-  const assessment = bluffAssessment(total);
-  const allIn = total >= bounds.maxTotal && bounds.heroStack > 0;
-  const fit = tableSettings.showAdvice ? raiseAmountFitText(total, rec) : '';
-  const intent = tableSettings.showAdvice && rec && rec.raiseIntent ? ` · ${rec.raiseIntent.label}` : '';
-  return `${allIn ? 'אול־אין · ' : ''}מסכן עוד ${risk} (${Math.round(risk / pot * 100)}% מהקופה ${tableSettings.pot} · ${bounds.heroStack ? Math.round(risk / bounds.heroStack * 100) : 0}% מהערימה שלך) · נשאר לך ${behind} · ערימות יריבים ${opponents.map((o) => o.stackBehind).join('/') || bounds.heroStack} · יריב צריך להוסיף עד ${opponentCall} · צריך קיפול כ־${Math.round(assessment.neededFoldEquity * 100)}% · משוער כ־${Math.round(assessment.estimatedFoldEquity * 100)}%${intent}${fit ? ` · ${fit}` : ''}`;
+  return `${total >= bounds.maxTotal && bounds.heroStack > 0 ? 'אול־אין · ' : ''}מסכן עוד ${risk} · נשאר לך ${behind} · קופה ${tableSettings.pot}`;
 }
 /* תצוגת מחיר ההשוואה בפאנל האישור: כל פעולה מתחשבת בקופה ובכסף
    שיש לך וליריבים — כמה משווים, אחוז מהקופה ומהערימה שלך, כמה
    נשאר לך, קופה ו־SPR אחרי ההשוואה, ומה המחיר דורש. סיכוי לנצח
    וקריאת בלוף מוצגים רק כשההמלצה גלויה, כדי לא לדלוף אותה. */
 function callPreviewText(rec) {
+  // v0.37.5: לחיצת השוואה מציגה רק מספרי פעולה קצרים, בלי פירוט המלצה.
   const money = (rec && rec.money) || moneyContext();
-  const amount = money.callAmount;
-  const pot = Math.max(1, money.pot);
-  const allIn = money.allInCall;
-  const parts = [
-    `${allIn ? 'אול־אין · ' : ''}משלם ${amount} (${Math.round(amount / pot * 100)}% מהקופה ${money.pot} · ${money.heroStack ? Math.round(amount / money.heroStack * 100) : 0}% מהערימה שלך ${money.heroStack})`,
-    `נשאר לך ${money.heroBehindAfterCall}`,
-    `קופה אחרי ההשוואה ${money.potAfterCall}`,
-    `SPR אחרי כ־${money.sprAfterCall.toFixed(1)}`
-  ];
-  if (rec) {
-    parts.push(`מחיר דורש כ־${Math.round(rec.required * 100)}% סיכוי` +
-      (Math.abs((rec.adjustedRequired ?? rec.required) - rec.required) >= 0.005
-        ? `, משוער לערימות כ־${Math.round(rec.adjustedRequired * 100)}%` : ''));
-    if (tableSettings.showAdvice) {
-      parts.push(rec.equityDetail ? rec.equityDetail.short : `סיכוי לנצח כ־${Math.round(rec.effectiveEquity * 100)}%`);
-      if (rec.opponentBluff && rec.opponentBluff.kind !== 'none') {
-        parts.push(rec.opponentBluff.shortLabel);
-      }
-    }
-  }
-  if (allIn && money.bet > amount) {
-    parts.push(`עודף ${money.bet - amount} שלא כוסה חוזר למהמר`);
-  }
-  return parts.join(' · ');
+  return `${money.allInCall ? 'אול־אין · ' : ''}משלם ${money.callAmount} · נשאר לך ${money.heroBehindAfterCall} · קופה אחרי ${money.potAfterCall}`;
 }
 function runoutAllIn() {
   /* אול־אין סוגר את ההחלטות: פותחים את כל הקלפים עד הצגה,
@@ -3292,14 +3265,15 @@ function advanceTable(chosenAction, chosenRaiseAmount = null) {
     explanation: rec.reasons.join(' ')
   });
   table.feedbackKind = matched ? 'good' : sameFamily ? '' : 'bad';
-  table.feedback = matched
-    ? `בחרת כמו ההמלצה ב${streetName}: ${rec.title}. ${rec.frame.short}.`
-    : sameFamily
-      ? `בחרת אותה פעולה כמו ההמלצה ב${streetName}, אבל בסכום אחר: בחרת ${chosenAmount}, ההמלצה הייתה ${recommendedAmount} (${rec.title}). ${rec.frame.short}.`
-      : `בחרת אחרת מההמלצה ב${streetName}. ההמלצה הייתה: ${rec.title}. ${rec.frame.short}. ${rec.bluff.reason}`;
-  if (rec.equityDetail) table.feedback += ` ${rec.equityDetail.short}.`;
-  /* המלצה מוסתרת נחשפת רק אחרי הלחיצה/אישור, במשוב — לא לפני הבחירה. */
-  if (adviceWasHidden) table.feedback = `ההמלצה נחשפה אחרי הלחיצה. ${table.feedback}`;
+  // v0.37.5: פעולה לא מפרטת שוב. אם ההמלצה הייתה גלויה נשארת רק
+  // השורה הקצרה שלה; אם הייתה מוסתרת, לחיצת פעולה לא חושפת אותה.
+  table.feedback = adviceWasHidden
+    ? `בחרת ב${streetName}.`
+    : matched
+      ? `בחרת כמו ההמלצה · ${shortAdviceLine(rec)}`
+      : sameFamily
+        ? `אותה פעולה, סכום אחר · ${shortAdviceLine(rec)}`
+        : `שונה מההמלצה · ${shortAdviceLine(rec)}`;
 
   if (chosenAction === 'fold') {
     /* המלצה ישנה לא נשארת פתוחה אחרי קיפול; אפשר לפתוח שוב
@@ -3544,9 +3518,7 @@ function spectatorStep() {
   table.analysis = analyzeTable();
   const rec = tableRecommendation();
   table.feedbackKind = '';
-  table.feedback = tableSettings.showAdvice
-    ? `כצופה נפתח ${STREET_NAMES[table.street]}: ${visibleBoard().map(cardLabel).join(' ')}. ${table.actionContext.label}. ההמלצה ההיפותטית אילו נשארת: ${rec.title}. ${rec.bluff.label}. ${rec.opponentBluff.shortLabel}. ${rec.reasons[rec.reasons.length - 1]}`
-    : `כצופה נפתח ${STREET_NAMES[table.street]}: ${visibleBoard().map(cardLabel).join(' ')}. ${table.actionContext.label}. ההמלצה ההיפותטית מוסתרת; לחץ "הצג המלצה" כדי לראות אותה ואת ההסבר.`;
+  table.feedback = `כצופה נפתח ${STREET_NAMES[table.street]}: ${visibleBoard().map(cardLabel).join(' ')}.`;
 }
 function continueAsSpectator(toEnd = false) {
   if (!table || !table.folded || table.showdown) return;
@@ -3586,9 +3558,7 @@ function revealNextStreet() {
   setPostflopAction();
   table.analysis = analyzeTable();
   table.feedbackKind = '';
-  table.feedback = tableSettings.showAdvice
-    ? `נפתח ${STREET_NAMES[table.street]} בלי החלטה. ${table.actionContext.label}. קרא את ההמלצה החדשה לפי הלוח והמצב.`
-    : `נפתח ${STREET_NAMES[table.street]} בלי החלטה. ${table.actionContext.label}. ההמלצה עדיין מוסתרת; בחר פעולה לפני החשיפה.`;
+  table.feedback = `נפתח ${STREET_NAMES[table.street]} בלי החלטה.`;
   announce(table.feedback);
   render();
 }
@@ -3671,11 +3641,10 @@ function renderTable() {
      עוברת את ההימור) הכפתור הוא השוואת אול־אין ישירה. */
   const aggressiveLabel = !bounds.canRaise ? 'אול־אין'
     : (table.street === 0 || tableSettings.bet > 0) ? 'העלאה' : 'הימור';
+  // v0.37.5: גם קריינות לא מפרטת; פירוט רק במגירה מלחיצת המלצה.
   const adviceText = !tableSettings.showAdvice
-    ? `ההמלצה מוסתרת. המצב הוא: ${table.scenario.label}. ${table.actionContext.label}. בחר פעולה בעצמך.`
-    : spectating
-      ? `המלצה היפותטית כצופה ב${STREET_NAMES[table.street]}, אילו נשארת ביד: ${rec.title}. ${rec.bluff.label}. ${rec.opponentBluff.shortLabel}. ${rec.equityDetail.text} ${rec.reasons.join(' ')}`
-      : `המלצה ל${STREET_NAMES[table.street]}: ${rec.title}. ${rec.bluff.label}. ${rec.opponentBluff.shortLabel}. ${rec.equityDetail.text} ${rec.reasons.join(' ')}`;
+    ? 'ההמלצה מוסתרת.'
+    : `המלצה: ${shortAdviceLine(rec)}`;
   const recommendedClass = (action) => tableSettings.showAdvice && !decisionOver && actionFamily(rec.action) === actionFamily(action)
     ? ' is-recommended'
     : '';
@@ -3834,7 +3803,7 @@ function renderTable() {
           ${secondaryActions}
           <button type="button" class="narrate" data-narrate="${esc(adviceText)}">🔊 קריינות ההמלצה</button>
         </div>
-        ${tableSettings.showAdvice && !result ? `<div class="decision-frame-full"><h2>טווח · מחיר · מטרה · תוכנית</h2><ol><li><strong>טווח:</strong> ${esc(rec.frame.range)}</li><li><strong>מחיר:</strong> ${esc(rec.frame.price)}</li><li><strong>מטרה:</strong> ${esc(rec.frame.goal)}</li><li><strong>תוכנית:</strong> ${esc(rec.frame.plan)}</li></ol><div class="equity-detail-full"><h2>סיכוי — למה בפירוט</h2><p class="equity-equation">${esc(rec.equityDetail.equation)}</p><ol>${rec.equityDetail.lines.map((line) => `<li>${esc(line)}</li>`).join('')}</ol></div><p><strong>למה?</strong> ${rec.reasons.slice(0, -1).map(esc).join(' ')}</p></div>` : ''}
+        <p class="muted">פירוט המלצה נפתח רק בלחיצה על שורת ההמלצה שעל השולחן.</p>
         <p><strong>המצב ביד הזו:</strong> ${esc(table.scenario.label)} · ${esc(table.actionContext.label)}</p>
         <p><strong>איך זה עובד:</strong> בכל יד הדילר זז כיסא אחד, המיקום שלך משתנה והערימות ממשיכות. האלופים מחליטים לפי הקלפים שלהם, המיקום, הלוח, הקופה והערימות — בלי לראות את שלך. ההמלצה בנויה כטווח, מחיר, מטרה ותוכנית. אחרי קיפול אפשר לצפות עד הסוף. זו המלצת לימוד, לא הבטחת ניצחון.</p>
         ${narrateBtn('משחק רציף. בכל יד הדילר זז, המיקום משתנה והערימות ממשיכות. מחליטים לפי טווח, מחיר, מטרה ותוכנית.', 'שולחן תרגול')}
@@ -3843,8 +3812,7 @@ function renderTable() {
         ${table.history.length ? `<h2>יומן היד</h2><ol class="hand-history">${table.history.map((h) => {
           const actionLabel = { fold: 'קיפול', check: 'צ׳ק', call: 'השוואה', raise: 'הימור או העלאה', spectator: 'צפייה אחרי קיפול', skip: 'פתיחה בלי החלטה' }[h.chosenAction] || h.chosenAction;
           const verdict = h.matched === null || h.matched === undefined ? '' : h.matched ? ' ✓' : ' — שונה מההמלצה';
-          const recommendationLabel = h.chosenAction === 'spectator' ? 'ההמלצה ההיפותטית אילו נשארת' : 'ההמלצה הייתה';
-          return `<li><strong>${esc(h.streetName)}</strong> (${esc(h.boardText)})${h.situation ? ` · ${esc(h.situation)}` : ''}: ${esc(actionLabel)}${h.chosenAmount ? ` ל־${h.chosenAmount}` : ''}, ${recommendationLabel}: ${esc(h.recommended)}${h.bluff ? ` · ${esc(h.bluff)}` : ''}${h.opponentBluff ? ` · ${esc(h.opponentBluff)}` : ''}${h.frame ? `<br><span class="muted">${esc(h.frame)}</span>` : ''}${verdict}${h.explanation ? `<br><span class="muted">הסבר: ${esc(h.explanation)}</span>` : ''}</li>`;
+          return `<li><strong>${esc(h.streetName)}</strong> (${esc(h.boardText)}): ${esc(actionLabel)}${h.chosenAmount ? ` ל־${h.chosenAmount}` : ''}${verdict}</li>`;
         }).join('')}</ol>` : ''}
       </div>
     </details>
@@ -3896,7 +3864,8 @@ function bindTable() {
        אותה קופה ואותו רחוב. רק ההמלצה נעלמת או חוזרת, והמשוב אחרי
        הבחירה חושף מה הייתה ההמלצה באותו מצב בדיוק. */
     tableSettings.showAdvice = !tableSettings.showAdvice;
-    if (!tableSettings.showAdvice) adviceDrawerOpen = false;
+    // v0.37.5: פירוט רק מלחיצת המלצה. סגירת המגירה משאירה שורה קצרה.
+    adviceDrawerOpen = tableSettings.showAdvice;
     render(); keepGameInView();
   }));
   document.querySelectorAll('[data-advice-detail]').forEach((button) => button.addEventListener('click', () => { adviceDrawerOpen = true; render(); }));
@@ -3966,6 +3935,7 @@ function bindTable() {
   });
   const raiseConfirm = document.querySelector('[data-raise-confirm]');
   if (raiseConfirm) raiseConfirm.addEventListener('click', () => {
+    adviceDrawerOpen = false;
     const amount = raisePicker ? clampRaiseAmount(raisePicker.amount) : null;
     if (window.PokerSounds) window.PokerSounds.playMyAction(amount >= tableSession.heroStack ? 'allin' : 'raise');
     advanceTable('raise', amount); keepGameInView();
@@ -3976,6 +3946,7 @@ function bindTable() {
   });
   const callConfirm = document.querySelector('[data-call-confirm]');
   if (callConfirm) callConfirm.addEventListener('click', () => {
+    adviceDrawerOpen = false;
     /* האישור משווה בדיוק את הסכום שבפאנל: advanceTable מחשב שוב
        min(הימור, ערימה), אותו חשבון שנתן את סכום הכפתור והפאנל. */
     if (window.PokerSounds) window.PokerSounds.playMyAction(tableSession.heroStack <= tableSettings.bet ? 'allin' : 'call');

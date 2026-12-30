@@ -434,6 +434,7 @@ function applyState(newState) {
   if (advice && (!isHostView() || adviceKeyFor(state) !== adviceContextKey)) {
     advice = null;
     adviceContextKey = null;
+    if (drawerOpen === 'advice') drawerOpen = null;
   }
   render();
   managePolling();
@@ -727,6 +728,8 @@ async function doAdvice() {
   advice = result;
   adviceContextKey = adviceKeyFor(state);
   if (result.raiseIntent) raiseAmount = result.raiseIntent.sizing;
+  // v0.37.5: פירוט רק מלחיצת המלצה; סגירת המגירה משאירה שורה קצרה.
+  drawerOpen = 'advice';
   render();
 }
 
@@ -1028,7 +1031,7 @@ function dockHtml() {
         <input type="range" id="raise-slider" min="${minRaiseTo}" max="${maxRaiseTo}" step="1" value="${raiseAmount}" aria-label="סכום העלאה" ${busy ? 'disabled' : ''}>
         <input type="number" id="raise-number" min="${minRaiseTo}" max="${maxRaiseTo}" step="1" value="${raiseAmount}" aria-label="סכום העלאה במספר" ${busy ? 'disabled' : ''}>
       </div>
-      <p class="raise-fit" id="raise-fit" aria-live="polite">${esc(raiseFitText(raiseAmount))}</p>
+      ${isHostView() && advice ? `<p class="advice-short-in-picker advice-short-in-picker">💡 <strong>${esc(shortAdviceLine(advice))}</strong></p>` : ''}
       <div class="dock-row">
         <button type="button" class="dock-btn" data-action="raise-close" ${busy ? 'disabled' : ''}>חזרה</button>
         <button type="button" class="btn-raise dock-btn dock-confirm" id="raise-button" data-action="act-raise" ${busy ? 'disabled' : ''}>העלאה ל־${num(raiseAmount)}</button>
@@ -1061,15 +1064,6 @@ function lobbyDockHtml() {
   return parts.join('');
 }
 
-function raiseFitText(amount) {
-  // רק מארח עם המלצה פתוחה רואה התאמה למטרה; חבר בלי המלצות בכלל.
-  if (!isHostView() || !advice || !advice.raiseIntent) return '';
-  const intent = advice.raiseIntent;
-  const ratio = intent.sizing > 0 ? amount / intent.sizing : 1;
-  if (ratio >= 0.85 && ratio <= 1.18) return `מתאים · מומלץ ${num(intent.sizing)}`;
-  if (ratio < 0.85) return `קטן מהמומלץ ${num(intent.sizing)}`;
-  return `גדול מהמומלץ ${num(intent.sizing)}`;
-}
 
 /* רצועה אחת בגובה קבוע: למארח המלצה קצרה בלחיצה, לחבר רק סטטוס תור.
    ככה המתנה/סוף יד/המלצה לא מקפיצים את הכפתורים. */
@@ -1122,18 +1116,6 @@ function adviceStripHtml() {
   if (!advice) {
     return `<div class="advice-strip"><button type="button" class="advice-open-btn" data-action="advice" ${busy ? 'disabled' : ''}>💡 המלצה</button><span class="advice-hint">רק בלחיצה · נסגרת בתור הבא</span></div>`;
   }
-  const reason = advice.personalHand ? `${advice.personalHand.title} · ${advice.relativeStrength || advice.personalHand.relative || ''}`
-    : (advice.raiseIntent && advice.raiseIntent.reason) || String(advice.detail || '').split('.')[0] + '.';
-  const equity = pct(advice.equityPct);
-  const required = pct(advice.requiredPct);
-  const dont = {
-    fold: 'לא להשוות במחיר הזה',
-    call: 'לא להעלות ולהבריח חלשות',
-    check: 'לא להמר בלי יתרון ברור',
-    raise: advice.raiseIntent && (advice.raiseIntent.kind === 'bluff' || advice.raiseIntent.kind === 'semi')
-      ? 'לא מול מי שמשווה כמעט תמיד'
-      : 'לא להגדיל ולהבריח ידיים חלשות',
-  }[advice.action] || '';
   // v0.36.2: רצועה מקופלת — שורה אחת בלבד, פעולה וסכום.
   // הסיבה, הסיכוי ומה לא לעשות עוברים למגירת הפירוט בלחיצה.
   return `
@@ -1273,7 +1255,7 @@ appEl.addEventListener('click', (event) => {
   else if (action === 'drawer-invites') { drawerOpen = 'invites'; render(); }
   else if (action === 'drawer-demo') { drawerOpen = 'demo'; render(); }
   else if (action === 'drawer-close') { drawerOpen = null; render(); }
-  else if (action === 'raise-open') { raiseOpen = true; render(); }
+  else if (action === 'raise-open') { if (drawerOpen === 'advice') drawerOpen = null; raiseOpen = true; render(); }
   else if (action === 'raise-close') { raiseOpen = false; render(); }
   else if (action === 'raise-preset') { raiseAmount = Number(btn.dataset.amount) || raiseAmount; render(); }
   else if (action === 'copy-invite') run(() => doCopyInvite(Number(btn.dataset.seat)));
@@ -1298,8 +1280,6 @@ appEl.addEventListener('input', (event) => {
     raiseAmount = value;
     if (label) label.textContent = num(value);
     if (button) button.textContent = `העלאה ל־${num(value)}`;
-    const fit = document.getElementById('raise-fit');
-    if (fit) fit.textContent = raiseFitText(value);
     return;
   }
   syncFormValues();
