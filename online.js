@@ -1054,8 +1054,8 @@ function adviceStripHtml() {
   if (!advice) {
     return `<div class="advice-strip"><button type="button" class="advice-open-btn" data-action="advice" ${busy ? 'disabled' : ''}>💡 המלצה</button><span class="advice-hint">רק בלחיצה · נסגרת בתור הבא</span></div>`;
   }
-  const reason = (advice.raiseIntent && advice.raiseIntent.reason)
-    || String(advice.detail || '').split('.')[0] + '.';
+  const reason = advice.personalHand ? `${advice.personalHand.title} · ${advice.relativeStrength || advice.personalHand.relative || ''}`
+    : (advice.raiseIntent && advice.raiseIntent.reason) || String(advice.detail || '').split('.')[0] + '.';
   const equity = pct(advice.equityPct);
   const required = pct(advice.requiredPct);
   const dont = {
@@ -1087,6 +1087,7 @@ function adviceDrawerHtml() {
     <h2>פירוט המלצה</h2>
     <p class="headline">${esc(advice.headline || 'המלצה')}</p>
     ${advice.raiseIntent ? `<p class="raise-intent raise-intent-${esc(advice.raiseIntent.kind)}">${esc(advice.raiseIntent.shortText)}</p>` : ''}
+    ${advice.personalHand ? `<p class="advice-personal"><strong>היד האישית שלך:</strong> ${esc(advice.personalHand.text)} · ${esc(advice.relativeStrength || '')}</p>` : ''}
     ${advice.detail ? `<p>${esc(advice.detail)}</p>` : ''}
     <div class="advice-nums">
       ${equity ? `<span class="num">סיכוי לנצח: ${ltr(equity)}</span>` : ''}
