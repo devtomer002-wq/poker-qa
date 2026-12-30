@@ -760,7 +760,6 @@ body.table-view .brand strong{white-space:normal;max-width:none;overflow:visible
    המינימום החוקי לאול־אין, תצוגה מקדימה לפי קופה/ערימות, ואישור
    מפורש שמבצע בדיוק את הסכום שנבחר. */
 .raise-picker{display:grid;gap:.38rem;background:rgba(255,253,247,.97);border:1px solid var(--line);border-radius:.9rem;padding:.5rem .6rem;color:var(--ink);text-align:start}
-.raise-picker-rec{margin:0;font-size:.92rem;line-height:1.35}
 .raise-presets{display:flex;flex-wrap:wrap;gap:.35rem}
 .raise-presets button{flex:1 1 auto;min-height:40px;padding:.3rem .45rem;font-size:.9rem;font-weight:800;background:#f8fafc;white-space:nowrap}
 .raise-presets button[aria-pressed="true"]{background:var(--felt);color:#fff;border-color:var(--felt)}
@@ -774,7 +773,6 @@ body.table-view .brand strong{white-space:normal;max-width:none;overflow:visible
 .raise-picker-actions .raise-confirm{background:#b45309;color:#fff;border-color:#92400e}
 @media (orientation:landscape) and (max-height:540px){
   .raise-picker{gap:.26rem;padding:.38rem .5rem}
-  .raise-picker-rec{font-size:.84rem}
   .raise-presets button{min-height:34px;font-size:.82rem;padding:.2rem .35rem}
   .raise-slider-row input[type="number"]{min-height:38px;width:4.6rem}
   .raise-slider-row input[type="range"]{height:38px}
@@ -812,8 +810,7 @@ body.table-view .brand strong{white-space:normal;max-width:none;overflow:visible
    - דוק הפעולות ורצועת ההמלצה לא דביקים ולא מכסים תוכן;
    - באנר זוכה צף נשאר כבוי, התוצאה ברצועה שבזרימה. */
 .call-picker{display:grid;gap:.38rem;background:rgba(255,253,247,.97);border:1px solid var(--line);border-radius:.9rem;padding:.5rem .6rem;color:var(--ink);text-align:start;min-width:0;max-width:100%}
-.call-picker-rec{margin:0;font-size:.92rem;line-height:1.35;overflow-wrap:break-word}
-.call-preview{margin:0;font-size:.86rem;line-height:1.4;color:var(--muted);overflow-wrap:break-word}
+.call-picker-amount{margin:0;font-size:1.05rem;font-weight:900;line-height:1.35;overflow-wrap:break-word}
 .call-picker-actions{display:grid;grid-template-columns:1fr 2fr;gap:.45rem}
 .call-picker-actions button{min-height:50px;font-weight:900;font-size:1rem;white-space:normal;overflow-wrap:break-word}
 .call-picker-actions .call-confirm{background:#15803d;color:#fff;border-color:#14532d}
@@ -826,8 +823,7 @@ body.table-view .brand strong{white-space:normal;max-width:none;overflow:visible
 .winner-badge{position:static;transform:none}
 @media (orientation:landscape) and (max-height:540px){
   .call-picker{gap:.26rem;padding:.38rem .5rem}
-  .call-picker-rec{font-size:.84rem}
-  .call-preview{font-size:.8rem}
+  .call-picker-amount{font-size:.95rem}
   .call-picker-actions button{min-height:42px;font-size:.94rem}
   .seat .card-row{gap:.18rem}
 }
@@ -987,10 +983,9 @@ body.table-view .brand strong{white-space:normal;max-width:none;overflow:visible
   .poker-table:has(.call-picker) .decision-frame{display:none}
   .raise-picker{
     grid-template-columns:minmax(0,1fr) auto;
-    grid-template-areas:"rec rec" "presets presets" "slider actions" "preview preview";
+    grid-template-areas:"presets presets" "slider actions" "preview preview";
     gap:.26rem .45rem;padding:.38rem .5rem;max-height:46dvh;
   }
-  .raise-picker-rec{grid-area:rec;font-size:.84rem}
   .raise-presets{grid-area:presets;display:flex;flex-wrap:nowrap;gap:.3rem}
   .raise-presets button{flex:1 1 0;min-height:32px;font-size:.78rem;padding:.16rem .24rem}
   .raise-slider-row{grid-area:slider;min-width:0}
@@ -1001,11 +996,10 @@ body.table-view .brand strong{white-space:normal;max-width:none;overflow:visible
   .raise-picker-actions button{min-height:42px;padding:.3rem .7rem}
   .call-picker{
     grid-template-columns:minmax(0,1fr) auto;
-    grid-template-areas:"rec actions" "preview actions";
+    grid-template-areas:"amount actions";
     gap:.26rem .5rem;padding:.38rem .5rem;max-height:46dvh;
   }
-  .call-picker-rec{grid-area:rec;font-size:.84rem}
-  .call-preview{grid-area:preview;font-size:.8rem}
+  .call-picker-amount{grid-area:amount;align-self:center}
   .call-picker-actions{grid-area:actions;align-self:center}
   .call-picker-actions button{min-height:44px;padding:.3rem .7rem}
 }
@@ -1343,7 +1337,7 @@ body.table-view .game-screen .poker-table .game-action{min-width:0;min-height:46
 body.table-view .game-action .action-label,body.table-view .game-action .action-sub,body.table-view .game-action .action-amount{display:inline;max-width:100%;line-height:1.12;white-space:normal;overflow-wrap:anywhere}
 body.table-view .recommended-mark{position:static;transform:none;display:inline-block;padding:.04rem .32rem;font-size:.68rem;line-height:1.15;white-space:normal}
 body.table-view .raise-picker,body.table-view .call-picker{width:100%;max-height:none;display:flex;flex-direction:column;gap:.35rem;padding:.45rem;background:#fff;color:#1d2a24;border-radius:.85rem;overflow:visible}
-body.table-view .raise-picker-rec,body.table-view .call-picker-rec,body.table-view .raise-preview,body.table-view .call-preview{margin:0;font-size:.84rem;line-height:1.3;text-align:center;overflow:visible;-webkit-line-clamp:unset}
+body.table-view .call-picker-amount,body.table-view .raise-preview{margin:0;font-size:.84rem;line-height:1.3;text-align:center;overflow:visible;-webkit-line-clamp:unset}
 body.table-view .raise-presets{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:.25rem}
 body.table-view .raise-presets button{min-width:0;min-height:36px;padding:.18rem .12rem;font-size:.76rem;line-height:1.1;white-space:normal;overflow:visible}
 body.table-view .raise-slider-row{display:grid;grid-template-columns:auto 4rem minmax(0,1fr);align-items:center;gap:.35rem}
@@ -1467,7 +1461,7 @@ body.table-view .poker-table:has(.call-picker) .hero-seat .playing-card{width:mi
   body.table-view .poker-table:has(.raise-picker) .action-dock,
   body.table-view .poker-table:has(.call-picker) .action-dock{grid-area:picker;min-height:0;height:100%}
   body.table-view .raise-picker,body.table-view .call-picker{height:100%;gap:.28rem;padding:.38rem .42rem;overflow-y:auto;overscroll-behavior:contain}
-  body.table-view .raise-picker-rec,body.table-view .call-picker-rec,body.table-view .raise-preview,body.table-view .call-preview{font-size:.78rem;line-height:1.25}
+  body.table-view .call-picker-amount,body.table-view .raise-preview{font-size:.78rem;line-height:1.25}
   body.table-view .raise-presets{grid-template-columns:repeat(3,minmax(0,1fr))}
   body.table-view .raise-presets button{min-height:34px;font-size:.74rem}
   body.table-view .poker-table:has(.raise-picker) .board-cards .playing-card{width:min(40px,6.4vw,11cqh)}
@@ -1524,22 +1518,20 @@ body.table-view .poker-table:has(.call-picker) .hero-seat .playing-card{width:mi
   body.table-view .raise-picker{
     height:auto;overflow:visible;display:grid;gap:.28rem .45rem;
     grid-template-columns:minmax(0,1.25fr) minmax(0,.75fr);
-    grid-template-areas:"rec actions" "presets actions" "slider preview";
+    grid-template-areas:"presets actions" "slider preview";
   }
-  body.table-view .raise-picker-rec{grid-area:rec;align-self:center}
-  body.table-view .raise-presets{grid-area:presets;grid-template-columns:repeat(5,minmax(0,1fr))}
+  body.table-view .raise-presets{grid-area:presets;grid-template-columns:repeat(4,minmax(0,1fr))}
   body.table-view .raise-slider-row{grid-area:slider}
   body.table-view .raise-preview{grid-area:preview;align-self:center}
   body.table-view .raise-picker-actions{grid-area:actions;grid-template-columns:minmax(0,1fr);align-content:center}
   body.table-view .raise-picker-actions button{min-height:42px}
   body.table-view .call-picker{
     height:auto;overflow:visible;display:grid;gap:.28rem .45rem;
-    grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,.8fr);
-    grid-template-areas:"rec preview actions";
+    grid-template-columns:minmax(0,1fr) minmax(0,.8fr);
+    grid-template-areas:"amount actions";
     align-items:center;
   }
-  body.table-view .call-picker-rec{grid-area:rec}
-  body.table-view .call-preview{grid-area:preview}
+  body.table-view .call-picker-amount{grid-area:amount;align-self:center}
   body.table-view .call-picker-actions{grid-area:actions;grid-template-columns:minmax(0,1fr)}
   body.table-view .call-picker-actions button{min-height:40px}
 }

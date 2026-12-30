@@ -746,10 +746,12 @@ async function doAct(type) {
       (type === 'raise' && payload.amount >= me.bet + me.stack));
     window.PokerSounds.playMyAction(allin ? 'allin' : type);
   }
+  // v0.38.1: לחיצת פעולה (כולל השוואה) מסירה המלצה מיד, בלי לחכות לשרת.
   advice = null;
   adviceContextKey = null;
   raiseOpen = false;
   if (drawerOpen === 'advice') drawerOpen = null;
+  render();
   const fresh = await api.act(payload);
   applyState(fresh);
 }
@@ -1072,7 +1074,6 @@ function dockHtml() {
         <input type="range" id="raise-slider" min="${minRaiseTo}" max="${maxRaiseTo}" step="1" value="${raiseAmount}" aria-label="סכום העלאה" ${busy ? 'disabled' : ''}>
         <input type="number" id="raise-number" min="${minRaiseTo}" max="${maxRaiseTo}" step="1" value="${raiseAmount}" aria-label="סכום העלאה במספר" ${busy ? 'disabled' : ''}>
       </div>
-      ${isHostView() && advice ? `<p class="advice-short-in-picker advice-short-in-picker">💡 <strong>${esc(shortAdviceLine(advice))}</strong></p>` : ''}
       <div class="dock-row">
         <button type="button" class="dock-btn" data-action="raise-close" ${busy ? 'disabled' : ''}>חזרה</button>
         <button type="button" class="btn-raise dock-btn dock-confirm" id="raise-button" data-action="act-raise" ${busy ? 'disabled' : ''}>העלאה ל־${num(raiseAmount)}</button>

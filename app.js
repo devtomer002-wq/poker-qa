@@ -3223,15 +3223,7 @@ function raisePreviewText(amount, rec = null) {
   const behind = Math.max(0, bounds.heroStack - risk);
   return `${total >= bounds.maxTotal && bounds.heroStack > 0 ? 'אול־אין · ' : ''}מסכן עוד ${risk} · נשאר לך ${behind} · קופה ${tableSettings.pot}`;
 }
-/* תצוגת מחיר ההשוואה בפאנל האישור: כל פעולה מתחשבת בקופה ובכסף
-   שיש לך וליריבים — כמה משווים, אחוז מהקופה ומהערימה שלך, כמה
-   נשאר לך, קופה ו־SPR אחרי ההשוואה, ומה המחיר דורש. סיכוי לנצח
-   וקריאת בלוף מוצגים רק כשההמלצה גלויה, כדי לא לדלוף אותה. */
-function callPreviewText(rec) {
-  // v0.37.5: לחיצת השוואה מציגה רק מספרי פעולה קצרים, בלי פירוט המלצה.
-  const money = (rec && rec.money) || moneyContext();
-  return `${money.allInCall ? 'אול־אין · ' : ''}משלם ${money.callAmount} · נשאר לך ${money.heroBehindAfterCall} · קופה אחרי ${money.potAfterCall}`;
-}
+/* v0.38.1: אישור השוואה מציג רק סכום/אישור/ביטול — בלי המלצה, הסבר, סיכוי או בלוף. */
 function runoutAllIn() {
   /* אול־אין סוגר את ההחלטות: פותחים את כל הקלפים עד הצגה,
      בלי הימורים נוספים מול ערימה ריקה ובלי "הימר 0". */
@@ -3257,7 +3249,6 @@ function advanceTable(chosenAction, chosenRaiseAmount = null) {
   const streetName = STREET_NAMES[table.street];
   const boardText = visibleBoard().map(cardLabel).join(' ') || 'בלי קלפים משותפים';
   /* משוב מדויק גם בגודל: אותה פעולה בסכום אחר היא לא "כמו ההמלצה". */
-  const adviceWasHidden = !tableSettings.showAdvice;
   raisePicker = null;
   callPicker = null;
   const chosenAmount = chosenAction === 'call' ? Math.min(tableSettings.bet, tableSession.heroStack)
@@ -3274,15 +3265,9 @@ function advanceTable(chosenAction, chosenRaiseAmount = null) {
     explanation: rec.reasons.join(' ')
   });
   table.feedbackKind = matched ? 'good' : sameFamily ? '' : 'bad';
-  // v0.37.5: פעולה לא מפרטת שוב. אם ההמלצה הייתה גלויה נשארת רק
-  // השורה הקצרה שלה; אם הייתה מוסתרת, לחיצת פעולה לא חושפת אותה.
-  table.feedback = adviceWasHidden
-    ? `בחרת ב${streetName}.`
-    : matched
-      ? `בחרת כמו ההמלצה · ${shortAdviceLine(rec)}`
-      : sameFamily
-        ? `אותה פעולה, סכום אחר · ${shortAdviceLine(rec)}`
-        : `שונה מההמלצה · ${shortAdviceLine(rec)}`;
+  // v0.38.1: לחיצת פעולה (כולל השוואה) לא מציגה הסבר/המלצה בכלל.
+  // פירוט נפתח רק בלחיצה על המלצה.
+  table.feedback = `בחרת ב${streetName}.`;
 
   if (chosenAction === 'fold') {
     /* המלצה ישנה לא נשארת פתוחה אחרי קיפול; אפשר לפתוח שוב
@@ -3693,17 +3678,12 @@ function renderTable() {
     { label: 'מינימום', amount: bounds.minTotal },
     { label: '½ קופה', amount: clampRaiseAmount(bounds.heroCommitted + Math.round(tableSettings.pot / 2)) },
     { label: 'קופה', amount: clampRaiseAmount(bounds.heroCommitted + tableSettings.pot) },
-    ...(tableSettings.showAdvice && rec.action === 'raise'
-      ? [{ label: '★ המלצה', amount: clampRaiseAmount(rec.sizing) }] : []),
     { label: 'אול־אין', amount: bounds.maxTotal }
   ] : [];
   /* בלי כפתורי סכום כפולים: אותו סכום מופיע פעם אחת בלבד. */
   const pickerPresets = pickerPresetsAll.filter((preset, i) =>
     pickerPresetsAll.findIndex((other) => other.amount === preset.amount) === i);
   const raisePickerHtml = pickerOpen ? `<div class="raise-picker" role="group" aria-label="בחירת סכום ${pickerVerb}">
-              <p class="raise-picker-rec">${tableSettings.showAdvice
-                ? `💡 <strong>${esc(shortAdviceLine(rec))}</strong>${rec.action !== 'raise' ? ' (לא העלאה)' : ''}`
-                : 'המלצה מוסתרת'}</p>
               <div class="raise-presets">${pickerPresets.map((preset) => `<button type="button" data-raise-preset="${preset.amount}" aria-pressed="${preset.amount === pickerAmount}">${preset.label} ${preset.amount}</button>`).join('')}</div>
               <div class="raise-slider-row">
                 <label for="raise-amount-input">ל־</label>
@@ -3716,19 +3696,15 @@ function renderTable() {
                 <button type="button" class="raise-confirm" data-raise-confirm>אשר ${pickerVerb} ל־<span id="raise-confirm-amount">${pickerAmount}</span></button>
               </div>
             </div>` : '';
-  /* לחיצה על השוואה פותחת אישור עם ההמלצה, כמו בהעלאה:
-     הפאנל יושב במקום כפתורי הפעולה בתוך זרימת השולחן — לא צף,
-     לא מכסה קלפים ולא חופף שום דבר. ביטול חוזר בלי לשנות את היד,
-     ואישור משלם בדיוק את הסכום שעל כפתור ההשוואה. */
+  /* v0.38.1: לחיצה על השוואה פותחת אישור עם סכום בלבד —
+     בלי שורת המלצה, הסבר, סיכוי או בלוף. ביטול חוזר בלי לשנות
+     את היד, ואישור משלם בדיוק את הסכום שעל כפתור ההשוואה. */
   const callPickerOpen = Boolean(callPicker && !decisionOver && tableSettings.bet > 0);
   const callPickerAmount = callPickerOpen
     ? Math.min(callPicker.amount, tableSettings.bet, tableSession.heroStack) : 0;
   const callPickerAllIn = callPickerOpen && callPickerAmount >= tableSession.heroStack && tableSession.heroStack > 0;
   const callPickerHtml = callPickerOpen ? `<div class="call-picker" role="group" aria-label="אישור השוואה ${callPickerAmount}">
-              <p class="call-picker-rec">${tableSettings.showAdvice
-                ? `💡 <strong>${esc(shortAdviceLine(rec))}</strong>${rec.action !== 'call' ? ' (לא השוואה)' : ' ✓'}`
-                : 'המלצה מוסתרת'}</p>
-              <p class="call-preview">${esc(callPreviewText(rec))}</p>
+              <p class="call-picker-amount">השוואה ${callPickerAmount}${callPickerAllIn ? ' · אול־אין' : ''}</p>
               <div class="call-picker-actions">
                 <button type="button" data-call-cancel>ביטול</button>
                 <button type="button" class="call-confirm" data-call-confirm>אשר השוואה ${callPickerAmount}${callPickerAllIn ? ' · אול־אין' : ''}</button>
@@ -3885,8 +3861,8 @@ function bindTable() {
   document.querySelectorAll('[data-table-action]').forEach((button) => {
     button.addEventListener('click', () => {
       adviceDrawerOpen = false;
-      /* העלאה/הימור: הלחיצה פותחת בחירת סכום עם ההמלצה
-         בתוכה; רק אישור מבצע את הסכום שנבחר. בלי יכולת להעלות
+      /* העלאה/הימור: הלחיצה פותחת בחירת סכום בלבד, בלי המלצה;
+         רק אישור מבצע את הסכום שנבחר. בלי יכולת להעלות
          מעל ההימור זו השוואת אול־אין ומבוצעת ישירות. */
       if (button.dataset.tableAction === 'raise' && raiseBounds().canRaise) {
         callPicker = null;
@@ -3896,8 +3872,8 @@ function bindTable() {
         if (range) range.focus({ preventScroll: true });
         return;
       }
-      /* השוואה: הלחיצה פותחת אישור עם המלצת חבובה ומחיר לפי קופה
-         וערימות; רק אישור משווה, וביטול חוזר לכפתורים בלי שינוי. */
+      /* השוואה: הלחיצה פותחת אישור סכום בלבד, בלי המלצה/הסבר;
+         רק אישור משווה, וביטול חוזר לכפתורים בלי שינוי. */
       if (button.dataset.tableAction === 'call' && tableSettings.bet > 0) {
         raisePicker = null;
         callPicker = { amount: Math.min(tableSettings.bet, tableSession.heroStack) };
