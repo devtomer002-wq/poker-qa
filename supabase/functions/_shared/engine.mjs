@@ -18,7 +18,7 @@ export function shuffled(cards, rng = Math.random) {
   return a;
 }
 
-const LABELS = ['קלף גבוה', 'זוג', 'שני זוגות', 'שלישייה', 'סטרייט', 'פלאש', 'פול האוס', 'רביעייה', 'סטרייט פלאש'];
+const LABELS = ['קלף גבוה', 'זוג', 'שני זוגות', 'שלישייה', 'סדרה', 'צבע', 'בית מלא', 'רביעייה', 'סדרה בצבע'];
 export function evaluate5(cards) {
   const ranks = cards.map(rankOf).sort((a, b) => b - a);
   const flush = cards.every((c) => suitOf(c) === suitOf(cards[0]));
@@ -129,4 +129,105 @@ export function equityMonteCarlo(hole, board, opponents, sims = 300, rng = Math.
     if (!beaten) wins += tied ? 1 / (tied + 1) : 1;
   }
   return wins / sims;
+}
+
+const RANK_HE = { 14: 'אס', 13: 'מלך', 12: 'מלכה', 11: 'נסיך', 10: '10' };
+export const rankNameHe = (rank) => RANK_HE[rank] || String(rank);
+const pctHe = (value) => `${Math.round(value * 100)}%`;
+
+/* תיאור עובדתי של היד שלי בלבד: קלפי הכיס שלי + הלוח הגלוי.
+   לא המלצה ולא מידע על יריבים. משמש תגית ליד היד ביחיד ובחברים. */
+export function describeOwnHand(hole, board = []) {
+  if (!Array.isArray(hole) || hole.length !== 2) return { title: '', detail: '', draws: [], text: '' };
+  const own = [...hole].sort((a, b) => rankOf(b) - rankOf(a));
+  if (!board.length) {
+    const [a, b] = own;
+    const suited = suitOf(a) === suitOf(b);
+    const title = rankOf(a) === rankOf(b)
+      ? `זוג ${rankNameHe(rankOf(a))} בכיס`
+      : `יד פתיחה ${rankNameHe(rankOf(a))}-${rankNameHe(rankOf(b))}`;
+    const detail = rankOf(a) === rankOf(b)
+      ? 'זוג מוכן לפני הפלופ'
+      : `${suited ? 'אותו סוג' : 'סוגים שונים'}${rankOf(a) - rankOf(b) === 1 ? ' · רצופים' : ''}`;
+    return { title, detail, draws: [], text: `${title} · ${detail}` };
+  }
+
+  const known = [...hole, ...board];
+  const best = bestHand(known);
+  const cat = best.score[0];
+  const tie = best.score.slice(1);
+  const boardRanks = board.map(rankOf);
+  const boardBest = board.length >= 5 ? bestHand(board) : null;
+  const playsBoard = Boolean(boardBest && compareScores(best.score, boardBest.score) === 0);
+  let title;
+  if (cat === 8) title = tie[0] === 14 ? 'סדרה מלכותית בצבע' : `סדרה בצבע עד ${rankNameHe(tie[0])}`;
+  else if (cat === 7) title = `רביעיית ${rankNameHe(tie[0])}`;
+  else if (cat === 6) title = `בית מלא: ${rankNameHe(tie[0])} מעל ${rankNameHe(tie[1])}`;
+  else if (cat === 5) title = `צבע עד ${rankNameHe(tie[0])}`;
+  else if (cat === 4) title = `סדרה עד ${rankNameHe(tie[0])}`;
+  else if (cat === 3) {
+    const pocket = rankOf(hole[0]) === rankOf(hole[1]) && boardRanks.includes(rankOf(hole[0]));
+    title = `${pocket ? 'סט' : 'שלישייה'} ${rankNameHe(tie[0])}`;
+  } else if (cat === 2) title = `שני זוגות: ${rankNameHe(tie[0])} ו${rankNameHe(tie[1])}`;
+  else if (cat === 1) {
+    const pairRank = tie[0];
+    const pocket = rankOf(hole[0]) === rankOf(hole[1]) && rankOf(hole[0]) === pairRank;
+    const usesHole = hole.some((c) => rankOf(c) === pairRank);
+    const place = pocket && pairRank > Math.max(...boardRanks) ? 'בכיס, מעל הלוח'
+      : pocket ? 'בכיס'
+      : !usesHole ? 'על הלוח'
+      : pairRank === Math.max(...boardRanks) ? 'זוג עליון' : 'זוג בינוני/נמוך';
+    title = `זוג ${rankNameHe(pairRank)} · ${place}`;
+  } else title = `קלף גבוה ${rankNameHe(tie[0])}`;
+
+  const draws = [];
+  if (board.length === 3 || board.length === 4) {
+    const knownSet = new Set(known);
+    const unknown = makeDeck().filter((c) => !knownSet.has(c));
+    const flushOuts = [];
+    const straightOuts = [];
+    for (const card of unknown) {
+      const next = bestHand([...known, card]);
+      // אאוט נחשב רק אם קלף הכיס שלי באמת תורם מעבר ללוח.
+      const boardOnly = board.length + 1 >= 5 ? bestHand([...board, card]) : null;
+      if (boardOnly && compareScores(next.score, boardOnly.score) <= 0) continue;
+      if (cat < 5 && next.score[0] >= 5 && next.score[0] !== 6 && next.score[0] !== 7) {
+        // צבע/סדרה בצבע בלבד; בית מלא/רביעייה אינם משיכת צבע.
+        if (next.score[0] === 5 || next.score[0] === 8) flushOuts.push(card);
+      }
+      if (cat < 4 && (next.score[0] === 4 || next.score[0] === 8)) straightOuts.push(card);
+    }
+    const chance = (outs) => {
+      const nextCard = outs / unknown.length;
+      const byRiver = board.length === 3
+        ? 1 - ((unknown.length - outs) * (unknown.length - outs - 1)) / (unknown.length * (unknown.length - 1))
+        : nextCard;
+      return { nextCard, byRiver };
+    };
+    if (flushOuts.length) {
+      const c = chance(flushOuts.length);
+      draws.push({
+        kind: 'flush', outs: flushOuts.length, ...c,
+        text: `משיכת צבע · ${pctHe(c.nextCard)} לצבע בקלף הבא${board.length === 3 ? ` (${pctHe(c.byRiver)} עד הריבר)` : ''}`,
+      });
+    }
+    if (straightOuts.length) {
+      const completingRanks = [...new Set(straightOuts.map(rankOf))].sort((a, b) => a - b);
+      const knownRanks = new Set(known.map(rankOf));
+      if (knownRanks.has(14)) knownRanks.add(1);
+      let openEnded = false;
+      for (let low = 2; low <= 11; low++) {
+        if ([low, low + 1, low + 2, low + 3].every((r) => knownRanks.has(r)) &&
+            completingRanks.includes(low - 1 === 1 ? 14 : low - 1) && completingRanks.includes(low + 4)) openEnded = true;
+      }
+      const kind = openEnded ? 'משיכת סדרה פתוחה' : completingRanks.length >= 2 ? 'משיכת סדרה כפולה' : 'משיכת סדרה עם חור';
+      const c = chance(straightOuts.length);
+      draws.push({
+        kind: 'straight', outs: straightOuts.length, completingRanks, ...c,
+        text: `${kind} · ${pctHe(c.nextCard)} לסדרה בקלף הבא${board.length === 3 ? ` (${pctHe(c.byRiver)} עד הריבר)` : ''}`,
+      });
+    }
+  }
+  const detail = playsBoard ? 'היד על הלוח — כולם משחקים אותה' : draws.map((d) => d.text).join(' · ');
+  return { title, detail, draws, category: cat, text: detail ? `${title} · ${detail}` : title };
 }
