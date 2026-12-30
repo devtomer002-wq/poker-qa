@@ -707,6 +707,12 @@ async function doAct(type) {
     if (!Number.isFinite(amount)) throw new Error('צריך לבחור סכום העלאה.');
     payload.amount = amount;
   }
+  if (window.PokerSounds) {
+    const me = (state.seats || []).find((seat) => seat.seat === state.you?.seat);
+    const allin = !!me && ((type === 'call' && me.stack <= Math.max(0, state.currentBet - me.bet)) ||
+      (type === 'raise' && payload.amount >= me.bet + me.stack));
+    window.PokerSounds.playMyAction(allin ? 'allin' : type);
+  }
   advice = null;
   adviceContextKey = null;
   raiseOpen = false;

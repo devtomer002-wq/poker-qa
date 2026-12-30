@@ -3925,6 +3925,7 @@ function bindTable() {
         if (confirm) confirm.focus({ preventScroll: true });
         return;
       }
+      if (window.PokerSounds) window.PokerSounds.playMyAction(button.dataset.tableAction);
       advanceTable(button.dataset.tableAction); keepGameInView();
     });
   });
@@ -3966,6 +3967,7 @@ function bindTable() {
   const raiseConfirm = document.querySelector('[data-raise-confirm]');
   if (raiseConfirm) raiseConfirm.addEventListener('click', () => {
     const amount = raisePicker ? clampRaiseAmount(raisePicker.amount) : null;
+    if (window.PokerSounds) window.PokerSounds.playMyAction(amount >= tableSession.heroStack ? 'allin' : 'raise');
     advanceTable('raise', amount); keepGameInView();
   });
   const callCancel = document.querySelector('[data-call-cancel]');
@@ -3976,6 +3978,7 @@ function bindTable() {
   if (callConfirm) callConfirm.addEventListener('click', () => {
     /* האישור משווה בדיוק את הסכום שבפאנל: advanceTable מחשב שוב
        min(הימור, ערימה), אותו חשבון שנתן את סכום הכפתור והפאנל. */
+    if (window.PokerSounds) window.PokerSounds.playMyAction(tableSession.heroStack <= tableSettings.bet ? 'allin' : 'call');
     advanceTable('call'); keepGameInView();
   });
 }

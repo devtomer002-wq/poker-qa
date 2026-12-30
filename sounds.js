@@ -1,4 +1,4 @@
-/* v0.37.2 — צלילי פעולה קצרים ב־WebAudio, בלי קבצי שמע.
+/* v0.37.4 — צלילי פעולה קצרים ב־WebAudio, בלי קבצי שמע.
    זכייה בכסף: מפל של הרבה מטבעות מתכתיים, חזק וגבוה יותר וארוך מעט,
    רק אצל הזוכה במעבר להצגת הזכייה. השתקה נשמרת כרגיל.
    כוונון Lovable: בעיקר הפעולה שלי, תורי וניצחון שלי. חבר חלש ומוגבל,
@@ -18,23 +18,23 @@
   /* מתכוני סאונד מפורשים לפי בקשת תומר; גם ניתנים לבדיקה בלי חומרת שמע. */
   const SOUND_RECIPES = Object.freeze({
     fold: Object.freeze([
-      { type: 'felt-slide', delay: 0, duration: 0.24, gain: 0.018, from: 1500, to: 650 }
+      { type: 'felt-slide', delay: 0, duration: 0.24, gain: 0.075, from: 1500, to: 650 }
     ]),
     check: Object.freeze([
-      { type: 'table-knock', delay: 0, duration: 0.075, gain: 0.07, frequency: 150 },
-      { type: 'table-knock', delay: 0.115, duration: 0.075, gain: 0.06, frequency: 138 }
+      { type: 'table-knock', delay: 0, duration: 0.075, gain: 0.18, frequency: 150 },
+      { type: 'table-knock', delay: 0.115, duration: 0.075, gain: 0.16, frequency: 138 }
     ]),
     call: Object.freeze([
-      { type: 'coin-clink', delay: 0, duration: 0.075, gain: 0.038, frequency: 4300 },
-      { type: 'coin-clink', delay: 0.045, duration: 0.07, gain: 0.034, frequency: 5400 },
-      { type: 'coin-clink', delay: 0.09, duration: 0.08, gain: 0.03, frequency: 4800 }
+      { type: 'coin-clink', delay: 0, duration: 0.075, gain: 0.105, frequency: 4300 },
+      { type: 'coin-clink', delay: 0.045, duration: 0.07, gain: 0.095, frequency: 5400 },
+      { type: 'coin-clink', delay: 0.09, duration: 0.08, gain: 0.088, frequency: 4800 }
     ]),
     raise: Object.freeze([
-      { type: 'coin-clink', delay: 0, duration: 0.08, gain: 0.042, frequency: 4100 },
-      { type: 'coin-clink', delay: 0.04, duration: 0.075, gain: 0.04, frequency: 5200 },
-      { type: 'coin-clink', delay: 0.08, duration: 0.075, gain: 0.037, frequency: 4600 },
-      { type: 'coin-clink', delay: 0.12, duration: 0.085, gain: 0.034, frequency: 5900 },
-      { type: 'coin-clink', delay: 0.165, duration: 0.09, gain: 0.03, frequency: 5000 }
+      { type: 'coin-clink', delay: 0, duration: 0.08, gain: 0.11, frequency: 4100 },
+      { type: 'coin-clink', delay: 0.04, duration: 0.075, gain: 0.105, frequency: 5200 },
+      { type: 'coin-clink', delay: 0.08, duration: 0.075, gain: 0.1, frequency: 4600 },
+      { type: 'coin-clink', delay: 0.12, duration: 0.085, gain: 0.095, frequency: 5900 },
+      { type: 'coin-clink', delay: 0.165, duration: 0.09, gain: 0.09, frequency: 5000 }
     ]),
     allin: Object.freeze([
       { type: 'coin-clink', delay: 0, duration: 0.09, gain: 0.045, frequency: 3900 },
@@ -45,7 +45,7 @@
       { type: 'coin-clink', delay: 0.24, duration: 0.11, gain: 0.028, frequency: 5500 }
     ]),
     turn: Object.freeze([
-      { type: 'high-bell', delay: 0, duration: 0.42, gain: 0.055, frequency: 1568 }
+      { type: 'high-bell', delay: 0, duration: 0.42, gain: 0.12, frequency: 1568 }
     ]),
     /* מפל מטבעות לזוכה בלבד: 20 נקישות מתכת גבוהות וצפופות,
        חזקות מהשוואה/העלאה/אול־אין ודועכות בהדרגה לאורך כ־0.70 שניות. */
@@ -88,6 +88,7 @@
   let returnSyncPending = false;
   let returnSyncUntilMs = 0;
   const activeSources = new Set();
+  let recentDirectAction = null;
 
   try {
     const saved = typeof localStorage !== 'undefined' ? localStorage.getItem(STORAGE_KEY) : null;
@@ -244,10 +245,12 @@
     return context;
   }
   function unlock() {
-    if (unlocked) return;
     unlocked = true;
     const ctx = ensureContext();
-    if (ctx && ctx.state === 'suspended' && !tabHidden) ctx.resume().catch(() => {});
+    if (ctx && ctx.state !== 'running' && !tabHidden && ctx.resume) {
+      try { return Promise.resolve(ctx.resume()).catch(() => {}); } catch { return Promise.resolve(); }
+    }
+    return Promise.resolve();
   }
   function registerSource(source) {
     activeSources.add(source);
@@ -318,14 +321,15 @@
       tone(step.frequency, start, step.duration, 'triangle', gain);
     }
   }
-  function playOne(kind, delaySeconds = 0, volume = 1, nowMs = Date.now()) {
-    if (!unlocked || !SOUND_KINDS.includes(kind) || isSilentNow(nowMs)) return false;
+  function playOne(kind, delaySeconds = 0, volume = 1, nowMs = Date.now(), options = {}) {
+    if (!SOUND_KINDS.includes(kind) || (!options.direct && (!unlocked || isSilentNow(nowMs)))) return false;
+    if (options.direct && !enabled) return false;
     const ctx = ensureContext();
     if (!ctx) return false;
     if (ctx.state === 'suspended') ctx.resume().catch(() => {});
 
     const desiredAtMs = nowMs + Math.max(0, delaySeconds) * 1000;
-    const scheduledAtMs = Math.max(desiredAtMs, nextAvailableAtMs);
+    const scheduledAtMs = options.direct ? desiredAtMs : Math.max(desiredAtMs, nextAvailableAtMs);
     nextAvailableAtMs = scheduledAtMs + MIN_GAP_MS;
     const at = ctx.currentTime + Math.max(0, scheduledAtMs - nowMs) / 1000;
     const v = Math.max(0, Math.min(1, Number(volume) || 0));
@@ -335,9 +339,29 @@
     } catch { return false; }
     return true;
   }
+  /* פעולה שלי מנוגנת מיד בלחיצה/אישור, לא ממעבר מצב שעלול להימחק
+     כששרת/בוטים מקדמים רחוב ומאפסים lastAction לפני שהמצב חוזר.
+     עוקף baseline/קריינות/rate-limit, אבל מכבד השתקה. */
+  function playMyAction(action, options = {}) {
+    const kind = normalizeAction(typeof action === 'string' ? { kind: action } : action);
+    if (!kind || !enabled) return false;
+    const nowMs = Number.isFinite(options.nowMs) ? options.nowMs : Date.now();
+    recentDirectAction = { kind, atMs: nowMs };
+    unlocked = true;
+    const ctx = ensureContext();
+    if (!ctx) return false;
+    const start = () => playOne(kind, 0, 1, Date.now(), { direct: true });
+    if (ctx.state !== 'running' && ctx.resume) {
+      try { Promise.resolve(ctx.resume()).then(start).catch(start); } catch { start(); }
+    } else start();
+    return true;
+  }
   function playTransition(prev, next, options = {}) {
     const nowMs = Number.isFinite(options.nowMs) ? options.nowMs : Date.now();
-    const details = eventDetailsForTransition(prev, next);
+    let details = eventDetailsForTransition(prev, next);
+    if (recentDirectAction && nowMs - recentDirectAction.atMs < 3000) {
+      details = details.filter((event) => !(event.actor === 'me' && event.kind === recentDirectAction.kind));
+    }
     if (!details.length) return [];
     if (isSilentNow(nowMs)) {
       /* מעבר שקט נצרך כ-baseline אצל הקורא; לא נשמר ל-replay. */
@@ -374,7 +398,7 @@
     });
     document.addEventListener('visibilitychange', () => noteVisibility(!!document.hidden));
     ['pointerdown', 'keydown', 'touchstart'].forEach((name) => {
-      document.addEventListener(name, unlock, { once: true, passive: true });
+      document.addEventListener(name, unlock, { passive: true });
     });
   }
   if (typeof document !== 'undefined') {
@@ -391,11 +415,12 @@
     returnSyncPending = false;
     returnSyncUntilMs = 0;
     activeSources.clear();
+    recentDirectAction = null;
   }
   return {
     SOUND_KINDS, SOUND_RECIPES, recipeForKind, STORAGE_KEY, MIN_GAP_MS, VOLUMES,
     eventsForTransition, eventDetailsForTransition, normalizeAction, planPlayback,
-    playTransition, playOne, setEnabled, isEnabled: () => enabled,
+    playTransition, playOne, playMyAction, setEnabled, isEnabled: () => enabled,
     setNarrationActive, noteVisibility, isSilentNow, stopScheduledSounds,
     isUnlocked: () => unlocked, unlock, updateToggleButtons, resetForTests
   };
