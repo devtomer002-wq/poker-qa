@@ -510,3 +510,11 @@ body.in-room .app{min-height:0;overflow:hidden}
   .game-shell.is-raise-open .board-zone .card{width:clamp(36px,10.5vw,50px)}
   .game-shell.is-raise-open .hero-cards .card{width:clamp(42px,12vw,58px)}
 }
+
+/* v0.36.0 — תגית מה יש לי עם השולחן, ליד היד שלי בלבד. */
+.own-hand-tag{display:flex;flex-direction:column;gap:0;background:#fff7ed;color:#451a03;border:1.5px solid #f59e0b;border-radius:10px;padding:2px 8px;line-height:1.2;max-width:min(62vw,420px)}
+.own-hand-tag b{font-size:15px;white-space:normal}
+.own-hand-tag small{font-size:12.5px;color:#78350f;white-space:normal}
+.hero-zone.is-turn .own-hand-tag{background:#fffbeb}
+@media (orientation:landscape) and (max-height:560px){.own-hand-tag{padding:1px 6px}.own-hand-tag b{font-size:13.5px}.own-hand-tag small{font-size:11.5px}}
+@media (max-width:380px){.own-hand-tag b{font-size:14px}.own-hand-tag small{font-size:12px}}

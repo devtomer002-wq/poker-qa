@@ -4,6 +4,8 @@
 // 2) functionUrl מלא — fetch POST JSON {op, ...} לשרת, polling חכם (1.5–4 שניות לפי מצב)
 //    + האזנת Realtime broadcast {v} בלבד אם אפשר; polling תמיד נשאר גיבוי.
 
+import { describeOwnHand } from './online/engine.mjs';
+
 const config = window.POKER_ONLINE_CONFIG || {};
 const FUNCTION_URL = (config.functionUrl || '').trim();
 const ANON_KEY = (config.anonKey || '').trim();
@@ -1122,11 +1124,13 @@ function heroHtml() {
   if (seat.isDealer) bits.push('דילר');
   if (seat.folded && state.phase === 'playing') bits.push('קיפלת');
   if (seat.allin) bits.push('כל הערימה');
+  const ownHand = hole.length ? describeOwnHand(hole, Array.isArray(state.board) ? state.board : []) : null;
   return `
     <div class="hero-zone ${isMyTurn() ? 'is-turn' : ''}">
       <div class="hero-cards" aria-label="הקלפים שלך">${cards}</div>
       <div class="hero-info">
         <strong>${esc(seat.name || you.name || 'אתה')}</strong>
+        ${ownHand ? `<span class="own-hand-tag" aria-label="מה יש לך עם השולחן: ${esc(ownHand.text)}"><b>יש לך: ${esc(ownHand.title)}</b>${ownHand.detail ? `<small>${esc(ownHand.detail)}</small>` : ''}</span>` : ''}
         <span>${bits.join(' · ')}</span>
         ${isMyTurn() ? '<span class="badge turn">▶ התור שלך</span>' : ''}
       </div>

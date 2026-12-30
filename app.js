@@ -968,7 +968,7 @@ function bestHand(cards) {
   walk(0);
   return best;
 }
-const CATEGORY_NAMES = ['קלף גבוה', 'זוג', 'שני זוגות', 'שלישייה', 'רצף', 'צבע', 'פול האוס', 'רביעייה', 'רצף בצבע'];
+const CATEGORY_NAMES = ['קלף גבוה', 'זוג', 'שני זוגות', 'שלישייה', 'סדרה', 'צבע', 'בית מלא', 'רביעייה', 'סדרה בצבע'];
 
 function preflopLabel(hero) {
   const [a, b] = [...hero].sort((x, y) => y.rank - x.rank);
@@ -1058,6 +1058,79 @@ function drawInfoFor(cards, board) {
   return { outs: improving.length, labels, flushOuts: flushOuts.length, straightOuts: straightOuts.length, overcardOuts: overcardOuts.length, drawOuts: new Set([...flushOuts, ...straightOuts].map(cardLabel)).size };
 }
 function drawInfo() { return drawInfoFor(table.hero, visibleBoard()); }
+const RANK_HE = { 14: 'אס', 13: 'מלך', 12: 'מלכה', 11: 'נסיך', 10: '10' };
+function rankNameHe(rank) { return RANK_HE[rank] || String(rank); }
+/* v0.36.0 — מה יש לי עם השולחן: עובדה מהיד שלי + הלוח הגלוי בלבד,
+   לא המלצה ולא קלפי יריב. תגית קבועה ליד היד, גם כשההמלצה מוסתרת. */
+function ownHandDescription() {
+  const board = visibleBoard();
+  const own = [...table.hero].sort((a, b) => b.rank - a.rank);
+  if (!board.length) {
+    const [a, b] = own;
+    const title = a.rank === b.rank ? `זוג ${rankNameHe(a.rank)} בכיס`
+      : `יד פתיחה ${rankNameHe(a.rank)}-${rankNameHe(b.rank)}`;
+    const detail = a.rank === b.rank ? 'זוג מוכן לפני הפלופ'
+      : `${a.suit === b.suit ? 'אותו סוג' : 'סוגים שונים'}${a.rank - b.rank === 1 ? ' · רצופים' : ''}`;
+    return { title, detail, text: `${title} · ${detail}` };
+  }
+  const known = [...table.hero, ...board];
+  const score = bestHand(known);
+  const cat = score[0]; const tie = score.slice(1);
+  const boardRanks = board.map((c) => c.rank);
+  let title;
+  if (cat === 8) title = tie[0] === 14 ? 'סדרה מלכותית בצבע' : `סדרה בצבע עד ${rankNameHe(tie[0])}`;
+  else if (cat === 7) title = `רביעיית ${rankNameHe(tie[0])}`;
+  else if (cat === 6) title = `בית מלא: ${rankNameHe(tie[0])} מעל ${rankNameHe(tie[1])}`;
+  else if (cat === 5) title = `צבע עד ${rankNameHe(tie[0])}`;
+  else if (cat === 4) title = `סדרה עד ${rankNameHe(tie[0])}`;
+  else if (cat === 3) title = `${table.hero[0].rank === table.hero[1].rank && boardRanks.includes(table.hero[0].rank) ? 'סט' : 'שלישייה'} ${rankNameHe(tie[0])}`;
+  else if (cat === 2) title = `שני זוגות: ${rankNameHe(tie[0])} ו${rankNameHe(tie[1])}`;
+  else if (cat === 1) {
+    const pocket = table.hero[0].rank === table.hero[1].rank && table.hero[0].rank === tie[0];
+    const usesHole = table.hero.some((c) => c.rank === tie[0]);
+    const place = pocket && tie[0] > Math.max(...boardRanks) ? 'בכיס, מעל הלוח'
+      : pocket ? 'בכיס' : !usesHole ? 'על הלוח'
+      : tie[0] === Math.max(...boardRanks) ? 'זוג עליון' : 'זוג בינוני/נמוך';
+    title = `זוג ${rankNameHe(tie[0])} · ${place}`;
+  } else title = `קלף גבוה ${rankNameHe(tie[0])}`;
+  const playsBoard = board.length === 5 && compareScores(score, bestHand(board)) === 0;
+  const draws = [];
+  if (board.length === 3 || board.length === 4) {
+    const knownIds = new Set(known.map(cardLabel));
+    const unknown = makeDeck().filter((c) => !knownIds.has(cardLabel(c)));
+    const flushOuts = []; const straightOuts = [];
+    for (const card of unknown) {
+      const next = bestHand([...known, card]);
+      const boardOnly = board.length + 1 >= 5 ? bestHand([...board, card]) : null;
+      if (boardOnly && compareScores(next, boardOnly) <= 0) continue;
+      if (cat < 5 && (next[0] === 5 || next[0] === 8)) flushOuts.push(card);
+      if (cat < 4 && (next[0] === 4 || next[0] === 8)) straightOuts.push(card);
+    }
+    const chanceText = (outs, what) => {
+      const nextPct = Math.round(outs / unknown.length * 100);
+      const riverPct = board.length === 3
+        ? Math.round((1 - ((unknown.length - outs) * (unknown.length - outs - 1)) / (unknown.length * (unknown.length - 1))) * 100)
+        : null;
+      return `${nextPct}% ל${what} בקלף הבא${riverPct !== null ? ` (${riverPct}% עד הריבר)` : ''}`;
+    };
+    if (flushOuts.length) draws.push(`משיכת צבע · ${chanceText(flushOuts.length, 'צבע')}`);
+    if (straightOuts.length) {
+      const completing = [...new Set(straightOuts.map((c) => c.rank))];
+      const knownRanks = new Set(known.map((c) => c.rank));
+      if (knownRanks.has(14)) knownRanks.add(1);
+      let openEnded = false;
+      for (let low = 2; low <= 11; low += 1) {
+        if ([low, low + 1, low + 2, low + 3].every((r) => knownRanks.has(r)) &&
+          completing.includes(low - 1 === 1 ? 14 : low - 1) && completing.includes(low + 4)) openEnded = true;
+      }
+      const kind = openEnded ? 'משיכת סדרה פתוחה' : completing.length >= 2 ? 'משיכת סדרה כפולה' : 'משיכת סדרה עם חור';
+      draws.push(`${kind} · ${chanceText(straightOuts.length, 'סדרה')}`);
+    }
+  }
+  const detail = playsBoard ? 'היד על הלוח — כולם משחקים אותה' : draws.join(' · ');
+  return { title, detail, text: detail ? `${title} · ${detail}` : title };
+}
+
 function boardTexture() {
   const board = visibleBoard();
   if (!board.length) return 'עדיין אין קלפים משותפים; ההחלטה תלויה ביד, במיקום ובמחיר.';
@@ -1137,7 +1210,8 @@ function analyzeTable() {
   return {
     equity: equityDetail.equity,
     equityDetail,
-    handLabel: madeHandLabel(),
+    handLabel: ownHandDescription().title,
+    ownHand: ownHandDescription(),
     category: board.length ? bestHand([...table.hero, ...board])[0] : 0,
     draw: drawInfo(),
     texture: boardTexture(),
@@ -3536,7 +3610,7 @@ function renderTable() {
           <div class="hero-seat${table.folded ? ' folded-hero' : ''}${!decisionOver ? ' turn-seat' : ''}${tableSession.dealerSeat === 0 ? ' dealer-seat' : ''}${winnerSeatClass(0)}">
             <span class="seat-label"><span class="seat-name">אתה · ${POSITION_LABELS[tableSettings.position]}${tableSession.dealerSeat === 0 ? ' · D' : ''}${winnerBadge(0)}</span>${seatStackHtml(0)}${seatActionHtml(0)}</span>
             <div class="card-row">${table.hero.map((card) => cardHtml(card)).join('')}</div>
-            <strong class="hero-hand-label">${esc(table.analysis.handLabel)}${table.folded ? ' (מחוץ ליד)' : ''}</strong>
+            <strong class="hero-hand-label" aria-label="מה יש לך עם השולחן: ${esc(table.analysis.ownHand.text)}">יש לך: ${esc(table.analysis.ownHand.title)}${table.folded ? ' (מחוץ ליד)' : ''}${table.analysis.ownHand.detail ? `<small>${esc(table.analysis.ownHand.detail)}</small>` : ''}</strong>
           </div>
           </div>
           ${adviceRail}
