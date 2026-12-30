@@ -631,3 +631,21 @@ body.in-room .app{min-height:0;overflow:hidden}
 .action-dock[aria-busy="true"] .dock-btn{opacity:.55;cursor:wait}
 .dock-waiting-row .dock-btn:disabled{opacity:.72;cursor:default}
 .dock-waiting-row .dock-status-btn{font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* v0.38.2 — תיקוני Lovable מסוננים */
+/* 1: בחדר כפתור השתקה אחד בלבד (בסרגל החדר), לא גם בכותרת. */
+body.in-room .topbar .sound-toggle{display:none}
+/* 2: גופן מתכווץ לפי אורך הטקסט (--chars מה-JS), בלי ellipsis/חיתוך ב-360. */
+.game-shell .advice-one-line strong{font-size:clamp(11px,calc((100vw - 96px)/(var(--chars,24)*0.52)),16.5px)}
+.game-shell .own-hand-tag b{font-size:clamp(11px,calc((100vw - 178px)/(var(--chars,16)*0.52)),15px)}
+.game-shell .advice-strip.is-result strong{white-space:normal;overflow:visible;text-overflow:clip;line-height:1.15;font-size:clamp(11px,calc((100vw - 44px)/(var(--chars,24)*0.52)),15px)}
+/* 5: דוק בגובה שמור — סוף יד (ספירה+כפתורים) לא מקפיץ קלפים/כפתורים;
+   רצועת ההמלצה נשארת גם כשבוחרים העלאה, שורות הגריד קבועות. */
+.game-shell .action-dock{min-height:104px;display:flex;flex-direction:column;justify-content:flex-end;gap:6px}
+.game-shell .next-hand-countdown{margin:0;padding:4px 6px;flex-wrap:nowrap;font-size:14px}
+.game-shell .next-hand-countdown button{min-height:38px;padding:4px 8px;font-size:13.5px;white-space:nowrap}
+.game-shell.is-raise-open{grid-template-rows:auto auto minmax(0,auto) minmax(0,1fr) auto auto auto}
+@media (orientation:landscape) and (max-height:560px){
+  .game-shell .action-dock{min-height:92px}
+  .game-shell .next-hand-countdown button{min-height:34px}
+}

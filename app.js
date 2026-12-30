@@ -250,7 +250,13 @@ function lockTableAction(ms = 350) {
   const now = Date.now();
   if (now < tableActionLockUntil) return false;
   tableActionLockUntil = now + ms;
-  document.querySelectorAll('.action-dock button').forEach((b) => { b.disabled = true; });
+  const locked = [...document.querySelectorAll('.action-dock button')];
+  locked.forEach((b) => { b.disabled = true; });
+  // v0.38.2: טיימר משחרר — אם לא היה רינדור מחדש, כפתורים לא נשארים נעולים.
+  setTimeout(() => {
+    if (Date.now() < tableActionLockUntil) return; // נעילה חדשה עדיין בתוקף
+    locked.forEach((b) => { if (b.isConnected) b.disabled = false; });
+  }, ms + 30);
   return true;
 }
 let table = null;
@@ -3660,7 +3666,7 @@ function renderTable() {
     : spectating ? `<aside class="advice-rail table-advice spectator-quiet" aria-live="polite" role="status"><strong>קיפלת · צופה בשקט עד היד הבאה</strong></aside>`
     : !tableSettings.showAdvice ? ''
     : `<aside class="advice-rail table-advice recommendation" aria-live="polite">
-      <button type="button" class="advice-one-line" data-advice-detail aria-label="פתח פירוט המלצה"><span aria-hidden="true">💡</span><strong>${esc(shortAdviceLine(rec))}</strong><span class="advice-more" aria-hidden="true">›</span></button>
+      <button type="button" class="advice-one-line" data-advice-detail aria-label="פתח פירוט המלצה"><span aria-hidden="true">💡</span><strong style="--chars:${shortAdviceLine(rec).length}">${esc(shortAdviceLine(rec))}</strong><span class="advice-more" aria-hidden="true">›</span></button>
     </aside>`;
 
   /* כל כפתורי המשחק על השולחן עצמו: סרגל עליון (משחק מחדש, המלצה, קריינות),
@@ -3750,7 +3756,7 @@ function renderTable() {
           <div class="hero-seat${table.folded ? ' folded-hero' : ''}${!decisionOver ? ' turn-seat' : ''}${tableSession.dealerSeat === 0 ? ' dealer-seat' : ''}${winnerSeatClass(0)}">
             <span class="seat-label"><span class="seat-name">אתה · ${POSITION_LABELS[tableSettings.position]}${tableSession.dealerSeat === 0 ? ' · D' : ''}${winnerBadge(0)}</span>${seatStackHtml(0)}${seatActionHtml(0)}</span>
             <div class="card-row">${table.hero.map((card) => cardHtml(card)).join('')}</div>
-            <strong class="hero-hand-label" aria-label="מה יש לך עם השולחן: ${esc(table.analysis.ownHand.text)}">יש לך: ${esc(shortHandTag(table.analysis.ownHand.title))}${table.folded ? ' · בחוץ' : ''}</strong>
+            <strong class="hero-hand-label" style="--chars:${('יש לך: ' + shortHandTag(table.analysis.ownHand.title)).length}" aria-label="מה יש לך עם השולחן: ${esc(table.analysis.ownHand.text)}">יש לך: ${esc(shortHandTag(table.analysis.ownHand.title))}${table.folded ? ' · בחוץ' : ''}</strong>
           </div>
           </div>
           ${adviceRail}

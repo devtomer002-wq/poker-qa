@@ -1770,3 +1770,8 @@ body.table-view .hero-hand-label{max-width:100%;white-space:nowrap;overflow:visi
 
 /* v0.38.0 — צופה שקט אחרי קיפול */
 .spectator-quiet{display:flex;align-items:center;justify-content:center;text-align:center}
+
+/* v0.38.2 — כפתור השתקה אחד במשחק; גופן מתכווץ לפי אורך, בלי חיתוך ב-360 */
+body.table-view .topbar .sound-toggle{display:none}
+body.table-view .advice-one-line strong{font-size:clamp(.68rem,calc((100vw - 72px)/(var(--chars,24)*0.52)),1.05rem)}
+body.table-view .hero-hand-label{font-size:clamp(.68rem,calc((100vw - 150px)/(var(--chars,16)*0.52)),.95rem)}

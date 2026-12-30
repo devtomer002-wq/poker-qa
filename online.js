@@ -81,8 +81,8 @@ function onlineNextHandHtml() {
     const label = state.nextHandPaused ? 'הספירה ליד הבאה מושהית' : 'המעבר האוטומטי ליד הבאה בוטל';
     if (!isHostView()) return `<div class="next-hand-countdown" role="status"><strong>${label}</strong><span>ממתין למארח</span></div>`;
     return `<div class="next-hand-countdown" role="status"><strong>${label}</strong>
-      <button type="button" data-action="next-hand-now" ${busy || !state.canStart ? 'disabled' : ''}>יד הבאה עכשיו</button>
-      <button type="button" data-action="next-hand-resume" ${busy ? 'disabled' : ''}>המשך ספירה 3 שניות</button>
+      <button type="button" data-action="next-hand-now" ${busy || !state.canStart ? 'disabled' : ''}>יד הבאה</button>
+      <button type="button" data-action="next-hand-resume" ${busy ? 'disabled' : ''}>המשך ספירה</button>
     </div>`;
   }
   const left = onlineNextHandLeft();
@@ -94,9 +94,9 @@ function onlineNextHandHtml() {
   }
   return `<div class="next-hand-countdown" role="status" aria-live="polite">
     <strong>יד הבאה בעוד <span data-online-next-count>${left}</span></strong>
-    <button type="button" data-action="next-hand-now" ${busy || !state.canStart ? 'disabled' : ''}>יד הבאה עכשיו</button>
+    <button type="button" data-action="next-hand-now" ${busy || !state.canStart ? 'disabled' : ''}>יד הבאה</button>
     <button type="button" data-action="next-hand-pause" ${busy ? 'disabled' : ''}>השהיה</button>
-    <button type="button" data-action="next-hand-cancel" ${busy ? 'disabled' : ''}>ביטול מעבר אוטומטי</button>
+    <button type="button" data-action="next-hand-cancel" ${busy ? 'disabled' : ''}>ביטול</button>
   </div>`;
 }
 const formValues = { hostName: 'תומר', totalSeats: 6, friendSeats: 3, joinName: '', ageConfirmed: false, manualRoomId: '', manualInviteToken: '' };
@@ -314,12 +314,6 @@ function inviteUrl(roomId, inviteToken) {
   const base = window.location.href.split('#')[0];
   return `${base}#join=${encodeURIComponent(roomId)}.${encodeURIComponent(inviteToken)}`;
 }
-function setHashToInvite(roomId, inviteToken) {
-  try {
-    history.replaceState(null, '', `#join=${encodeURIComponent(roomId)}.${encodeURIComponent(inviteToken)}`);
-  } catch { /* ignore */ }
-  joinParams = { roomId, inviteToken };
-}
 
 // ---------- שכבת שירות: הדגמה מקומית או שרת ----------
 async function ensureDemoService() {
@@ -448,6 +442,10 @@ function applyState(newState) {
   if (!newState || typeof newState !== 'object') {
     throw new Error('התקבל מצב לא תקין מהשירות.');
   }
+  // v0.38.2: באותו חדר, מצב ישן מהנוכחי לא דורס אותו (תגובות שרת מחוץ לסדר).
+  if (state && newState.roomId === state.roomId &&
+      Number.isFinite(Number(newState.v)) && Number.isFinite(Number(state.v)) &&
+      Number(newState.v) < Number(state.v)) return;
   const soundSnapshot = onlineSoundSnapshot(newState);
   if (soundBaselinePending) {
     // חזרה מניתוק/רקע/רענון: המצב הראשון הוא baseline, בלי replay ישן.
@@ -552,7 +550,7 @@ async function pollOnce() {
     const fresh = await api.getState({ roomId: cred.roomId, seatToken: cred.seatToken });
     pollFailures = 0;
     if (activeCred() !== cred) return;
-    if (!state || fresh.v !== state.v) {
+    if (!state || fresh.v > state.v) { // v0.38.2: תגובה ישנה לא דורסת חדשה
       clearError();
       applyState(fresh);
       schedulePoll(); // לפי המצב החדש (לובי/המתנה מהיר, התור שלי איטי)
@@ -633,7 +631,6 @@ async function doCreate() {
   activeRole = 'host';
   advice = null;
   storeSeat(result.roomId, result.hostSeatToken, invites);
-  if (invites[0]) setHashToInvite(result.roomId, invites[0].inviteToken);
   applyState(result.state);
   showNotice(DEMO
     ? 'החדר נוצר בהדגמה המקומית. אפשר לצרף חברים מדומים.'
@@ -654,6 +651,10 @@ async function doJoin() {
   activeRole = friendRole(seat);
   advice = null;
   storeSeat(result.roomId, result.seatToken, null);
+  // v0.38.2: אחרי הצטרפות מוחקים את קישור ההזמנה מהכתובת,
+  // כדי שרענון יחזיר לכיסא ולא לטופס ההצטרפות.
+  joinParams = null;
+  try { history.replaceState(null, '', window.location.pathname + window.location.search); } catch { /* ignore */ }
   applyState(result.state);
   showNotice('הצטרפת לחדר. ממתין שהמארח יתחיל.');
 }
@@ -719,7 +720,6 @@ async function doResetSeat(seat) {
   setHostInvite(resetSeatNumber, result.inviteToken, result.inviteExpiresAt);
   if (DEMO) delete creds.friends[resetSeatNumber]; // החבר המדומה הישן כבר לא תקף
   storeSeat(cred.roomId, cred.seatToken, cred.invites);
-  setHashToInvite(cred.roomId, result.inviteToken);
   advice = null;
   applyState(result.state);
   showNotice(`כיסא חבר ${resetSeatNumber} אופס. שלח את קישור ההזמנה החדש רק לחבר של הכיסא הזה.`);
@@ -850,7 +850,8 @@ function startScreenHtml() {
     <section class="panel">
       <h2>הצטרפות לחדר של חבר</h2>
       ${joinParams
-        ? '<p class="hint">הגעת מקישור הזמנה לכיסא שלך. רק שם ואישור גיל — וזהו.</p>'
+        ? `<p class="hint">הגעת מקישור הזמנה לכיסא שלך. רק שם ואישור גיל — וזהו.</p>
+           ${readStoredSeat(joinParams.roomId)?.seatToken ? `<button type="button" class="btn-ghost" data-action="resume-seat" ${busy ? 'disabled' : ''}>חזרה לכיסא השמור שלי בחדר הזה</button>` : ''}`
         : `<p class="hint">בדרך כלל מצטרפים מהקישור שהמארח שולח. אם יש לך קוד חדר וקוד הזמנה, אפשר להזין כאן.</p>
            <label class="field">קוד חדר
              <input type="text" id="manual-room" dir="ltr" value="${esc(formValues.manualRoomId)}">
@@ -931,18 +932,6 @@ function boardHtml() {
   const slots = [];
   for (let i = 0; i < 5; i++) slots.push(cardHtml(board[i] || null, false));
   return `<div class="board" aria-label="קלפי השולחן">${slots.join('')}</div>`;
-}
-
-function winnersHtml() {
-  if (state.phase !== 'hand_over' || !Array.isArray(state.winners) || !state.winners.length) return '';
-  const nameOf = (seatNum) => {
-    const s = (state.seats || []).find((x) => x.seat === seatNum);
-    return s ? s.name : ('כיסא ' + seatNum);
-  };
-  const lines = state.winners.map((w) =>
-    `<div>🏆 ${esc(nameOf(w.seat))} זכה ב-${num(w.amount)} נקודות${w.hand ? ' — ' + esc(w.hand) : ''}</div>`
-  ).join('');
-  return `<div class="winners">${lines}</div>`;
 }
 
 function infoBarHtml() {
@@ -1142,9 +1131,14 @@ function shortAdviceLine(a) {
 
 function adviceStripHtml() {
   if (state.phase === 'hand_over') {
-    const w = (state.winners || [])[0];
+    // v0.38.2: תיקו מציג את כל הזוכים ברצועה אחת, גופן מתכווץ לפי אורך.
+    const winners = state.winners || [];
     const nameOf = (seatNum) => ((state.seats || []).find((x) => x.seat === seatNum) || {}).name || ('כיסא ' + seatNum);
-    return `<div class="advice-strip is-result" role="status"><strong>${w ? `🏆 ${esc(nameOf(w.seat))} זכה ב־${ltr(num(w.amount))}${w.hand ? ' · ' + esc(w.hand) : ''}` : 'היד הסתיימה'}</strong></div>`;
+    const hand = winners.length && winners.every((w) => w.hand === winners[0].hand) ? winners[0].hand : '';
+    const text = winners.length
+      ? `🏆 ${winners.map((w) => `${nameOf(w.seat)} +${num(w.amount)}`).join(' · ')}${hand ? ' · ' + hand : ''}`
+      : 'היד הסתיימה';
+    return `<div class="advice-strip is-result" role="status"><strong style="--chars:${text.length}">${esc(text)}</strong></div>`;
   }
   if (state.phase !== 'playing') {
     return `<div class="advice-strip" role="status"><span>${esc(state.message || 'לובי — ממתינים להתחלה')}</span></div>`;
@@ -1164,10 +1158,11 @@ function adviceStripHtml() {
   }
   // v0.36.2: רצועה מקופלת — שורה אחת בלבד, פעולה וסכום.
   // הסיבה, הסיכוי ומה לא לעשות עוברים למגירת הפירוט בלחיצה.
+  const line = shortAdviceLine(advice);
   return `
     <div class="advice-strip is-open" role="status">
       <button type="button" class="advice-one-line" data-action="advice-detail" aria-label="פתח פירוט המלצה">
-        <span aria-hidden="true">💡</span><strong>${esc(shortAdviceLine(advice))}</strong><span class="advice-more" aria-hidden="true">›</span>
+        <span aria-hidden="true">💡</span><strong style="--chars:${line.length}">${esc(line)}</strong><span class="advice-more" aria-hidden="true">›</span>
       </button>
       <button type="button" class="advice-close-x" data-action="advice-close" aria-label="סגור המלצה">✕</button>
     </div>`;
@@ -1226,7 +1221,7 @@ function heroHtml() {
       <div class="hero-cards" aria-label="הקלפים שלך">${cards}</div>
       <div class="hero-info">
         <strong>${esc(seat.name || you.name || 'אתה')}</strong>
-        ${ownHand ? `<span class="own-hand-tag" aria-label="מה יש לך עם השולחן: ${esc(ownHand.text)}"><b>יש לך: ${esc(shortHandTag(ownHand.title))}</b></span>` : ''}
+        ${ownHand ? `<span class="own-hand-tag" aria-label="מה יש לך עם השולחן: ${esc(ownHand.text)}"><b style="--chars:${('יש לך: ' + shortHandTag(ownHand.title)).length}">יש לך: ${esc(shortHandTag(ownHand.title))}</b></span>` : ''}
         <span>${bits.join(' · ')}</span>
         ${isMyTurn() ? '<span class="badge turn">▶ התור שלך</span>' : ''}
       </div>
@@ -1258,10 +1253,9 @@ function roomHtml() {
     <section class="board-zone" aria-label="שולחן">
       <p class="message-line" aria-live="polite">${esc(state.message || '')}</p>
       ${boardHtml()}
-      ${winnersHtml()}
     </section>
     ${heroHtml()}
-    ${raiseOpen ? '' : adviceStripHtml()}
+    ${adviceStripHtml()}
     <div class="action-dock" aria-busy="${busy ? 'true' : 'false'}">${dockHtml()}</div>
     ${drawerHtml()}
   </div>`;
@@ -1282,7 +1276,8 @@ appEl.addEventListener('click', (event) => {
   if (!btn || btn.disabled) return;
   const action = btn.dataset.action;
   if (busy && !['drawer-close', 'advice-close'].includes(action)) return;
-  if (action === 'simulate-friend') run(doSimulateFriend);
+  if (action === 'resume-seat' && joinParams) { const roomId = joinParams.roomId; joinParams = null; run(() => resumeStoredSeat(roomId)); }
+  else if (action === 'simulate-friend') run(doSimulateFriend);
   else if (action === 'view-host') run(() => doToggleView('host'));
   else if (action === 'view-friend') run(() => doToggleView(friendRole(Number(btn.dataset.seat) || 1)));
   else if (action === 'next-hand-now') run(() => doStart(false), { refreshOnError: true });
@@ -1377,9 +1372,16 @@ window.addEventListener('online', () => resumeQuietly());
 async function init() {
   render();
   if (DEMO) return; // בהדגמה החדר חי רק בדף; רענון מתחיל מחדש.
-  // משחק מרחוק: ניסיון חזרה לחדר קיים מה-sessionStorage (לפי חדר).
-  let roomId = joinParams ? joinParams.roomId : readLastRoom();
+  // v0.38.2: קישור הזמנה קודם לכיסא שמור — פתיחת #join= מציגה טופס
+  // הצטרפות, לא מחזירה מארח/חבר קודם לכיסא שלו. חזרה לכיסא שמור
+  // היא בלחיצה מפורשת על כפתור במסך הפתיחה.
+  if (joinParams) return;
+  const roomId = readLastRoom();
   if (!roomId) return;
+  await resumeStoredSeat(roomId);
+}
+
+async function resumeStoredSeat(roomId) {
   const stored = readStoredSeat(roomId);
   if (!stored || !stored.seatToken) return;
   busy = true;
@@ -1408,7 +1410,7 @@ async function init() {
     } else {
       // ניתוק חולף: לא מוחקים טוקן ולא מאבדים כיסא; מנסים שוב לבד.
       showError(new Error('החיבור נקטע. הכיסא שלך שמור — מנסים לחזור אליו…'));
-      setTimeout(() => { if (!state && !busy) init(); }, 3000);
+      setTimeout(() => { if (!state && !busy && !joinParams) resumeStoredSeat(roomId); }, 3000);
     }
   } finally {
     busy = false;
