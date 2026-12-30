@@ -135,8 +135,20 @@ const RANK_HE = { 14: 'אס', 13: 'מלך', 12: 'מלכה', 11: 'נסיך', 10: 
 export const rankNameHe = (rank) => RANK_HE[rank] || String(rank);
 const pctHe = (value) => `${Math.round(value * 100)}%`;
 
-/* תיאור עובדתי של היד שלי בלבד: קלפי הכיס שלי + הלוח הגלוי.
-   לא המלצה ולא מידע על יריבים. משמש תגית ליד היד ביחיד ובחברים. */
+function bestCombo(cards) {
+  let best = null;
+  const n = cards.length;
+  for (let a = 0; a < n; a++) for (let b = a + 1; b < n; b++) for (let c = b + 1; c < n; c++)
+    for (let d = c + 1; d < n; d++) for (let e = d + 1; e < n; e++) {
+      const combo = [cards[a], cards[b], cards[c], cards[d], cards[e]];
+      const r = evaluate5(combo);
+      if (!best || compareScores(r.score, best.score) > 0) best = { ...r, combo };
+    }
+  return best;
+}
+
+/* v0.36.1 — אישי, לא של הלוח: מפריד מה שני הקלפים שלי מוסיפים ממה
+   שהלוח נותן לכולם. קלף גבוה/זוג שעל הלוח לא מוצג כיד אישית. */
 export function describeOwnHand(hole, board = []) {
   if (!Array.isArray(hole) || hole.length !== 2) return { title: '', detail: '', draws: [], text: '' };
   const own = [...hole].sort((a, b) => rankOf(b) - rankOf(a));
@@ -144,58 +156,110 @@ export function describeOwnHand(hole, board = []) {
     const [a, b] = own;
     const suited = suitOf(a) === suitOf(b);
     const title = rankOf(a) === rankOf(b)
-      ? `זוג ${rankNameHe(rankOf(a))} בכיס`
-      : `יד פתיחה ${rankNameHe(rankOf(a))}-${rankNameHe(rankOf(b))}`;
+      ? `זוג ${rankNameHe(rankOf(a))} בכיס שלך`
+      : `יד פתיחה ${rankNameHe(rankOf(a))}-${rankNameHe(rankOf(b))} שלך`;
     const detail = rankOf(a) === rankOf(b)
-      ? 'זוג מוכן לפני הפלופ'
-      : `${suited ? 'אותו סוג' : 'סוגים שונים'}${rankOf(a) - rankOf(b) === 1 ? ' · רצופים' : ''}`;
-    return { title, detail, draws: [], text: `${title} · ${detail}` };
+      ? 'זוג מוכן משני הקלפים שלך'
+      : `אין זוג עדיין · ${suited ? 'אותו סוג' : 'סוגים שונים'}${rankOf(a) - rankOf(b) === 1 ? ' · רצופים' : ''}`;
+    return { title, detail, draws: [], relative: rankOf(a) === rankOf(b) ? 'יד מוכנה; החוזק תלוי בגובה הזוג ובפעולות' : 'אין יד מוכנה; החוזק תלוי במיקום ובפעולות', text: `${title} · ${detail}` };
   }
 
   const known = [...hole, ...board];
-  const best = bestHand(known);
+  const best = bestCombo(known);
   const cat = best.score[0];
   const tie = best.score.slice(1);
   const boardRanks = board.map(rankOf);
-  const boardBest = board.length >= 5 ? bestHand(board) : null;
-  const playsBoard = Boolean(boardBest && compareScores(best.score, boardBest.score) === 0);
-  let title;
-  if (cat === 8) title = tie[0] === 14 ? 'סדרה מלכותית בצבע' : `סדרה בצבע עד ${rankNameHe(tie[0])}`;
-  else if (cat === 7) title = `רביעיית ${rankNameHe(tie[0])}`;
-  else if (cat === 6) title = `בית מלא: ${rankNameHe(tie[0])} מעל ${rankNameHe(tie[1])}`;
-  else if (cat === 5) title = `צבע עד ${rankNameHe(tie[0])}`;
-  else if (cat === 4) title = `סדרה עד ${rankNameHe(tie[0])}`;
-  else if (cat === 3) {
-    const pocket = rankOf(hole[0]) === rankOf(hole[1]) && boardRanks.includes(rankOf(hole[0]));
-    title = `${pocket ? 'סט' : 'שלישייה'} ${rankNameHe(tie[0])}`;
-  } else if (cat === 2) title = `שני זוגות: ${rankNameHe(tie[0])} ו${rankNameHe(tie[1])}`;
-  else if (cat === 1) {
+  const holeRanks = hole.map(rankOf);
+  const boardHigh = Math.max(...boardRanks);
+  const ownHigh = Math.max(...holeRanks);
+  const countIn = (cards, rank) => cards.filter((c) => rankOf(c) === rank).length;
+  const holeInBest = best.combo.filter((c) => hole.includes(c));
+  const pairName = (rank) => ({14:'אס',13:'מלכים',12:'מלכות',11:'נסיכים'}[rank] || String(rank));
+  const kickerInfo = (rank) => {
+    if (!rank) return '';
+    const mine = hole.some((c) => rankOf(c) === rank && holeInBest.includes(c));
+    return mine ? `קיקר ${rankNameHe(rank)} שלך` : `קיקר ${rankNameHe(rank)} מהלוח לכולם`;
+  };
+  let title; let personal = ''; let relative = '';
+
+  if (cat === 0) {
+    title = `אין זוג — רק ${rankNameHe(ownHigh)} גבוה שלך`;
+    personal = ownHigh > boardHigh
+      ? `היתרון היחיד שלך הוא ${rankNameHe(ownHigh)} גבוה, מעל ${rankNameHe(boardHigh)} שעל הלוח לכולם`
+      : `הלוח נותן לכולם ${rankNameHe(boardHigh)} גבוהה; היא לא יתרון שלך`;
+    relative = 'חלש מול כל זוג של יריב';
+  } else if (cat === 1) {
     const pairRank = tie[0];
-    const pocket = rankOf(hole[0]) === rankOf(hole[1]) && rankOf(hole[0]) === pairRank;
-    const usesHole = hole.some((c) => rankOf(c) === pairRank);
-    const place = pocket && pairRank > Math.max(...boardRanks) ? 'בכיס, מעל הלוח'
-      : pocket ? 'בכיס'
-      : !usesHole ? 'על הלוח'
-      : pairRank === Math.max(...boardRanks) ? 'זוג עליון' : 'זוג בינוני/נמוך';
-    title = `זוג ${rankNameHe(pairRank)} · ${place}`;
-  } else title = `קלף גבוה ${rankNameHe(tie[0])}`;
+    const inHole = countIn(hole, pairRank);
+    const kicker = tie[1];
+    if (inHole === 2) {
+      const place = pairRank > boardHigh ? 'מעל הלוח' : 'מתחת לחלק מהלוח';
+      title = `זוג ${pairName(pairRank)} בכיס שלך · ${place}`;
+      personal = `הזוג משני הקלפים שלך · ${kickerInfo(kicker)}`;
+      relative = pairRank > boardHigh ? 'חזק יחסית, אבל פגיע לשני זוגות ומעלה' : 'בינוני־חלש: קלפים גבוהים בלוח כבר מעליך';
+    } else if (inHole === 1) {
+      const sortedBoard = [...new Set(boardRanks)].sort((a, b) => b - a);
+      const place = pairRank === sortedBoard[0] ? 'זוג עליון' : pairRank === sortedBoard[1] ? 'זוג שני' : 'זוג נמוך';
+      title = `זוג ${pairName(pairRank)} שלך · ${place}`;
+      personal = `קלף אחד שלך מתחבר ללוח · ${kickerInfo(kicker)}`;
+      relative = place === 'זוג עליון'
+        ? (kicker >= 13 ? 'חזק מול זוג עליון חלש, פגיע לשני זוגות ומעלה' : 'בינוני: אותו זוג עם קיקר טוב יותר מנצח אותך')
+        : 'בינוני־חלש מול זוג גבוה יותר';
+    } else {
+      title = `אין זוג שלך — הלוח נותן לכולם זוג ${pairName(pairRank)}`;
+      personal = `היתרון האישי היחיד הוא ${kickerInfo(kicker)}`;
+      relative = 'חלש: כל קלף שמתחבר ללוח מנצח אותך, רק קיקר מפריד';
+    }
+  } else if (cat === 2) {
+    const [highPair, lowPair] = tie;
+    const highMine = countIn(hole, highPair) > 0;
+    const lowMine = countIn(hole, lowPair) > 0;
+    if (highMine && lowMine) title = `שני זוגות שלך: ${rankNameHe(highPair)} ו${rankNameHe(lowPair)}`;
+    else if (highMine || lowMine) {
+      const mine = highMine ? highPair : lowPair;
+      const boards = highMine ? lowPair : highPair;
+      title = `שני זוגות: זוג ${pairName(mine)} שלך + זוג ${pairName(boards)} מהלוח`;
+    } else title = `אין שני זוגות שלך — הלוח נותן לכולם ${rankNameHe(highPair)} ו${rankNameHe(lowPair)}`;
+    personal = `${highMine && lowMine ? 'שני הקלפים שלך עובדים' : highMine || lowMine ? 'רק זוג אחד שלך' : 'אין זוג אישי'} · ${kickerInfo(tie[2])}`;
+    relative = highMine && lowMine ? 'חזק, אבל פגיע לסט ולשני זוגות גבוהים יותר' : 'בינוני: חלק מהיד משותף לכולם';
+  } else if (cat === 3) {
+    const rank = tie[0]; const inHole = countIn(hole, rank);
+    if (inHole === 2) title = `סט ${rankNameHe(rank)} שלך`;
+    else if (inHole === 1) title = `שלישיית ${rankNameHe(rank)} עם קלף אחד שלך`;
+    else title = `אין שלישייה שלך — הלוח נותן לכולם שלישיית ${rankNameHe(rank)}`;
+    personal = `${inHole ? 'הקלפים שלך בונים את השלישייה' : 'רק הקיקר שלך מפריד'} · ${kickerInfo(tie[1])}`;
+    relative = inHole ? 'חזק מאוד יחסית לזוג ושני זוגות' : 'בינוני־חלש: היד משותפת ורק קיקר מפריד';
+  } else if (cat === 4 || cat === 5 || cat === 8) {
+    const name = cat === 4 ? 'סדרה' : cat === 5 ? 'צבע' : tie[0] === 14 ? 'סדרה מלכותית בצבע' : 'סדרה בצבע';
+    if (!holeInBest.length) {
+      title = `אין ${name} שלך — היא על הלוח לכולם`;
+      personal = 'הקלפים שלך לא משפרים את היד שעל הלוח';
+      relative = 'היד משותפת; יריב עם קלף משפר מנצח';
+    } else {
+      title = `${name} שלך עד ${rankNameHe(tie[0])}`;
+      personal = holeInBest.length === 2 ? 'שני הקלפים שלך חלק מהיד' : `הקלף שלך ${rankNameHe(rankOf(holeInBest[0]))} משלים אותה`;
+      relative = cat === 5 && tie[0] < 14 ? 'חזק, אבל צבע גבוה יותר אפשרי' : 'חזק מאוד מול ידיים רגילות';
+    }
+  } else if (cat === 6 || cat === 7) {
+    const name = cat === 6 ? `בית מלא ${rankNameHe(tie[0])} מעל ${rankNameHe(tie[1])}` : `רביעיית ${rankNameHe(tie[0])}`;
+    const mine = holeInBest.length;
+    title = mine ? `${name} עם ${mine === 2 ? 'שני הקלפים שלך' : 'קלף אחד שלך'}` : `אין יד אישית — ${name} על הלוח לכולם`;
+    personal = mine ? 'הקלפים שלך חלק מהיד החזקה' : 'הקלפים שלך לא משפרים את הלוח';
+    relative = mine ? 'חזק מאוד' : 'היד משותפת לכולם';
+  }
 
   const draws = [];
   if (board.length === 3 || board.length === 4) {
     const knownSet = new Set(known);
     const unknown = makeDeck().filter((c) => !knownSet.has(c));
-    const flushOuts = [];
-    const straightOuts = [];
+    const flushOuts = []; const straightOuts = []; const pairOuts = [];
     for (const card of unknown) {
       const next = bestHand([...known, card]);
-      // אאוט נחשב רק אם קלף הכיס שלי באמת תורם מעבר ללוח.
       const boardOnly = board.length + 1 >= 5 ? bestHand([...board, card]) : null;
       if (boardOnly && compareScores(next.score, boardOnly.score) <= 0) continue;
-      if (cat < 5 && next.score[0] >= 5 && next.score[0] !== 6 && next.score[0] !== 7) {
-        // צבע/סדרה בצבע בלבד; בית מלא/רביעייה אינם משיכת צבע.
-        if (next.score[0] === 5 || next.score[0] === 8) flushOuts.push(card);
-      }
+      if (cat < 5 && (next.score[0] === 5 || next.score[0] === 8)) flushOuts.push(card);
       if (cat < 4 && (next.score[0] === 4 || next.score[0] === 8)) straightOuts.push(card);
+      if (cat === 0 && next.score[0] === 1 && holeRanks.includes(rankOf(card))) pairOuts.push(card);
     }
     const chance = (outs) => {
       const nextCard = outs / unknown.length;
@@ -206,10 +270,8 @@ export function describeOwnHand(hole, board = []) {
     };
     if (flushOuts.length) {
       const c = chance(flushOuts.length);
-      draws.push({
-        kind: 'flush', outs: flushOuts.length, ...c,
-        text: `משיכת צבע · ${pctHe(c.nextCard)} לצבע בקלף הבא${board.length === 3 ? ` (${pctHe(c.byRiver)} עד הריבר)` : ''}`,
-      });
+      draws.push({ kind: 'flush', outs: flushOuts.length, ...c,
+        text: `משיכת צבע שלך · ${flushOuts.length} אאוטים · ${pctHe(c.nextCard)} לצבע בקלף הבא${board.length === 3 ? ` (${pctHe(c.byRiver)} עד הריבר)` : ''}` });
     }
     if (straightOuts.length) {
       const completingRanks = [...new Set(straightOuts.map(rankOf))].sort((a, b) => a - b);
@@ -220,14 +282,29 @@ export function describeOwnHand(hole, board = []) {
         if ([low, low + 1, low + 2, low + 3].every((r) => knownRanks.has(r)) &&
             completingRanks.includes(low - 1 === 1 ? 14 : low - 1) && completingRanks.includes(low + 4)) openEnded = true;
       }
-      const kind = openEnded ? 'משיכת סדרה פתוחה' : completingRanks.length >= 2 ? 'משיכת סדרה כפולה' : 'משיכת סדרה עם חור';
+      const kind = openEnded ? 'משיכת סדרה פתוחה שלך' : completingRanks.length >= 2 ? 'משיכת סדרה כפולה שלך' : 'משיכת סדרה עם חור שלך';
       const c = chance(straightOuts.length);
-      draws.push({
-        kind: 'straight', outs: straightOuts.length, completingRanks, ...c,
-        text: `${kind} · ${pctHe(c.nextCard)} לסדרה בקלף הבא${board.length === 3 ? ` (${pctHe(c.byRiver)} עד הריבר)` : ''}`,
-      });
+      draws.push({ kind: 'straight', outs: straightOuts.length, completingRanks, ...c,
+        text: `${kind} · ${straightOuts.length} אאוטים · ${pctHe(c.nextCard)} לסדרה בקלף הבא${board.length === 3 ? ` (${pctHe(c.byRiver)} עד הריבר)` : ''}` });
+    }
+    if (pairOuts.length && !draws.length) {
+      const c = chance(pairOuts.length);
+      const targets = [...new Set(pairOuts.map(rankOf))].sort((a, b) => b - a).map(rankNameHe).join('/');
+      draws.push({ kind: 'pair', outs: pairOuts.length, ...c,
+        text: `${pairOuts.length} אאוטים לזוג ${targets} שלך · ${pctHe(c.nextCard)} בקלף הבא${board.length === 3 ? ` (${pctHe(c.byRiver)} עד הריבר)` : ''}` });
     }
   }
-  const detail = playsBoard ? 'היד על הלוח — כולם משחקים אותה' : draws.map((d) => d.text).join(' · ');
-  return { title, detail, draws, category: cat, text: detail ? `${title} · ${detail}` : title };
+  const detail = [personal, relative, ...draws.map((d) => d.text)].filter(Boolean).join(' · ');
+  return { title, detail, draws, category: cat, personal, relative, text: `${title} · ${detail}` };
+}
+
+/* חוזק יחסי קצר מול טווח/פעולות, להמלצה בלבד. equity כבר מותאם
+   למספר היריבים; facingBet מסמן שהטווח שמולך הראה כוח. */
+export function relativeStrengthText({ equity = 0, opponents = 1, facingBet = false } = {}) {
+  const who = opponents === 1 ? 'מול יריב פעיל אחד' : `מול ${opponents} יריבים פעילים`;
+  const action = facingBet ? 'אחרי ההימור/העלאה מולך' : 'בלי הימור מולך';
+  if (equity >= 0.72) return `חזק ${who} ${action}`;
+  if (equity >= 0.56) return `מוביל במעט ${who} ${action}, לא יד לנפח בלי גבול`;
+  if (equity >= 0.42) return `בינוני ופגיע ${who} ${action}`;
+  return `מאחור ${who} ${action}; צריך מחיר טוב או משיכה`;
 }

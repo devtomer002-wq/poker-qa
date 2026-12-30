@@ -1,7 +1,7 @@
 // Authoritative room service. Runs in the Supabase Edge Function (real remote play)
 // and in-page for the clearly-labelled local demo. The server is dealer/judge:
 // deck and hole cards never leave it except through the filtered projection.
-import { makeDeck, shuffled, bestHand, awardPots, equityMonteCarlo, rankOf } from './engine.mjs';
+import { makeDeck, shuffled, bestHand, awardPots, equityMonteCarlo, rankOf, describeOwnHand, relativeStrengthText } from './engine.mjs';
 
 export const START_STACK = 200, SMALL_BLIND = 2, BIG_BLIND = 4;
 export const INVITE_TTL_MS = 2 * 60 * 60 * 1000; // invite link: 2 hours, one-time
@@ -361,6 +361,7 @@ export class PokerRoomService {
     const active = room.seats.filter((x) => x.seat !== seat.seat && !x.folded);
     const opponents = active.length;
     const equity = equityMonteCarlo(seat.hole, board, Math.max(1, opponents), 500, this.rng);
+    const personalHand = describeOwnHand(seat.hole, board);
     const pot = this.#pot(room);
     const toCall = Math.max(0, room.currentBet - seat.bet);
     const required = toCall ? toCall / (pot + toCall) : 0;
@@ -460,8 +461,11 @@ export class PokerRoomService {
       else if (equity >= required + 0.03) { action = 'call'; headline = `להשוות ${toCall}`; detail = 'המחיר הוגן מול הסיכוי; העלאה הייתה מקפלת בעיקר ידיים חלשות.'; }
       else { action = 'fold'; headline = 'קיפול'; detail = 'המחיר גבוה מהסיכוי ואין מספיק קיפולים לבלוף; שמור ז׳טונים למצב טוב יותר.'; }
     }
+    const relativeEquity = Math.max(0, equity - (toCall ? 0.07 : 0) - (opponents >= 3 && toCall ? 0.03 : 0));
+    const relativeStrength = relativeStrengthText({ equity: relativeEquity, opponents: Math.max(1, opponents), facingBet: toCall > 0 });
+    detail = `${personalHand.text}. ${relativeStrength}. ${detail}`;
     return {
-      headline, detail, action, raiseIntent,
+      headline, detail, action, raiseIntent, personalHand, relativeStrength,
       equityPct: Math.round(equity * 100), requiredPct: Math.round(required * 100),
       pot, heroStack: seat.stack, opponentStacks, effectiveStack, spr: Number(spr.toFixed(1))
     };
