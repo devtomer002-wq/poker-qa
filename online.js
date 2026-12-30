@@ -31,6 +31,8 @@ let realtimeHeartbeat = null;
 let advice = null;                   // המלצה פתוחה (מארח בלבד)
 let adviceContextKey = null;
 let raiseAmount = null;              // נשמר בין רינדורים כדי לא לאפס סליידר
+let raiseOpen = false;               // בורר העלאה פתוח בתוך אזור הכפתורים
+let drawerOpen = null;               // 'invites' | 'advice' | 'demo' — מגירה צפה, לא דוחפת כפתורים
 let joinParams = parseJoinHash();    // {roomId, inviteToken} מהקישור, אם יש
 let expiredNotice = null;            // הודעת פג תוקף במסך הפתיחה (מארח יוצר חדש / חבר מבקש קישור)
 let stateReceivedAt = 0;             // לחישוב זמן נותר מול שעון השרת
@@ -676,6 +678,8 @@ async function doAct(type) {
   }
   advice = null;
   adviceContextKey = null;
+  raiseOpen = false;
+  if (drawerOpen === 'advice') drawerOpen = null;
   const fresh = await api.act(payload);
   applyState(fresh);
 }
@@ -685,6 +689,7 @@ async function doAdvice() {
   const result = await api.advice({ roomId: cred.roomId, seatToken: cred.seatToken });
   advice = result;
   adviceContextKey = adviceKeyFor(state);
+  if (result.raiseIntent) raiseAmount = result.raiseIntent.sizing;
   render();
 }
 
@@ -727,6 +732,7 @@ function doLeave() {
 
 // ---------- רינדור ----------
 function render() {
+  document.body.classList.toggle('in-room', !!(state && activeCred()));
   demoBannerEl.hidden = !DEMO;
   modeChipEl.hidden = false;
   modeChipEl.textContent = DEMO ? 'הדגמה מקומית' : 'משחק מרחוק';
@@ -830,7 +836,7 @@ function seatHtml(seat) {
   if (seat.folded && state.phase !== 'lobby' && !seat.waiting) badges.push('<span class="badge folded-b">קיפל</span>');
   if (seat.allin) badges.push('<span class="badge allin-b">כל הערימה</span>');
   const meta = [];
-  if (seat.bet > 0) meta.push(`הימר ${num(seat.bet)}`);
+  if (seat.bet > 0) meta.push(`הימר ${ltr(num(seat.bet))}`);
   if (seat.contributed > 0 && seat.contributed !== seat.bet) meta.push(`סך ביד ${num(seat.contributed)}`);
   if (seat.lastAction) meta.push(esc(actionLabel(seat.lastAction)));
   return `
@@ -838,7 +844,7 @@ function seatHtml(seat) {
       <div class="seat-name">${esc(seat.name || ('כיסא ' + seat.seat))}</div>
       <div class="seat-role">${esc(ROLE_LABELS[seat.role] || seat.role || '')}</div>
       <div class="seat-cards">${cards}</div>
-      <div class="seat-stack">${num(seat.stack)} נק׳</div>
+      <div class="seat-stack">${ltr(num(seat.stack))} נק׳</div>
       <div class="seat-meta">${meta.join(' · ')}</div>
       ${badges.length ? `<div class="badges">${badges.join('')}</div>` : ''}
     </div>`;
@@ -931,67 +937,89 @@ function demoToggleHtml() {
     </section>`;
 }
 
-function lobbyPanelHtml() {
-  scheduleOnlineNextHand();
-  const host = isHostView();
-  const parts = [];
-  if (state.phase === 'hand_over') parts.push(onlineNextHandHtml());
-  if (host) {
-    const waiting = state.waitingFriendCount ?? (state.seats || []).filter((x) => x.waiting).length;
-    if (DEMO && waiting > 0) {
-      parts.push(`<button type="button" class="btn-primary btn-big" data-action="simulate-friend" ${busy ? 'disabled' : ''}>צרף חבר מדומה לכיסא הבא</button>`);
-    }
-    parts.push(`
-      <button type="button" class="btn-primary btn-big" data-action="start" ${busy || !state.canStart ? 'disabled' : ''}>
-        ${state.phase === 'hand_over' ? 'יד חדשה' : 'התחל משחק'}
-      </button>
-      ${waiting > 0 ? `<p class="hint">עוד ממתינים ל־${num(waiting)} חברים. ההתחלה הרגילה תתאפשר כשכולם יצטרפו.</p>
-      <button type="button" class="btn-big" data-action="start-with-bots" ${busy || !state.canStartWithBots ? 'disabled' : ''}>החלף ממתינים בבוטים והתחל</button>` : ''}`);
-  } else {
-    parts.push(`<p class="waiting">${state.phase === 'hand_over' ? 'היד הבאה תתחיל אוטומטית…' : 'ממתין שהמארח יתחיל את המשחק…'}</p>`);
-  }
-  return `<section class="panel"><h2>${state.phase === 'hand_over' ? 'היד הסתיימה' : 'לובי'}</h2>${parts.join('')}</section>`;
-}
+/* v0.35.0 — שלד מסך אחד: סרגל קצר, יריבים, לוח+קופה, יד שלי גדולה,
+   רצועת סטטוס/המלצה בגובה קבוע, ודוק כפתורים תחתון. הזמנות ופירוט
+   המלצה במגירה צפה שלא דוחפת את הכפתורים. חבר בלי אזור המלצה בכלל. */
+function ltr(value) { return `<bdi class="ltr-num">${esc(value)}</bdi>`; }
 
-function actionsHtml() {
+function dockHtml() {
+  if (state.phase !== 'playing') return lobbyDockHtml();
   if (!isMyTurn()) {
     const turnSeat = (state.seats || []).find((s) => s.seat === state.turn);
     const who = turnSeat ? turnSeat.name : 'שחקן אחר';
-    return `<section class="panel"><p class="waiting">התור של ${esc(who)}…</p></section>`;
+    return `<div class="dock-waiting" role="status">התור של ${esc(who)}…</div>`;
   }
   const you = state.you;
   const toCall = Number(state.toCall) || 0;
   const maxRaiseTo = Number(state.maxRaiseTo) || 0;
   const minRaiseTo = Math.min(Number(state.minRaiseTo) || 0, maxRaiseTo);
   const canRaise = maxRaiseTo > (Number(state.currentBet) || 0) && you.stack > toCall;
-  if (canRaise) {
-    if (raiseAmount === null || raiseAmount < minRaiseTo || raiseAmount > maxRaiseTo) {
-      raiseAmount = minRaiseTo;
-    }
+  if (canRaise && (raiseAmount === null || raiseAmount < minRaiseTo || raiseAmount > maxRaiseTo)) {
+    raiseAmount = (advice && advice.raiseIntent)
+      ? Math.max(minRaiseTo, Math.min(maxRaiseTo, advice.raiseIntent.sizing))
+      : minRaiseTo;
   }
   const callLabel = toCall >= you.stack
-    ? `להשוות ${num(you.stack)} (כל הערימה)`
-    : `להשוות ${num(toCall)}`;
+    ? `השוואה ${num(you.stack)} · הכול`
+    : `השוואה ${num(toCall)}`;
+  const mainButtons = `
+    <button type="button" class="btn-fold dock-btn" data-action="act-fold" ${busy ? 'disabled' : ''}>קיפול</button>
+    ${toCall === 0
+      ? `<button type="button" class="btn-call dock-btn" data-action="act-check" ${busy ? 'disabled' : ''}>צ׳ק</button>`
+      : `<button type="button" class="btn-call dock-btn" data-action="act-call" ${busy ? 'disabled' : ''}>${esc(callLabel)}</button>`}`;
+  if (!canRaise) return `<div class="dock-row">${mainButtons}</div>`;
+  if (!raiseOpen) {
+    return `<div class="dock-row">${mainButtons}
+      <button type="button" class="btn-raise dock-btn" data-action="raise-open" ${busy ? 'disabled' : ''}>העלאה ▸</button>
+    </div>`;
+  }
+  const pot = Number(state.pot) || 0;
+  const presets = [
+    ['מינימום', minRaiseTo],
+    ['חצי קופה', Math.max(minRaiseTo, Math.min(maxRaiseTo, (Number(state.currentBet) || 0) + Math.round(pot / 2)))],
+    ['קופה', Math.max(minRaiseTo, Math.min(maxRaiseTo, (Number(state.currentBet) || 0) + pot))],
+    ['הכול', maxRaiseTo],
+  ].filter((p, i, a) => a.findIndex((x) => x[1] === p[1]) === i);
   return `
-    <section class="panel">
-      <h2>התור שלך</h2>
-      <div class="actions">
-        <button type="button" class="btn-fold btn-big" data-action="act-fold" ${busy ? 'disabled' : ''}>קיפול</button>
-        ${toCall === 0
-          ? `<button type="button" class="btn-call btn-big" data-action="act-check" ${busy ? 'disabled' : ''}>צ׳ק</button>`
-          : `<button type="button" class="btn-call btn-big" data-action="act-call" ${busy ? 'disabled' : ''}>${esc(callLabel)}</button>`}
-        ${canRaise ? `
-        <div class="btn-raise-wrap">
-          <p class="raise-label">העלאה ל־<span id="raise-amount-label">${num(raiseAmount)}</span> נקודות</p>
-          <div class="raise-controls">
-            <input type="range" id="raise-slider" min="${minRaiseTo}" max="${maxRaiseTo}" step="1" value="${raiseAmount}" aria-label="סכום העלאה" ${busy ? 'disabled' : ''}>
-            <input type="number" id="raise-number" min="${minRaiseTo}" max="${maxRaiseTo}" step="1" value="${raiseAmount}" aria-label="סכום העלאה במספר" ${busy ? 'disabled' : ''}>
-          </div>
-          <p class="raise-fit" id="raise-fit" aria-live="polite">${esc(raiseFitText(raiseAmount))}</p>
-          <button type="button" class="btn-raise btn-big" id="raise-button" data-action="act-raise" style="width:100%" ${busy ? 'disabled' : ''}>העלאה ל־${num(raiseAmount)}</button>
-        </div>` : ''}
+    <div class="raise-picker" aria-label="בחירת סכום העלאה">
+      <div class="raise-presets">
+        ${presets.map(([label, v]) => `<button type="button" class="preset ${raiseAmount === v ? 'active' : ''}" data-action="raise-preset" data-amount="${v}" ${busy ? 'disabled' : ''}>${label} ${ltr(num(v))}</button>`).join('')}
       </div>
-    </section>`;
+      <div class="raise-controls">
+        <input type="range" id="raise-slider" min="${minRaiseTo}" max="${maxRaiseTo}" step="1" value="${raiseAmount}" aria-label="סכום העלאה" ${busy ? 'disabled' : ''}>
+        <input type="number" id="raise-number" min="${minRaiseTo}" max="${maxRaiseTo}" step="1" value="${raiseAmount}" aria-label="סכום העלאה במספר" ${busy ? 'disabled' : ''}>
+      </div>
+      <p class="raise-fit" id="raise-fit" aria-live="polite">${esc(raiseFitText(raiseAmount))}</p>
+      <div class="dock-row">
+        <button type="button" class="dock-btn" data-action="raise-close" ${busy ? 'disabled' : ''}>חזרה</button>
+        <button type="button" class="btn-raise dock-btn dock-confirm" id="raise-button" data-action="act-raise" ${busy ? 'disabled' : ''}>העלאה ל־${num(raiseAmount)}</button>
+      </div>
+    </div>`;
+}
+
+function lobbyDockHtml() {
+  scheduleOnlineNextHand();
+  const host = isHostView();
+  const parts = [];
+  if (state.phase === 'hand_over') parts.push(onlineNextHandHtml());
+  if (host) {
+    const waiting = state.waitingFriendCount ?? (state.seats || []).filter((x) => x.waiting).length;
+    const buttons = [];
+    if (DEMO && waiting > 0) {
+      buttons.push(`<button type="button" class="btn-primary dock-btn" data-action="simulate-friend" ${busy ? 'disabled' : ''}>צרף חבר מדומה</button>`);
+    }
+    buttons.push(`<button type="button" class="btn-primary dock-btn" data-action="start" ${busy || !state.canStart ? 'disabled' : ''}>${state.phase === 'hand_over' ? 'יד חדשה' : 'התחל משחק'}</button>`);
+    if (waiting > 0) {
+      buttons.push(`<button type="button" class="dock-btn" data-action="start-with-bots" ${busy || !state.canStartWithBots ? 'disabled' : ''}>החלף ממתינים בבוטים</button>`);
+    }
+    parts.push(`<div class="dock-row">${buttons.join('')}</div>`);
+    if (waiting > 0 && state.phase !== 'hand_over') {
+      parts.push(`<p class="dock-note">ממתינים ל־${num(waiting)} חברים — הזמנות בכפתור למעלה.</p>`);
+    }
+  } else if (state.phase !== 'hand_over') {
+    parts.push('<div class="dock-waiting" role="status">ממתין שהמארח יתחיל…</div>');
+  }
+  return parts.join('');
 }
 
 function raiseFitText(amount) {
@@ -999,74 +1027,144 @@ function raiseFitText(amount) {
   if (!isHostView() || !advice || !advice.raiseIntent) return '';
   const intent = advice.raiseIntent;
   const ratio = intent.sizing > 0 ? amount / intent.sizing : 1;
-  const behind = Math.max(0, (state.you.stack || 0) - Math.max(0, amount - (state.currentBet - state.toCall)));
-  const base = `${intent.label} · מומלץ ל־${num(intent.sizing)} · קופה ${num(intent.pot)} · נשאר לך ${num(behind)} · ערימות יריבים ${(intent.opponentStacks || []).join('/')}`;
-  if (ratio >= 0.85 && ratio <= 1.18) return `${base} · הסכום מתאים למטרה.`;
-  if (ratio < 0.85) return `${base} · קטן מהמומלץ: ${intent.kind === 'value' || intent.kind === 'thin' ? 'תגבה פחות ותיתן מחיר טוב למשיכות.' : 'עלול לא לקפל מספיק.'}`;
-  return `${base} · גדול מהמומלץ: ${intent.kind === 'value' ? 'עלול להבריח ידיים חלשות שרצית שישוו.' : intent.kind === 'thin' ? 'גדול מדי לערך דק — יד חלשה תברח ויד חזקה תישאר.' : 'מסכן יותר בלי תוספת קיפולים שמצדיקה את זה.'}`;
+  if (ratio >= 0.85 && ratio <= 1.18) return `מתאים למטרה: ${intent.label} · מומלץ ${num(intent.sizing)}`;
+  if (ratio < 0.85) return `קטן מהמומלץ (${num(intent.sizing)}): ${intent.kind === 'value' || intent.kind === 'thin' ? 'תגבה פחות ותיתן מחיר טוב למשיכות.' : 'עלול לא לקפל מספיק.'}`;
+  return `גדול מהמומלץ (${num(intent.sizing)}): ${intent.kind === 'value' ? 'עלול להבריח ידיים חלשות שרצית שישוו.' : intent.kind === 'thin' ? 'גדול מדי לערך דק.' : 'מסכן יותר בלי תוספת קיפולים.'}`;
 }
 
-function adviceHtml() {
-  // חבר לא רואה כפתור המלצה, סיכויים או משוב — בכלל לא מרונדר.
-  if (!isHostView() || state.phase !== 'playing') return '';
-  if (!advice) {
-    return `
-      <section class="panel">
-        <button type="button" class="btn-primary" data-action="advice" ${busy ? 'disabled' : ''}>הצג המלצה</button>
-        <p class="hint">ההמלצה מופיעה רק בלחיצה, ונסגרת בתור או ביד חדשים.</p>
-      </section>`;
+/* רצועה אחת בגובה קבוע: למארח המלצה קצרה בלחיצה, לחבר רק סטטוס תור.
+   ככה המתנה/סוף יד/המלצה לא מקפיצים את הכפתורים. */
+function adviceStripHtml() {
+  if (state.phase === 'hand_over') {
+    const w = (state.winners || [])[0];
+    const nameOf = (seatNum) => ((state.seats || []).find((x) => x.seat === seatNum) || {}).name || ('כיסא ' + seatNum);
+    return `<div class="advice-strip is-result" role="status"><strong>${w ? `🏆 ${esc(nameOf(w.seat))} זכה ב־${ltr(num(w.amount))}${w.hand ? ' · ' + esc(w.hand) : ''}` : 'היד הסתיימה'}</strong></div>`;
   }
+  if (state.phase !== 'playing') {
+    return `<div class="advice-strip" role="status"><span>${esc(state.message || 'לובי — ממתינים להתחלה')}</span></div>`;
+  }
+  if (!isHostView()) {
+    return `<div class="advice-strip" role="status"><span>${isMyTurn() ? 'התור שלך — בחר פעולה למטה' : esc(state.message || 'ממתין לתור')}</span></div>`;
+  }
+  if (!isMyTurn()) {
+    return `<div class="advice-strip" role="status"><span>${esc(state.message || 'ממתין לתור שלך')}</span></div>`;
+  }
+  if (!advice) {
+    return `<div class="advice-strip"><button type="button" class="advice-open-btn" data-action="advice" ${busy ? 'disabled' : ''}>💡 המלצה</button><span class="advice-hint">רק בלחיצה · נסגרת בתור הבא</span></div>`;
+  }
+  const reason = (advice.raiseIntent && advice.raiseIntent.reason)
+    || String(advice.detail || '').split('.')[0] + '.';
+  const equity = pct(advice.equityPct);
+  const required = pct(advice.requiredPct);
+  const dont = {
+    fold: 'לא להשוות במחיר הזה',
+    call: 'לא להעלות ולהבריח חלשות',
+    check: 'לא להמר בלי יתרון ברור',
+    raise: advice.raiseIntent && (advice.raiseIntent.kind === 'bluff' || advice.raiseIntent.kind === 'semi')
+      ? 'לא מול מי שמשווה כמעט תמיד'
+      : 'לא להגדיל ולהבריח ידיים חלשות',
+  }[advice.action] || '';
+  return `
+    <div class="advice-strip is-open" role="status">
+      <div class="advice-line1"><strong>${esc(advice.headline || 'המלצה')}</strong>
+        <span class="advice-chance">${equity ? `סיכוי ${ltr(equity)}` : ''}${required && Number(advice.requiredPct) > 0 ? ` · צריך ${ltr(required)}` : ''}</span>
+      </div>
+      <div class="advice-line2">${esc(reason)}${dont ? ` <span class="advice-dont">✕ ${esc(dont)}</span>` : ''}</div>
+      <div class="advice-strip-btns">
+        <button type="button" class="btn-small" data-action="advice-detail">פירוט</button>
+        <button type="button" class="btn-small" data-action="advice-close">סגור</button>
+      </div>
+    </div>`;
+}
+
+function adviceDrawerHtml() {
+  if (!advice || !isHostView()) return '';
   const equity = pct(advice.equityPct);
   const required = pct(advice.requiredPct);
   return `
-    <section class="panel advice-panel">
-      <p class="headline">${esc(advice.headline || 'המלצה')}</p>
-      ${advice.raiseIntent ? `<p class="raise-intent raise-intent-${esc(advice.raiseIntent.kind)}">${esc(advice.raiseIntent.shortText)}</p>` : ''}
-      ${advice.detail ? `<p>${esc(advice.detail)}</p>` : ''}
-      <div class="advice-nums">
-        ${equity ? `<span class="num">סיכוי לנצח: ${equity}</span>` : ''}
-        ${required ? `<span class="num">סיכוי נדרש להשוות: ${required}</span>` : ''}
-      </div>
-      <div class="row-buttons">
-        <button type="button" class="btn-small" data-action="advice-close">סגור המלצה</button>
-      </div>
+    <h2>פירוט המלצה</h2>
+    <p class="headline">${esc(advice.headline || 'המלצה')}</p>
+    ${advice.raiseIntent ? `<p class="raise-intent raise-intent-${esc(advice.raiseIntent.kind)}">${esc(advice.raiseIntent.shortText)}</p>` : ''}
+    ${advice.detail ? `<p>${esc(advice.detail)}</p>` : ''}
+    <div class="advice-nums">
+      ${equity ? `<span class="num">סיכוי לנצח: ${ltr(equity)}</span>` : ''}
+      ${required ? `<span class="num">סיכוי נדרש: ${ltr(required)}</span>` : ''}
+      ${advice.pot != null ? `<span class="num">קופה: ${ltr(num(advice.pot))}</span>` : ''}
+      ${advice.spr != null ? `<span class="num">SPR: ${ltr(advice.spr)}</span>` : ''}
+    </div>
+    <p class="hint">הערכת לימוד, לא הבטחת ניצחון.</p>`;
+}
+
+function drawerHtml() {
+  if (!drawerOpen) return '';
+  let inner = '';
+  if (drawerOpen === 'invites') inner = inviteHtml() || '<p class="hint">אין הזמנות פתוחות.</p>';
+  else if (drawerOpen === 'advice') inner = adviceDrawerHtml();
+  else if (drawerOpen === 'demo') inner = demoToggleHtml();
+  if (!inner) return '';
+  return `
+    <div class="drawer-backdrop" data-action="drawer-close"></div>
+    <section class="drawer" role="dialog" aria-label="חלונית">
+      <button type="button" class="drawer-x" data-action="drawer-close" aria-label="סגור">✕</button>
+      ${inner}
     </section>`;
+}
+
+function heroHtml() {
+  const you = state.you;
+  const seat = (state.seats || []).find((x) => x.seat === you.seat) || {};
+  const hole = (you.hole && you.hole.length && state.phase !== 'lobby') ? you.hole : [];
+  const cards = hole.length
+    ? hole.map((c) => cardHtml(c, false)).join('')
+    : '<div class="card empty hero-empty" aria-hidden="true"></div><div class="card empty hero-empty" aria-hidden="true"></div>';
+  const bits = [`ערימה ${ltr(num(seat.stack ?? you.stack ?? 0))}`];
+  if (seat.bet > 0) bits.push(`הימרת ${ltr(num(seat.bet))}`);
+  if (seat.isDealer) bits.push('דילר');
+  if (seat.folded && state.phase === 'playing') bits.push('קיפלת');
+  if (seat.allin) bits.push('כל הערימה');
+  return `
+    <div class="hero-zone ${isMyTurn() ? 'is-turn' : ''}">
+      <div class="hero-cards" aria-label="הקלפים שלך">${cards}</div>
+      <div class="hero-info">
+        <strong>${esc(seat.name || you.name || 'אתה')}</strong>
+        <span>${bits.join(' · ')}</span>
+        ${isMyTurn() ? '<span class="badge turn">▶ התור שלך</span>' : ''}
+      </div>
+    </div>`;
 }
 
 function roomHtml() {
   const cred = activeCred();
   const seats = [...(state.seats || [])].sort((a, b) => a.seat - b.seat);
-  const sideParts = [];
-  sideParts.push(demoToggleHtml());
-  sideParts.push(inviteHtml());
-  if (state.phase === 'playing') {
-    sideParts.push(actionsHtml());
-    sideParts.push(adviceHtml());
-  } else {
-    sideParts.push(lobbyPanelHtml());
-  }
+  const opponents = seats.filter((s) => !state.you || s.seat !== state.you.seat);
+  const waitingInvite = isHostView()
+    ? seats.find((x) => x.waiting && hostInvite(x.seat))
+    : null;
   return `
-    <div class="room-line">
-      <span class="room-id">חדר: ${esc(state.roomId || cred.roomId)}</span>
-      <span>
-        ${isHostView() && state.phase === 'playing' && (state.seats || []).some((x) => x.waiting && hostInvite(x.seat))
-          ? `<button type="button" class="btn-ghost" data-action="copy-invite" data-seat="${(state.seats || []).find((x) => x.waiting && hostInvite(x.seat)).seat}" ${busy ? 'disabled' : ''}>העתק קישור ממתין</button>` : ''}
-        <button type="button" class="btn-ghost" data-action="leave" ${busy ? 'disabled' : ''}>צא מהחדר</button>
+  <div class="game-shell">
+    <div class="status-strip">
+      <span class="status-main">${state.phase === 'lobby'
+        ? `חברים ${ltr(num(state.joinedFriendCount ?? 0))}/${ltr(num(state.friendSeats ?? 0))} · בוטים ${ltr(num(state.botSeats ?? 0))}`
+        : `קופה ${ltr(num(state.pot))}${state.street ? ' · ' + esc(STREET_LABELS[state.street] || state.street) : ''}${state.currentBet > 0 ? ' · הימור ' + ltr(num(state.currentBet)) : ''}`}</span>
+      <span class="status-btns">
+        ${DEMO && creds.host ? `<button type="button" class="btn-ghost" data-action="drawer-demo">תצוגה</button>` : ''}
+        ${isHostView() ? `<button type="button" class="btn-ghost" data-action="drawer-invites">הזמנות${waitingInvite ? ' ●' : ''}</button>` : ''}
+        <button type="button" class="btn-ghost" data-action="leave" ${busy ? 'disabled' : ''}>צא</button>
       </span>
     </div>
     ${expiryLineHtml()}
-    <div class="layout">
-      <section class="table-panel" aria-label="שולחן">
-        ${infoBarHtml()}
-        <p class="message-line" aria-live="polite">${esc(state.message || '')}</p>
-        ${boardHtml()}
-        <div class="seats">${seats.map(seatHtml).join('')}</div>
-        ${winnersHtml()}
-      </section>
-      <div class="side-panel">${sideParts.join('')}</div>
-    </div>`;
+    <div class="opponents" style="--opp:${Math.max(1, opponents.length)}" aria-label="יריבים">${opponents.map(seatHtml).join('')}</div>
+    <section class="board-zone" aria-label="שולחן">
+      <p class="message-line" aria-live="polite">${esc(state.message || '')}</p>
+      ${boardHtml()}
+      ${winnersHtml()}
+    </section>
+    ${heroHtml()}
+    ${adviceStripHtml()}
+    <div class="action-dock">${dockHtml()}</div>
+    ${drawerHtml()}
+  </div>`;
 }
-
 // ---------- אירועים (delegation, שורד רינדורים) ----------
 appEl.addEventListener('submit', (event) => {
   const form = event.target.closest('form[data-form]');
@@ -1078,6 +1176,7 @@ appEl.addEventListener('submit', (event) => {
 });
 
 appEl.addEventListener('click', (event) => {
+  if (event.target.classList && event.target.classList.contains('drawer-backdrop')) { drawerOpen = null; render(); return; }
   const btn = event.target.closest('button[data-action]');
   if (!btn || btn.disabled) return;
   const action = btn.dataset.action;
@@ -1096,7 +1195,14 @@ appEl.addEventListener('click', (event) => {
   else if (action === 'act-call') run(() => doAct('call'), { refreshOnError: true });
   else if (action === 'act-raise') run(() => doAct('raise'), { refreshOnError: true });
   else if (action === 'advice') run(doAdvice);
-  else if (action === 'advice-close') { advice = null; adviceContextKey = null; render(); }
+  else if (action === 'advice-close') { advice = null; adviceContextKey = null; if (drawerOpen === 'advice') drawerOpen = null; render(); }
+  else if (action === 'advice-detail') { drawerOpen = 'advice'; render(); }
+  else if (action === 'drawer-invites') { drawerOpen = 'invites'; render(); }
+  else if (action === 'drawer-demo') { drawerOpen = 'demo'; render(); }
+  else if (action === 'drawer-close') { drawerOpen = null; render(); }
+  else if (action === 'raise-open') { raiseOpen = true; render(); }
+  else if (action === 'raise-close') { raiseOpen = false; render(); }
+  else if (action === 'raise-preset') { raiseAmount = Number(btn.dataset.amount) || raiseAmount; render(); }
   else if (action === 'copy-invite') run(() => doCopyInvite(Number(btn.dataset.seat)));
   else if (action === 'leave') doLeave();
 });
